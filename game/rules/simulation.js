@@ -105,13 +105,13 @@ export function readFlick(points,seconds,height,front,release=height){
 // Use the same forgiving clock for the aiming ring, scoring and shot flight.
 const adjustedError=seconds=>seconds/1.6;
 export const gradeContact=error=>judgeTiming(adjustedError(error));
-// Five timing grades for human strokes (user 12-04), from early to late: EARLY · GOOD · PERFECT · BAD · LATE.
-//   PERFECT  within 0.07 s       - full power, never a mishit
-//   GOOD     0.07-0.18 s early   - decent power, a small chance of a mishit
-//   BAD      0.07-0.18 s late    - decent power, a small chance of a mishit
-//   EARLY / LATE  beyond 0.18 s  - weak, a good chance of a mishit
+// Five timing grades for human strokes (user 12-04, widened 12-13), from early to late: EARLY · GOOD · PERFECT · BAD · LATE.
+//   PERFECT  within 0.088 s       - full power, never a mishit
+//   GOOD     0.088-0.20 s early   - decent power, a small chance of a mishit
+//   BAD      0.088-0.20 s late    - decent power, a small chance of a mishit
+//   EARLY / LATE  beyond 0.20 s   - weak, a good chance of a mishit
 // A mishit (삑샷) spoils accuracy: the course wanders and the shuttle comes off short and soft.
-export const GRADE_WINDOW={perfect:.07,fair:.18};
+export const GRADE_WINDOW={perfect:.088,fair:.20};
 export function gradeFive(error,widen=1){
  const e=Number.isFinite(error)?error:1;
  return Math.abs(e)<=GRADE_WINDOW.perfect*widen?'PERFECT':Math.abs(e)<=GRADE_WINDOW.fair*widen?(e<0?'GOOD':'BAD'):e<0?'EARLY':'LATE';
@@ -140,7 +140,7 @@ export const GRADE_EFFECT={PERFECT:{power:1,mishit:0,gauge:15},GOOD:{power:.85,m
 export const RING_SPEED=40;
 export const contactRing=error=>clamp(20+error*RING_SPEED,2,34);
 export function contactQuality(error){
- const outsideSweetSpot=Math.max(0,Math.abs(error)-.06);
+ const outsideSweetSpot=Math.max(0,Math.abs(error)-.078);
  return .32+.68*Math.exp(-((outsideSweetSpot/.39)**2));
 }
 export const impactTrailLength=2;

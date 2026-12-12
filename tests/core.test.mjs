@@ -84,7 +84,9 @@ test('the contact ring meets the target exactly when the stroke would be PERFECT
   // the ring line is 2.5 px wide: a GOOD (early) or EARLY press must sit clearly off the 20 px target
   assert.ok(20 - contactRing(-GRADE_WINDOW.perfect) >= 2.5, 'PERFECT edge 2.5 px or more inside');
   assert.ok(20 - contactRing(-GRADE_WINDOW.fair) >= 7, 'EARLY begins at least 7 px inside');
-  assert.equal(gradeFive(-.05), 'PERFECT'); assert.equal(gradeFive(-.12), 'GOOD'); assert.equal(gradeFive(-.25), 'EARLY');
+  assert.equal(gradeFive(-.05), 'PERFECT'); assert.equal(gradeFive(-.085), 'PERFECT');
+  assert.equal(gradeFive(-.12), 'GOOD'); assert.equal(gradeFive(-.195), 'GOOD');
+  assert.equal(gradeFive(.195), 'BAD'); assert.equal(gradeFive(-.25), 'EARLY');
   // the ring reads the same clock as the grade: pressing when timing() is 0 is graded PERFECT, also off the planned spot
   for (const [px, py] of [[0, -4.45], [.9, -4.9]]) {
     const g = createMatch({ ...defaults, view: 'third', singles: true }, () => .99, true); g.start(3, 3);
