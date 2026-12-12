@@ -3,3 +3,12 @@ https://bigsoundbank.com/badminton-volant-sur-raquette-s0537.html
 Source recording: https://bigsoundbank.com/UPLOAD/mp3/0537.mp3
 The publisher offers this sound for reuse under a public-domain-equivalent licence.
 Three isolated impacts were cut from the 48 kHz mono recording at approximately 0.145, 2.805 and 5.720 seconds, faded and gain-matched. Stroke names describe their in-game use.
+
+User-selected PERFECT smash & drive clips (smash-perfect-1..5.wav, drive-perfect.wav):
+Extracted from user-supplied YouTube Shorts clips (e7OEW28eGY4, O0kavcMGtLU, ezY41slVF2E, WJrXMzxHwZw, jgjtGnDbHyA), 48 kHz mono 16-bit PCM WAV, normalized to -1.0 dBFS.
+- smash-perfect-1.wav: jgjtGnDbHyA @ 20.21s (0.40s)
+- smash-perfect-2.wav: e7OEW28eGY4 @ 29.78s (0.38s)
+- smash-perfect-3.wav: jgjtGnDbHyA @ 12.49s (0.38s)
+- smash-perfect-4.wav: jgjtGnDbHyA @ 13.74s (0.36s)
+- smash-perfect-5.wav: ezY41slVF2E @ 5.28s (trimmed to 0.212s, single primary hit)
+- drive-perfect.wav: O0kavcMGtLU @ 15.53s (0.36s)
