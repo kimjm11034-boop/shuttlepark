@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMatch, defaults } from '../game/rules/simulation.js';
-import { soundProfile, PERFECT_SMASH_SAMPLES, PERFECT_DRIVE_SAMPLE } from '../game/audio/impact-audio.js';
+import { soundProfile, PERFECT_SMASH_SAMPLES, GOOD_SMASH_SAMPLES, PERFECT_DRIVE_SAMPLE } from '../game/audio/impact-audio.js';
 
 // A human stroke from a set position (feet at p, shuttle at b), keyboard, fixed random.
 function hit({ px = 0, py = -4.45, bx = 0, by = -4, bz = 1.9, type = 'attack', aim = 0, delay = 0, random = () => .99 } = {}) {
@@ -62,12 +62,16 @@ test('hit sounds differ by stroke and timing; a mishit is a dull knock (user 12-
   assert.ok(mishit.clack > 0 && mishit.crack === 0 && mishit.bright < late.bright);
   const power = soundProfile({ type: 'smash', speed: 260, grade: 'PERFECT', boost: true });
   assert.ok(power.gain > smash.gain && power.thump > smash.thump);
-  // PERFECT smash routes to the 5-clip random pool; non-PERFECT smash stays on base power.wav
+  // PERFECT smash routes to 5-clip pool; GOOD smash routes to 3-clip pool; BAD/LATE stays on base power.wav
   assert.deepEqual(smash.samplePool, PERFECT_SMASH_SAMPLES);
   assert.equal(PERFECT_SMASH_SAMPLES.length, 5);
   const goodSmash = soundProfile({ type: 'smash', speed: 220, grade: 'GOOD' });
-  assert.equal(goodSmash.sample, 'power');
-  assert.equal(goodSmash.samplePool, null);
+  assert.deepEqual(goodSmash.samplePool, GOOD_SMASH_SAMPLES);
+  assert.equal(GOOD_SMASH_SAMPLES.length, 3);
+  assert.ok(smash.gain > goodSmash.gain && smash.bright > goodSmash.bright);
+  const badSmash = soundProfile({ type: 'smash', speed: 220, grade: 'BAD' });
+  assert.equal(badSmash.sample, 'power');
+  assert.equal(badSmash.samplePool, null);
   // PERFECT drive routes to drive-perfect.wav; non-PERFECT / mishit drive stays on base drive.wav
   assert.equal(perfect.sample, PERFECT_DRIVE_SAMPLE);
   assert.equal(late.sample, 'drive');

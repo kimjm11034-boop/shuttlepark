@@ -11,6 +11,11 @@ export const PERFECT_SMASH_SAMPLES = [
   'smash-perfect-4',
   'smash-perfect-5',
 ];
+export const GOOD_SMASH_SAMPLES = [
+  'smash-good-1',
+  'smash-good-2',
+  'smash-good-3',
+];
 export const PERFECT_DRIVE_SAMPLE = 'drive-perfect';
 
 const SHOT = {
@@ -40,6 +45,7 @@ export function soundProfile(shot) {
   const g = GRADE[grade] ?? {gain: .62, rate: .86, bright: .35}, strength = Math.min(1, Math.max(.06, (shot.speed ?? 80) / 220));
   const power = shot.boost ? 1 : 0;
   const isPerfectSmash = shot.type === 'smash' && grade === 'PERFECT';
+  const isGoodSmash = shot.type === 'smash' && grade === 'GOOD';
   const isPerfectDrive = shot.type === 'drive' && grade === 'PERFECT';
   if (isPerfectSmash) {
     return {
@@ -53,6 +59,22 @@ export function soundProfile(shot) {
       thump: .2 + power * .5,
       crack: .08 + power * .25,
       ping: .14,
+      swish: 0,
+      clack: 0,
+    };
+  }
+  if (isGoodSmash) {
+    return {
+      sample: GOOD_SMASH_SAMPLES[0],
+      samplePool: GOOD_SMASH_SAMPLES,
+      realPerfect: true,
+      grade,
+      rate: .985 + strength * .02,
+      gain: .82 * (.64 + .42 * Math.sqrt(strength)) * (power ? 1.2 : 1),
+      bright: 15500,
+      thump: .14 + power * .45,
+      crack: .05 + power * .2,
+      ping: 0,
       swish: 0,
       clack: 0,
     };
@@ -90,7 +112,8 @@ export function soundProfile(shot) {
 }
 
 export function createImpactAudio(){
- let context, loading, buffers, noise, played=0, lastSmashIdx=-1, lastSample=null;
+ let context, loading, buffers, noise, played=0, lastSample=null;
+ const lastPoolIdx={};
  // 12-07: creating the AudioContext takes 0.1 s or more on Windows (audio device start-up); done on the first key
  // press it froze that first swing. prepare() makes it (suspended) and decodes the sounds while the court loads;
  // activate() on the first input only resumes it.
@@ -101,7 +124,7 @@ export function createImpactAudio(){
  }
  function load(){
   const core=['touch','drive','power'];
-  const extra=[...PERFECT_SMASH_SAMPLES,PERFECT_DRIVE_SAMPLE];
+  const extra=[...PERFECT_SMASH_SAMPLES,...GOOD_SMASH_SAMPLES,PERFECT_DRIVE_SAMPLE];
   loading??=Promise.all([
    ...core.map(async name=>{
     const response=await fetch('/game/assets/audio/'+name+'.wav');
@@ -126,9 +149,10 @@ export function createImpactAudio(){
   if(P.samplePool?.length){
    const avail=P.samplePool.filter(name=>buffers[name]);
    if(avail.length){
+    const poolKey=P.samplePool[0], prev=lastPoolIdx[poolKey]??-1;
     let idx=Math.floor(Math.random()*avail.length);
-    if(avail.length>1&&idx===lastSmashIdx)idx=(idx+1+Math.floor(Math.random()*(avail.length-1)))%avail.length;
-    lastSmashIdx=idx;
+    if(avail.length>1&&idx===prev)idx=(idx+1+Math.floor(Math.random()*(avail.length-1)))%avail.length;
+    lastPoolIdx[poolKey]=idx;
     return avail[idx];
    }
   }

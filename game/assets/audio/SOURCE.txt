@@ -11,4 +11,7 @@ Extracted from user-supplied YouTube Shorts clips (e7OEW28eGY4, O0kavcMGtLU, ezY
 - smash-perfect-3.wav: jgjtGnDbHyA @ 12.49s (0.38s)
 - smash-perfect-4.wav: jgjtGnDbHyA @ 13.74s (0.36s)
 - smash-perfect-5.wav: ezY41slVF2E @ 5.28s (trimmed to 0.212s, single primary hit)
+- smash-good-1.wav: O0kavcMGtLU @ 8.81s (0.42s, -1.6 dBFS)
+- smash-good-2.wav: e7OEW28eGY4 @ 19.48s (0.34s, -1.6 dBFS)
+- smash-good-3.wav: WJrXMzxHwZw @ 59.12s (0.38s, -1.6 dBFS)
 - drive-perfect.wav: O0kavcMGtLU @ 15.53s (0.36s)
