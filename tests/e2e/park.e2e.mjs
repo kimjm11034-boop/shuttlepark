@@ -228,12 +228,16 @@ test('E2E: PC (1280x800) & Mobile (360x748) core lobby, mission, ranking & profi
     assert.equal(await page.evaluate(() => document.documentElement.dataset.perf), 'full');
     await page.keyboard.press('Escape');
 
-    // Open Shop directly (?entry=shop) -> verify 라켓 줄, 줄 색, 스텐실 studio & preset save
+    // Open Shop directly (?entry=shop) -> sign in (500 signup gold) -> verify 라켓 줄 릴, 줄 색, 스텐실 도구/굵기/350G 결제
+    await page.evaluate(async () => {
+      await fetch('/api/account/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'pc_shop_u', password: 'password123', nickname: '상점유저' }) });
+    });
     await page.goto(`${BASE}/?entry=shop`, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#shop-ui:not([hidden]) [data-sub="string"]', { timeout: 10000 });
     await page.click('#shop-panel [data-sub="string"]');
     await page.waitForSelector('#shop-panel .str-status');
     assert.equal(await page.locator('#shop-panel [data-str]').count(), 6, 'Shop must list all 6 racket strings');
+    assert.equal(await page.locator('#shop-panel .reel-pic svg').count(), 6, 'Each string must render a realistic reel SVG');
     await page.click('#shop-panel [data-str="power"]');
     await page.waitForSelector('#shop-panel .buy-bar [data-buy-string]');
 
@@ -242,10 +246,14 @@ test('E2E: PC (1280x800) & Mobile (360x748) core lobby, mission, ranking & profi
 
     await page.click('#shop-panel [data-sub="stencil"]');
     await page.waitForSelector('#stencil-canvas');
+    assert.equal(await page.locator('#shop-panel [data-stool]').count(), 5, 'Stencil studio must offer 5 drawing/shape tools');
+    assert.equal(await page.locator('#shop-panel [data-swidth]').count(), 3, 'Stencil studio must offer 3 line thickness levels');
+    await page.click('#shop-panel [data-swidth="1"]');
     await page.click('#shop-panel [data-spreset="bolt"]');
     await page.click('#shop-panel [data-sact="save"]');
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem('astra-equipment') || '{}').stencil?.strokes?.length ?? 0) >= 1);
     const savedStencil = await page.evaluate(() => JSON.parse(localStorage.getItem('astra-equipment') || '{}').stencil);
-    assert.ok(savedStencil && savedStencil.strokes?.length >= 1, 'Saving stencil must persist strokes in astra-equipment');
+    assert.equal(savedStencil.strokes[0].w, 1, 'Saved stencil stroke must preserve chosen thin line width');
 
     assert.deepEqual(errors, [], `Unexpected PC page/console errors: ${errors.join('; ')}`);
     await ctx.close();

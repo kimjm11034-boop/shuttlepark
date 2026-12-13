@@ -1459,11 +1459,16 @@ html[data-device=touch] .rk-empty{border-radius:14px;background:rgba(8,29,40,.84
 .stencil-inks button{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .12s}
 .stencil-inks button[aria-pressed=true]{border-color:#5ef0c4;transform:scale(1.16);box-shadow:0 0 0 2px #0c1f29,0 0 10px rgba(94,240,196,.7)}
 .stencil-presets{display:flex;flex-wrap:wrap;gap:6px}
-.stencil-presets button{padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:#edf6ff;font-size:12px;font-weight:700}
+.stencil-presets button{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:9px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.16);color:#edf6ff;font-size:12px;font-weight:700;transition:background .15s,border-color .15s}
 .stencil-presets button:hover{background:rgba(255,255,255,.18)}
+.stencil-presets button[aria-pressed=true]{background:rgba(94,240,196,.2);border-color:#5ef0c4;color:#e9fff8}
+.sw-dot{display:inline-block;border-radius:50%;background:currentColor}
+.sw-dot.s1{width:5px;height:5px}.sw-dot.s2{width:8px;height:8px}.sw-dot.s3{width:11px;height:11px}
 .stencil-acts{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
 .stencil-acts button{padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.11);color:#eef6ff;font-size:12.5px;font-weight:800}
 .stencil-acts button.primary{background:linear-gradient(#f3d58f,#e0b25a);color:#3a2508}
+.stencil-acts button:disabled{opacity:.48;cursor:default}
+.shop-panel .item .pic.reel-pic svg{width:76px;height:76px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.38))}
 .stencil-tools .shop-note{margin:0;padding:0;font-size:11px;line-height:1.45}
 @media (max-width:720px){
   .stencil-studio{grid-template-columns:1fr;justify-items:center;padding:4px 12px 12px}
@@ -1480,12 +1485,15 @@ html[data-device=touch] .rk-empty{border-radius:14px;background:rgba(8,29,40,.84
   html[data-device=touch] .stencil-studio{grid-template-columns:126px minmax(0,1fr);align-items:start;gap:10px;padding:4px 12px 16px}
   html[data-device=touch] #stencil-canvas{width:124px;height:146px;border-radius:12px}
   html[data-device=touch] .stencil-canvas-wrap small{font-size:10px;max-width:124px}
+  html[data-device=touch] .stencil-tools{gap:7px}
+  html[data-device=touch] .stencil-sec{gap:4px}
+  html[data-device=touch] .stencil-sec b{font-size:11px}
   html[data-device=touch] .stencil-inks{gap:5px}
-  html[data-device=touch] .stencil-inks button{width:22px;height:22px}
+  html[data-device=touch] .stencil-inks button{width:20px;height:20px}
   html[data-device=touch] .stencil-presets{gap:4px}
-  html[data-device=touch] .stencil-presets button{padding:4px 7px;font-size:11px}
+  html[data-device=touch] .stencil-presets button{padding:3px 6px;font-size:10.5px}
   html[data-device=touch] .stencil-acts{gap:5px}
-  html[data-device=touch] .stencil-acts button{padding:6px 8px;font-size:11.5px}
+  html[data-device=touch] .stencil-acts button{padding:6px 8px;font-size:11px}
   html[data-device=touch] .stencil-tools .shop-note{display:none}
 }
 

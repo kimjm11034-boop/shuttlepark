@@ -75,8 +75,10 @@ export const STRINGS = [
 export const stringById = id => STRINGS.find(s => s.id === id) ?? STRINGS[0];
 export const STRING_COLORS = ['#f4f4f0', '#c8f03c', '#f5c542', '#ff8a2a', '#e23b3b', '#ff6fa8', '#7b5cff', '#2f7dff', '#3fe0e0', '#2fb67c', '#94a3b8', '#151821'];
 export const STRING_COLOR_PRICE = 150;
+export const STENCIL_PRICE = 350;
+export const STENCIL_WIDTHS = [{id: 1, name: '얇게', ratio: 0.018}, {id: 2, name: '보통', ratio: 0.028}, {id: 3, name: '굵게', ratio: 0.044}];
 export const STENCIL_COLORS = ['#111827', '#e23b3b', '#2f7dff', '#16a34a', '#f5c542', '#9333ea', '#ff4f87', '#ffffff'];
-// 프리셋 스텐실 (0..100 정규화 좌표 폴리라인; 자유 드로잉과 동일 포맷)
+// 프리셋 스텐실 (0..100 정규화 좌표; 얇고 날렵한 기본 굵기 w=2 적용)
 export const STENCIL_PRESETS = [
   {id: 'none', name: '없음', strokes: []},
   {id: 'bolt', name: '번개', strokes: [[[56, 16], [34, 52], [52, 52], [42, 84], [68, 46], [50, 46], [56, 16]]]},
@@ -87,33 +89,50 @@ export const STENCIL_PRESETS = [
   {id: 'wings', name: '날개', strokes: [[[48, 66], [24, 48], [20, 28], [44, 42]], [[52, 66], [76, 48], [80, 28], [56, 42]]]},
 ];
 
-// 경량 스텐실 검증 (최대 12획, 획당 40점, 총 220점, 0..100 정수 좌표 -> JSON < 1.2KB)
+// 경량 스텐실 검증 (최대 16요소, 요소당 40점, 총 260점, 0..100 정수 좌표 -> JSON < 1.8KB)
+// 구 포맷([[x,y],...])과 신 포맷({c, w, p} / {t:'circle', c, w, cx, cy, rx, ry}) 모두 안전하게 정규화.
 export function sanitizeStencil(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const color = typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color.toLowerCase() : STENCIL_COLORS[0];
+  const cleanHex = v => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : null);
+  const clampCoord = v => Math.max(4, Math.min(96, Math.round(Number(v))));
+  const cleanW = v => ([1, 2, 3].includes(Number(v)) ? Number(v) : 2);
+  const color = cleanHex(raw.color) || STENCIL_COLORS[0];
   if (!Array.isArray(raw.strokes)) return null;
   const strokes = [];
   let totalPts = 0;
   for (const s of raw.strokes) {
-    if (strokes.length >= 12 || totalPts >= 220) break;
-    if (!Array.isArray(s) || s.length < 2) continue;
+    if (strokes.length >= 16 || totalPts >= 260) break;
+    if (s && !Array.isArray(s) && typeof s === 'object' && s.t === 'circle') {
+      const cx = clampCoord(s.cx), cy = clampCoord(s.cy);
+      const rx = Math.max(3, Math.min(44, Math.round(Number(s.rx)))), ry = Math.max(3, Math.min(44, Math.round(Number(s.ry))));
+      if (!Number.isFinite(cx) || !Number.isFinite(cy) || !Number.isFinite(rx) || !Number.isFinite(ry)) continue;
+      strokes.push({t: 'circle', c: cleanHex(s.c) || color, w: cleanW(s.w), cx, cy, rx, ry});
+      totalPts += 4;
+      continue;
+    }
+    const rawPts = Array.isArray(s) ? s : (s && Array.isArray(s.p) ? s.p : null);
+    if (!rawPts || rawPts.length < 2) continue;
     const pts = [];
-    for (const pt of s) {
-      if (pts.length >= 40 || totalPts >= 220) break;
+    for (const pt of rawPts) {
+      if (pts.length >= 40 || totalPts >= 260) break;
       if (!Array.isArray(pt) || pt.length < 2) continue;
-      const x = Math.max(4, Math.min(96, Math.round(Number(pt[0]))));
-      const y = Math.max(4, Math.min(96, Math.round(Number(pt[1]))));
+      const x = clampCoord(pt[0]), y = clampCoord(pt[1]);
       if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
       if (pts.length && pts[pts.length - 1][0] === x && pts[pts.length - 1][1] === y) continue;
       pts.push([x, y]);
       totalPts++;
     }
-    if (pts.length >= 2) strokes.push(pts);
+    if (pts.length >= 2) {
+      const sc = (!Array.isArray(s) && cleanHex(s.c)) || color;
+      const sw = (!Array.isArray(s) && cleanW(s.w)) || 2;
+      strokes.push({c: sc, w: sw, p: pts});
+    }
   }
   return strokes.length ? {color, strokes} : null;
 }
 
 // 라켓 줄 내구도 소모 & 경기 종료 시 파손 판정 (순수 함수 — 서버·클라이언트·테스트 공용)
+// EARLY/LATE가 한 경기에서 매우 많이 떠도 최약 내구 줄(power 36) 기준 최소 4~5경기 이상 쓸 수 있도록 완만하게 설계.
 export function applyStringWear(state, stats = {}, rng = Math.random) {
   const spec = stringById(state?.id);
   const cur = Number.isFinite(Number(state?.durability)) ? Math.max(0, Math.min(100, Number(state.durability))) : 100;
@@ -126,14 +145,15 @@ export function applyStringWear(state, stats = {}, rng = Math.random) {
       report: {stringId: spec.id, name: spec.name, before: 100, after: 100, damage: 0, breakChance: 0, broken: false, early, late, mishit, price: 0},
     };
   }
-  const wearUnits = early * 1.2 + late * 1.2 + mishit * 1.8;
-  const res = 0.55 + (spec.stats.durability / 100) * 1.45;
-  const damage = wearUnits > 0 ? Math.min(45, Math.round((wearUnits * 2.2 / res) * 10) / 10) : 0;
+  const wearUnits = early * 0.75 + late * 0.75 + mishit * 1.1;
+  const res = 0.75 + (spec.stats.durability / 100) * 1.45;
+  const maxPerMatch = Math.max(12, Math.round((22 - (spec.stats.durability - 36) * 0.14) * 10) / 10);
+  const damage = wearUnits > 0 ? Math.min(maxPerMatch, Math.round((wearUnits * 1.05 / res) * 10) / 10) : 0;
   const after = Math.max(0, Math.round((cur - damage) * 10) / 10);
-  // 내구도 30% 미만부터 파손 확률 점진 상승, 0% 도달 시 확정 파손 (단, 이번 경기에서 데미지가 없었으면 끊어지지 않음)
+  // 내구도 25% 미만부터 파손 확률 점진 상승, 0% 도달 시 확정 파손 (이번 경기 데미지 없으면 파손 안 함)
   let breakChance = 0;
   if (after <= 0) breakChance = 1;
-  else if (damage > 0 && after < 30) breakChance = Math.round(((30 - after) / 30) ** 1.6 * 0.55 * 1000) / 1000;
+  else if (damage > 0 && after < 25) breakChance = Math.round(((25 - after) / 25) ** 1.6 * 0.48 * 1000) / 1000;
   const broken = breakChance >= 1 || (breakChance > 0 && rng() < breakChance);
   const brokenCount = (state?.brokenCount ?? 0) + (broken ? 1 : 0);
   return {

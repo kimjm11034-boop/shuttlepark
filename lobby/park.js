@@ -3,7 +3,7 @@ import {ready,user,currentStanding,currentRanking,refreshStanding,accountPanel,g
 import {queueSync} from './sync.js';
 import {initSeason, destArt} from './park-season.js';
 import {showMatchLoading, hideMatchLoading} from './park-vs.js';
-import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
+import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_PRICE, STENCIL_WIDTHS, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
 import {renderStencilToContext} from '/game/render/racket-model.js';
 import {cleanNickname, nicknameProblem, MASTER_NICKNAME} from '/game/rules/nickname.js';
 import {catalogItem, ownsItem, benefitUnlocked} from '/game/rules/gold.js';
@@ -810,17 +810,58 @@ const svgSmashFx = (id, accent) => ({
   blaze:  '<g><circle cx="50" cy="48" r="25" fill="#ef4444" opacity=".28"/><path d="M50 12 C64 28 74 40 70 58 C67 70 59 76 50 76 C37 76 28 66 30 52 C32 38 42 30 50 12 Z" fill="#f97316" stroke="#b91c1c" stroke-width="2.5"/><path d="M50 30 C58 42 62 50 58 62 C55 68 52 70 50 70 C43 70 39 63 41 53 C43 45 47 38 50 30 Z" fill="#fde047"/></g>',
   meteor: '<g><circle cx="50" cy="45" r="28" fill="none" stroke="#a855f7" stroke-width="3" opacity=".55"/><circle cx="50" cy="45" r="19" fill="none" stroke="#fde047" stroke-width="2.5"/><circle cx="34" cy="54" r="9" fill="#c084fc" opacity=".45"/><circle cx="44" cy="48" r="10" fill="#a855f7" opacity=".72"/><circle cx="56" cy="41" r="11" fill="#fff" stroke="#a855f7" stroke-width="3"/></g>',
 }[id] ?? `<circle cx="50" cy="45" r="22" fill="${accent}"/>`);
-const svgString = (col = '#3fe0e0', id = 'basic') => {
-  const glow = id === 'power' ? '#ff6fa8' : id === 'speed' ? '#3fe0e0' : id === 'control' ? '#c9a7ff' : id === 'durable' ? '#f5c542' : col;
-  return `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="30" fill="rgba(12,26,38,.75)" stroke="${glow}" stroke-width="3.5"/>
-    <g stroke="${glow}" stroke-width="1.35" opacity=".88">
-      <line x1="24" y1="16" x2="24" y2="64"/><line x1="34" y1="12" x2="34" y2="68"/><line x1="46" y1="12" x2="46" y2="68"/><line x1="56" y1="16" x2="56" y2="64"/>
-      <line x1="16" y1="24" x2="64" y2="24"/><line x1="12" y1="34" x2="68" y2="34"/><line x1="12" y1="46" x2="68" y2="46"/><line x1="16" y1="56" x2="64" y2="56"/>
-    </g></svg>`;
+// 실제 배드민턴 거트 릴(스풀) SVG (user 12-14): 투명 케이스 + 감긴 컬러 거트 + 중앙 다크 게이지 라벨
+const REEL_SPEC = {
+  basic:    {coil: '#e9ecef', coilDk: '#adb5bd', tag: 'STANDARD', gauge: 'STD', pill: '#64748b'},
+  durable:  {coil: '#f5c542', coilDk: '#b88212', tag: 'DURABILITY', gauge: '70', pill: '#eab308'},
+  allround: {coil: '#d4f632', coilDk: '#7da311', tag: 'MEDIUM FEEL', gauge: '68', pill: '#22c55e'},
+  control:  {coil: '#a855f7', coilDk: '#5b21b6', tag: 'HIGH CONTROL', gauge: '66', pill: '#a855f7'},
+  speed:    {coil: '#2563eb', coilDk: '#1e3a8a', tag: 'QUICK SPEED', gauge: '63', pill: '#38bdf8'},
+  power:    {coil: '#ff4f93', coilDk: '#b81d5c', tag: 'REPULSION', gauge: '61', pill: '#fb7185'},
 };
-// 상점 (12-04 2차, 12-14 라켓 줄·줄 색·스텐실 추가): 왼쪽은 내 캐릭터 3D, 오른쪽은 라켓·옷·신발·기타 칸.
+const svgString = (_col, id = 'basic') => {
+  const m = REEL_SPEC[id] || REEL_SPEC.basic;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <radialGradient id="rg-${id}" cx="35%" cy="28%" r="72%">
+        <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
+        <stop offset="70%" stop-color="#e4ebf2" stop-opacity=".68"/>
+        <stop offset="100%" stop-color="#9fb0c2" stop-opacity=".42"/>
+      </radialGradient>
+      <radialGradient id="cl-${id}" cx="40%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="${m.coil}"/>
+        <stop offset="72%" stop-color="${m.coil}"/>
+        <stop offset="100%" stop-color="${m.coilDk}"/>
+      </radialGradient>
+    </defs>
+    <!-- 투명 외곽 플라스틱 릴 케이스 -->
+    <circle cx="50" cy="50" r="46" fill="url(#rg-${id})" stroke="rgba(255,255,255,.85)" stroke-width="1.6"/>
+    <circle cx="50" cy="50" r="43" fill="none" stroke="rgba(120,140,165,.32)" stroke-width="1"/>
+    <!-- 릴 안쪽에 감긴 컬러 거트 코일 + 풀린 끝단 -->
+    <circle cx="50" cy="50" r="36.5" fill="url(#cl-${id})" stroke="${m.coilDk}" stroke-width="1.4"/>
+    <circle cx="50" cy="50" r="34.2" fill="none" stroke="rgba(255,255,255,.32)" stroke-width=".9"/>
+    <circle cx="50" cy="50" r="31.5" fill="none" stroke="${m.coilDk}" stroke-width=".85" opacity=".55"/>
+    <circle cx="50" cy="50" r="28.8" fill="none" stroke="rgba(255,255,255,.28)" stroke-width=".8"/>
+    <path d="M84 36 C91 46 89 64 78 76" fill="none" stroke="${m.coilDk}" stroke-width="1.2" opacity=".75"/>
+    <!-- 중앙 다크 스펙 라벨 (셔틀파크 오리지널) -->
+    <circle cx="50" cy="50" r="25.5" fill="#12151c" stroke="#d9e2ec" stroke-width="2.2"/>
+    <circle cx="50" cy="50" r="23.4" fill="none" stroke="rgba(255,255,255,.16)" stroke-width=".7"/>
+    <rect x="33" y="34.5" width="34" height="5.4" rx="2.7" fill="${m.pill}"/>
+    <text x="50" y="38.6" text-anchor="middle" font-size="3.9" font-weight="900" fill="#06141a" letter-spacing=".04em">${m.tag}</text>
+    <text x="37" y="53" text-anchor="middle" font-size="5.3" font-weight="800" fill="#cbd5e1">SP</text>
+    <text x="58" y="55" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffffff" letter-spacing="-.04em">${m.gauge}</text>
+    <text x="64" y="61" text-anchor="middle" font-size="4.4" font-weight="800" fill="${m.pill}">PRO</text>
+    <text x="50" y="68" text-anchor="middle" font-size="3.6" font-weight="700" fill="#94a3b8">SHUTTLE PARK</text>
+    <!-- 중앙 구멍 링 -->
+    <circle cx="48" cy="50" r="3.4" fill="#1e293b" stroke="rgba(255,255,255,.25)" stroke-width=".8" opacity=".4"/>
+    <!-- 투명 케이스 상단 광택 하이라이트 -->
+    <path d="M22 22 A38 38 0 0 1 76 20" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2.5" stroke-linecap="round"/>
+  </svg>`;
+};
+// 상점 (12-04 2차, 12-14 라켓 줄·줄 색·스텐실 스튜디오): 왼쪽은 내 캐릭터 3D, 오른쪽은 라켓·옷·신발·기타 칸.
 let shopTab = 'racket', shopSub = 'racket', avatar = null, fitting = {}, pendingBuy = null, pendingString = null, buying = false;
-let stencilDraft = null, stencilInk = STENCIL_COLORS[0];
+let stencilDraft = null, stencilInk = STENCIL_COLORS[0], stencilTool = 'pen', stencilWidth = 2, stencilSaving = false;
+const STENCIL_TOOLS = [['pen', '자유선'], ['line', '직선'], ['circle', '원'], ['rect', '사각형'], ['tri', '삼각형']];
 const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['string', '라켓 줄'], ['stringColor', '줄 색'], ['stencil', '스텐실'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '모자 · 안경']]], ['shoes', '신발', [['shoes', '신발']]],
   ['etc', '기타', [['banner', '배너 꾸미기'], ['rename', '닉네임 변경권'], ['card', '프로필 꾸미기']]]];
 const lookClass = (prefix, id) => id && id !== 'basic' ? prefix + id : '';
@@ -906,8 +947,8 @@ function renderShop() {
     const ss = me.stringState ?? {id: 'basic', durability: 100, brokenCount: 0};
     const activeSpec = stringById(ss.id);
     const dur = activeSpec.infinite ? 100 : Math.round(ss.durability ?? 100);
-    const durCls = !activeSpec.infinite && dur < 30 ? ' danger' : !activeSpec.infinite && dur < 55 ? ' warn' : '';
-    const durNote = activeSpec.infinite ? '무제한 (끊어지지 않음)' : dur < 30 ? `내구도 ${dur}% · ⚠️ 곧 끊어질 수 있어요!` : `내구도 ${dur}% · 대회·싱글 EARLY/LATE 시 마모`;
+    const durCls = !activeSpec.infinite && dur < 25 ? ' danger' : !activeSpec.infinite && dur < 50 ? ' warn' : '';
+    const durNote = activeSpec.infinite ? '무제한 (끊어지지 않음)' : dur < 25 ? `내구도 ${dur}% · ⚠️ 곧 끊어질 수 있어요!` : `내구도 ${dur}% · 대회·싱글 EARLY/LATE 시 마모`;
     body = `<div class="str-status${durCls}">
         <div class="str-status-head"><b>장착 중: ${esc(activeSpec.name)}</b><span>${activeSpec.infinite ? '∞' : dur + '%'}</span></div>
         <div class="str-bar"><i style="width:${dur}%"></i></div>
@@ -917,26 +958,38 @@ function renderShop() {
         const isEq = ss.id === s.id;
         const isSel = pendingString === s.id;
         const pLabel = s.price === 0 ? '<em>무료 · 무제한</em>' : (user?.master ? '<em>마스터 무료</em>' : `🪙 ${s.price.toLocaleString()}`);
-        return `<button class="item${isEq ? ' equipped' : ''}${isSel && !isEq ? ' previewing' : ''}" data-str="${s.id}"><span class="pic">${svgString(fitting.stringColor || cur.accent, s.id)}</span><strong>${s.name}</strong><small>${s.note}</small>${statBars(s.stats, STRING_STATS)}<span class="price">${pLabel}<span>${s.type}</span></span></button>`;
+        return `<button class="item${isEq ? ' equipped' : ''}${isSel && !isEq ? ' previewing' : ''}" data-str="${s.id}"><span class="pic reel-pic">${svgString(fitting.stringColor || cur.accent, s.id)}</span><strong>${s.name}</strong><small>${s.note}</small>${statBars(s.stats, STRING_STATS)}<span class="price">${pLabel}<span>${s.type}</span></span></button>`;
       }).join('')}</div>
-      <p class="shop-note">대회·싱글 정규전에서 <b>EARLY / LATE / 빗맞음</b>이 누적되면 내구도가 닳고 경기 종료 시 줄이 끊어집니다. 끊어지면 기본 거트로 임시 교체되며, 저렴한 금화로 언제든 새 줄을 맬 수 있습니다.</p>`;
+      <p class="shop-note">대회·싱글 정규전에서 <b>EARLY / LATE / 빗맞음</b>이 누적되면 내구도가 닳고 경기 종료 시 줄이 끊어집니다. 줄이 끊어져도 내 커스텀 스텐실 도안은 그대로 보존됩니다.</p>`;
   }
   if (shopSub === 'stringColor') body = `<div class="swatches">${STRING_COLORS.map(c => `<button style="background:${c}" aria-label="줄 색 ${c}" aria-pressed="${(fitting.stringColor || STRING_COLORS[0]) === c}" data-strcol="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 매는 <b>라켓 줄 색상</b>입니다. 첫 색은 무료, 다른 색은 🪙 ${STRING_COLOR_PRICE} (1회 영구 해금)입니다.</p>`;
   if (shopSub === 'stencil') {
+    const cleanDraft = sanitizeStencil(stencilDraft);
+    const sameAsSaved = JSON.stringify(cleanDraft) === JSON.stringify(sanitizeStencil(me.equip.stencil));
+    const cost = !cleanDraft || user?.master ? 0 : STENCIL_PRICE;
+    const short = user && cost > (user.coins ?? 0) ? cost - (user.coins ?? 0) : 0;
+    const saveText = stencilSaving ? '적용 중…'
+      : sameAsSaved ? '현재 적용 중'
+      : !cleanDraft ? '스텐실 비우기 (무료)'
+      : !user ? '로그인 후 적용'
+      : short > 0 ? `${short.toLocaleString()}금화 부족`
+      : cost > 0 ? `🪙 ${cost.toLocaleString()} 라켓에 적용` : '라켓에 적용 (무료)';
     body = `<div class="stencil-studio">
       <div class="stencil-canvas-wrap">
         <canvas id="stencil-canvas" width="220" height="260" aria-label="라켓 스텐실 그리기 캔버스"></canvas>
-        <small>라켓 면 위를 드래그해 나만의 스텐실을 그려 보세요 (최대 12획)</small>
+        <small>도구·굵기·색상을 골라 나만의 스텐실을 그려 보세요 (최대 16개)</small>
       </div>
       <div class="stencil-tools">
+        <div class="stencil-sec"><b>그리기 도구</b><div class="stencil-presets">${STENCIL_TOOLS.map(([k, n]) => `<button type="button" aria-pressed="${stencilTool === k}" data-stool="${k}">${n}</button>`).join('')}</div></div>
+        <div class="stencil-sec"><b>선 굵기</b><div class="stencil-presets">${STENCIL_WIDTHS.map(w => `<button type="button" aria-pressed="${stencilWidth === w.id}" data-swidth="${w.id}"><i class="sw-dot s${w.id}"></i>${w.name}</button>`).join('')}</div></div>
         <div class="stencil-sec"><b>잉크 색상</b><div class="stencil-inks">${STENCIL_COLORS.map(c => `<button type="button" style="background:${c}" aria-pressed="${stencilInk === c}" data-sink="${c}" aria-label="잉크 ${c}"></button>`).join('')}</div></div>
         <div class="stencil-sec"><b>빠른 도장</b><div class="stencil-presets">${STENCIL_PRESETS.map(p => `<button type="button" data-spreset="${p.id}">${p.name}</button>`).join('')}</div></div>
         <div class="stencil-acts">
           <button type="button" data-sact="undo">되돌리기</button>
           <button type="button" data-sact="clear">지우기</button>
-          <button type="button" class="primary" data-sact="save">라켓에 적용</button>
+          <button type="button" class="primary" data-sact="save" ${(sameAsSaved || stencilSaving || (user && short > 0)) ? 'disabled' : ''}>${saveText}</button>
         </div>
-        <p class="shop-note">무료 커스텀 · 온라인 경기에서 상대방 라켓에도 표시됩니다. (부적절한 그림은 경기 중/종료 후 신고·숨김 처리될 수 있습니다)</p>
+        <p class="shop-note">편집·미리보기는 무료이며, 새 도안 적용 시 🪙 ${STENCIL_PRICE.toLocaleString()}이 사용됩니다. 적용한 도안은 <b>줄이 끊어지거나 새 줄로 교체해도 그대로 유지</b>됩니다.</p>
       </div>
     </div>`;
   }
@@ -1048,20 +1101,35 @@ function initStencilStudio(panel) {
   const cv = panel.querySelector('#stencil-canvas'); if (!cv) return;
   const ctx = cv.getContext('2d');
   if (!stencilDraft) stencilDraft = {color: stencilInk, strokes: []};
+  let previewItem = null;
+  const refreshSaveBtn = () => {
+    const btn = panel.querySelector('[data-sact=save]'); if (!btn) return;
+    const clean = sanitizeStencil(stencilDraft);
+    const same = JSON.stringify(clean) === JSON.stringify(sanitizeStencil(me.equip.stencil));
+    const cost = !clean || user?.master ? 0 : STENCIL_PRICE;
+    const short = user && cost > (user.coins ?? 0) ? cost - (user.coins ?? 0) : 0;
+    btn.disabled = same || stencilSaving || (!!user && short > 0);
+    btn.textContent = stencilSaving ? '적용 중…'
+      : same ? '현재 적용 중'
+      : !clean ? '스텐실 비우기 (무료)'
+      : !user ? '로그인 후 적용'
+      : short > 0 ? `${short.toLocaleString()}금화 부족`
+      : cost > 0 ? `🪙 ${cost.toLocaleString()} 라켓에 적용` : '라켓에 적용 (무료)';
+  };
   const drawEditor = () => {
     const w = cv.width, h = cv.height;
     ctx.clearRect(0, 0, w, h);
-    // Racket head silhouette & string grid guide
     ctx.save();
     ctx.beginPath(); ctx.ellipse(w/2, h/2, w*0.41, h*0.44, 0, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(10,24,36,0.92)'; ctx.fill();
     ctx.clip();
     ctx.strokeStyle = fitting.stringColor || '#3fe0e0';
-    ctx.globalAlpha = 0.38; ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.36; ctx.lineWidth = 1;
     for (let x = 22; x < w - 18; x += 14) { ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, h - 10); ctx.stroke(); }
     for (let y = 18; y < h - 14; y += 14) { ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(w - 12, y); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    renderStencilToContext(ctx, w, h, stencilDraft);
+    const combined = previewItem ? {color: stencilInk, strokes: [...stencilDraft.strokes, previewItem]} : stencilDraft;
+    renderStencilToContext(ctx, w, h, combined);
     ctx.restore();
     ctx.beginPath(); ctx.ellipse(w/2, h/2, w*0.41, h*0.44, 0, 0, Math.PI*2);
     ctx.strokeStyle = '#e8c47a'; ctx.lineWidth = 4; ctx.stroke();
@@ -1070,43 +1138,91 @@ function initStencilStudio(panel) {
     const clean = sanitizeStencil(stencilDraft);
     fitting.stencil = clean;
     avatar?.update(fitting);
+    refreshSaveBtn();
   };
-  let activeStroke = null;
+  const buildShape = (tool, p0, p1) => {
+    const x0 = p0[0], y0 = p0[1], x1 = p1[0], y1 = p1[1];
+    if (tool === 'line') return {c: stencilInk, w: stencilWidth, p: [[x0, y0], [x1, y1]]};
+    if (tool === 'circle') {
+      const cx = Math.round((x0 + x1) / 2), cy = Math.round((y0 + y1) / 2);
+      const rx = Math.max(4, Math.round(Math.abs(x1 - x0) / 2)), ry = Math.max(4, Math.round(Math.abs(y1 - y0) / 2));
+      return {t: 'circle', c: stencilInk, w: stencilWidth, cx, cy, rx, ry};
+    }
+    if (tool === 'rect') {
+      return {c: stencilInk, w: stencilWidth, p: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]};
+    }
+    if (tool === 'tri') {
+      const mx = Math.round((x0 + x1) / 2);
+      return {c: stencilInk, w: stencilWidth, p: [[mx, y0], [x1, y1], [x0, y1], [mx, y0]]};
+    }
+    return null;
+  };
+  let activeStroke = null, dragStart = null;
   const toNorm = e => {
     const r = cv.getBoundingClientRect();
     return [Math.max(4, Math.min(96, Math.round(((e.clientX - r.left) / r.width) * 100))),
             Math.max(4, Math.min(96, Math.round(((e.clientY - r.top) / r.height) * 100)))];
   };
   cv.onpointerdown = e => {
-    if (stencilDraft.strokes.length >= 12) { toast('최대 12획까지 그릴 수 있습니다. 되돌리기 또는 지우기를 눌러 주세요.', 2000); return; }
+    if (stencilDraft.strokes.length >= 16) { toast('최대 16개 요소까지 추가할 수 있습니다. 되돌리기 또는 지우기를 눌러 주세요.', 2000); return; }
     cv.setPointerCapture(e.pointerId);
-    stencilDraft.color = stencilInk;
     const p = toNorm(e);
-    activeStroke = [p, [Math.min(96, p[0] + 1), p[1]]];
-    stencilDraft.strokes.push(activeStroke);
+    if (stencilTool === 'pen') {
+      activeStroke = {c: stencilInk, w: stencilWidth, p: [p, [Math.min(96, p[0] + 1), p[1]]]};
+      stencilDraft.strokes.push(activeStroke);
+    } else {
+      dragStart = p;
+      previewItem = buildShape(stencilTool, p, [Math.min(96, p[0] + 4), Math.min(96, p[1] + 4)]);
+    }
     drawEditor();
   };
   cv.onpointermove = e => {
-    if (!activeStroke || activeStroke.length >= 40) return;
-    const p = toNorm(e), last = activeStroke[activeStroke.length - 1];
-    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 2.2) return;
-    activeStroke.push(p);
-    drawEditor();
+    const p = toNorm(e);
+    if (activeStroke) {
+      if (activeStroke.p.length >= 40) return;
+      const last = activeStroke.p[activeStroke.p.length - 1];
+      if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 2.0) return;
+      activeStroke.p.push(p);
+      drawEditor();
+    } else if (dragStart) {
+      previewItem = buildShape(stencilTool, dragStart, p);
+      drawEditor();
+    }
   };
-  const endStroke = () => { if (!activeStroke) return; activeStroke = null; drawEditor(); syncLivePreview(); };
+  const endStroke = () => {
+    if (activeStroke) { activeStroke = null; drawEditor(); syncLivePreview(); return; }
+    if (dragStart) {
+      if (previewItem) stencilDraft.strokes.push(previewItem);
+      dragStart = null; previewItem = null;
+      drawEditor(); syncLivePreview();
+    }
+  };
   cv.onpointerup = endStroke; cv.onpointercancel = endStroke;
+  for (const b of panel.querySelectorAll('[data-stool]')) {
+    b.onclick = () => {
+      stencilTool = b.dataset.stool;
+      for (const x of panel.querySelectorAll('[data-stool]')) x.setAttribute('aria-pressed', String(x.dataset.stool === stencilTool));
+    };
+  }
+  for (const b of panel.querySelectorAll('[data-swidth]')) {
+    b.onclick = () => {
+      stencilWidth = Number(b.dataset.swidth) || 2;
+      for (const x of panel.querySelectorAll('[data-swidth]')) x.setAttribute('aria-pressed', String(Number(x.dataset.swidth) === stencilWidth));
+    };
+  }
   for (const b of panel.querySelectorAll('[data-sink]')) {
     b.onclick = () => {
       stencilInk = b.dataset.sink;
       stencilDraft.color = stencilInk;
       for (const x of panel.querySelectorAll('[data-sink]')) x.setAttribute('aria-pressed', String(x.dataset.sink === stencilInk));
-      drawEditor(); syncLivePreview();
+      drawEditor();
     };
   }
   for (const b of panel.querySelectorAll('[data-spreset]')) {
     b.onclick = () => {
       const p = STENCIL_PRESETS.find(x => x.id === b.dataset.spreset);
-      stencilDraft = {color: stencilInk, strokes: p ? structuredClone(p.strokes) : []};
+      const stamped = (p?.strokes || []).map(pts => ({c: stencilInk, w: stencilWidth, p: structuredClone(pts)}));
+      stencilDraft = {color: stencilInk, strokes: stamped};
       drawEditor(); syncLivePreview();
     };
   }
@@ -1116,13 +1232,38 @@ function initStencilStudio(panel) {
   panel.querySelector('[data-sact=clear]')?.addEventListener('click', () => {
     stencilDraft = {color: stencilInk, strokes: []}; drawEditor(); syncLivePreview();
   });
-  panel.querySelector('[data-sact=save]')?.addEventListener('click', () => {
+  panel.querySelector('[data-sact=save]')?.addEventListener('click', async () => {
     const clean = sanitizeStencil(stencilDraft);
-    me.equip.stencil = clean; fitting.stencil = clean;
-    saveEquipment(); avatar?.update(fitting);
-    toast(clean ? '커스텀 스텐실을 라켓에 적용했습니다!' : '라켓 스텐실을 비웠습니다.', 1800);
+    if (clean && !user) { accountPanel('login'); return; }
+    if (stencilSaving) return;
+    stencilSaving = true; refreshSaveBtn();
+    try {
+      if (user) {
+        const res = await fetch('/api/account/stencil', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({stencil: clean}),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw Error(data.error || '스텐실을 적용하지 못했습니다.');
+        await refreshStanding();
+        me.equip.stencil = data.stencil ?? null;
+        fitting.stencil = me.equip.stencil;
+        saveEquipment(); avatar?.update(fitting);
+        toast(clean ? `커스텀 스텐실 적용 완료!${data.paid ? ' · 🪙 ' + data.paid.toLocaleString() + ' 사용' : ''}` : '라켓 스텐실을 비웠습니다.', 2200);
+      } else {
+        me.equip.stencil = null; fitting.stencil = null;
+        saveEquipment(); avatar?.update(fitting);
+        toast('라켓 스텐실을 비웠습니다.', 1800);
+      }
+    } catch (err) {
+      toast(err.message, 2400);
+    } finally {
+      stencilSaving = false;
+      if (!$('shop-ui').hidden) renderShop();
+    }
   });
   drawEditor();
+  refreshSaveBtn();
 }
 async function buyItem(){
   const want=pendingBuy;if(!want||buying)return;buying=true;renderShop();

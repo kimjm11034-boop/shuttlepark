@@ -8,6 +8,7 @@ import path from 'node:path';
 import {
   STRINGS,
   STRING_COLORS,
+  STENCIL_PRICE,
   STENCIL_PRESETS,
   gearStats,
   sanitizeStencil,
@@ -31,24 +32,30 @@ test('strings & gear: string stats tune gearEffect mildly and sanitizeStencil en
   assert.ok(speedFx.window > baseFx.window, 'speed string must slightly widen timing window');
   assert.ok(ctrlFx.mishit < baseFx.mishit, 'control string must reduce mishit probability');
 
-  // Stencil sanitizer caps stroke count (<=12), point count, and clamps coordinates 4..96
+  // Stencil sanitizer caps elements (<=16), total points (<=260), supports circle shapes + per-stroke color/width, clamps coords 4..96
   const huge = {
     color: '#FF00AA',
-    strokes: Array.from({ length: 20 }, () => Array.from({ length: 60 }, (_, i) => [i * 3 - 20, i * 4])),
+    strokes: [
+      { t: 'circle', c: '#2F7DFF', w: 1, cx: 50, cy: 50, rx: 24, ry: 28 },
+      ...Array.from({ length: 20 }, () => Array.from({ length: 60 }, (_, i) => [i * 3 - 20, i * 4])),
+    ],
   };
   const clean = sanitizeStencil(huge);
   assert.equal(clean.color, '#ff00aa');
-  assert.ok(clean.strokes.length <= 12);
-  const totalPts = clean.strokes.reduce((n, s) => n + s.length, 0);
-  assert.ok(totalPts <= 220);
-  for (const s of clean.strokes) for (const [x, y] of s) {
+  assert.ok(clean.strokes.length <= 16);
+  assert.equal(clean.strokes[0].t, 'circle');
+  assert.equal(clean.strokes[0].c, '#2f7dff');
+  assert.equal(clean.strokes[0].w, 1);
+  const totalPts = clean.strokes.reduce((n, s) => n + (s.t === 'circle' ? 4 : s.p.length), 0);
+  assert.ok(totalPts <= 260);
+  for (const s of clean.strokes) if (s.p) for (const [x, y] of s.p) {
     assert.ok(x >= 4 && x <= 96 && y >= 4 && y <= 96);
   }
   assert.equal(sanitizeStencil({ color: 'bad', strokes: [] }), null);
   assert.ok(sanitizeStencil({ color: '#111827', strokes: STENCIL_PRESETS[1].strokes }));
 });
 
-test('strings wear: basic is infinite, clean play takes 0 damage, durable outlasts power, <30% can break, 0% always breaks', () => {
+test('strings wear: heavy EARLY/LATE still lasts 4-5+ matches even on fragile power string, <25% can break, 0% always breaks', () => {
   // Basic never breaks
   const b = applyStringWear({ id: 'basic', durability: 100, brokenCount: 0 }, { early: 30, late: 30, mishit: 20 }, () => 0);
   assert.equal(b.report.damage, 0);
@@ -61,15 +68,22 @@ test('strings wear: basic is infinite, clean play takes 0 damage, durable outlas
   assert.equal(clean.report.broken, false);
   assert.equal(clean.next.durability, 20);
 
-  // Power string (durability 36) wears significantly faster than durable string (durability 94)
-  const miss = { early: 6, late: 6, mishit: 3 };
-  const wDur = applyStringWear({ id: 'durable', durability: 100, brokenCount: 0 }, miss, () => 0.99);
-  const wPow = applyStringWear({ id: 'power', durability: 100, brokenCount: 0 }, miss, () => 0.99);
-  assert.ok(wPow.report.damage > wDur.report.damage * 1.5);
+  // Heavy EARLY/LATE (12 early + 12 late + 8 mishit) on most fragile power string: capped <= 22%/match -> lasts at least 4-5 games!
+  const heavy = { early: 12, late: 12, mishit: 8 };
+  const wDur = applyStringWear({ id: 'durable', durability: 100, brokenCount: 0 }, heavy, () => 0.99);
+  const wPow = applyStringWear({ id: 'power', durability: 100, brokenCount: 0 }, heavy, () => 0.99);
+  assert.ok(wPow.report.damage <= 22, `power string max damage/match must allow 4-5 games (got ${wPow.report.damage})`);
+  assert.ok(wPow.report.damage > wDur.report.damage * 1.4);
   assert.equal(wDur.report.breakChance, 0);
 
-  // Below 30% durability -> nonzero breakChance; rng()=0 triggers break & auto-switches to basic
-  const lowBreak = applyStringWear({ id: 'power', durability: 24, brokenCount: 1 }, { early: 2, late: 0, mishit: 0 }, () => 0.001);
+  // Simulate 4 heavy matches on power string -> still >= 12% left after 4 full heavy matches (4-5 match lifespan!)
+  let st = { id: 'power', durability: 100, brokenCount: 0 };
+  for (let i = 0; i < 4; i++) st = applyStringWear(st, heavy, () => 0.99).next;
+  assert.equal(st.id, 'power');
+  assert.ok(st.durability >= 10 && st.durability <= 20);
+
+  // Below 25% durability -> nonzero breakChance; rng()=0.001 triggers break & auto-switches to basic
+  const lowBreak = applyStringWear({ id: 'power', durability: 20, brokenCount: 1 }, { early: 3, late: 2, mishit: 1 }, () => 0.001);
   assert.ok(lowBreak.report.breakChance > 0);
   assert.equal(lowBreak.report.broken, true);
   assert.equal(lowBreak.next.id, 'basic');
@@ -77,7 +91,7 @@ test('strings wear: basic is infinite, clean play takes 0 damage, durable outlas
   assert.equal(lowBreak.next.brokenCount, 2);
 
   // Hitting 0% guarantees break even with rng()=0.999
-  const zeroBreak = applyStringWear({ id: 'allround', durability: 5, brokenCount: 0 }, { early: 5, late: 5, mishit: 2 }, () => 0.999);
+  const zeroBreak = applyStringWear({ id: 'allround', durability: 5, brokenCount: 0 }, { early: 6, late: 6, mishit: 4 }, () => 0.999);
   assert.equal(zeroBreak.report.breakChance, 1);
   assert.equal(zeroBreak.report.broken, true);
   assert.equal(zeroBreak.next.id, 'basic');
@@ -171,6 +185,18 @@ test('strings & stencils API (Worker + Room DO + local parity): buy string/color
   assert.equal(repRow.reason, 'inappropriate');
   assert.ok(repRow.stencil_json.includes('#e23b3b'));
 
+  // 5b. Pay 350G to apply a custom stencil (Option A), and clearing is free
+  const stRes = await post('http://w/api/account/stencil', {
+    stencil: { color: '#e23b3b', strokes: [{ t: 'circle', c: '#e23b3b', w: 1, cx: 50, cy: 50, rx: 18, ry: 20 }] },
+  }, cookie);
+  assert.equal(stRes.status, 200);
+  const stBody = await stRes.json();
+  assert.equal(stBody.paid, STENCIL_PRICE);
+  assert.equal(stBody.stencil.strokes[0].t, 'circle');
+  const clearRes = await post('http://w/api/account/stencil', { stencil: null }, cookie);
+  assert.equal(clearRes.status, 200);
+  assert.equal((await clearRes.json()).paid, 0);
+
   // 6. Local dev server (lobby/accounts.mjs) parity check
   const dir = await mkdtemp(path.join(tmpdir(), 'astra-str-'));
   const acc = createAccounts(path.join(dir, 'str.sqlite'), { minMatchMs: 0 });
@@ -198,4 +224,10 @@ test('strings & stencils API (Worker + Room DO + local parity): buy string/color
     body: JSON.stringify({ targetName: '상대1', stencil: { color: '#111827', strokes: [[[20, 20], [50, 50]]] } }),
   });
   assert.equal(lRep.status, 200);
+  const lSten = await fetch(`${base}/api/account/stencil`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: lCookie },
+    body: JSON.stringify({ stencil: { color: '#e23b3b', strokes: [{ c: '#e23b3b', w: 1, p: [[20, 20], [70, 70]] }] } }),
+  });
+  assert.equal(lSten.status, 200);
+  assert.equal((await lSten.json()).paid, STENCIL_PRICE);
 });

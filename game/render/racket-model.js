@@ -15,18 +15,30 @@ function headPoint(t, a, b) {
   return new T.Vector3(Math.cos(t) * b * widen, y * a, 0);
 }
 
+const WIDTH_RATIO = {1: 0.018, 2: 0.028, 3: 0.044};
 export function renderStencilToContext(ctx, w, h, stencil) {
   if (!ctx || !stencil?.strokes?.length) return;
+  const fallbackColor = stencil.color || '#111827';
   ctx.save();
-  ctx.strokeStyle = stencil.color || '#111827';
-  ctx.lineWidth = Math.max(2, Math.round(w * 0.058));
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (const stroke of stencil.strokes) {
-    if (!Array.isArray(stroke) || stroke.length < 2) continue;
+    if (!stroke) continue;
+    const color = (!Array.isArray(stroke) && stroke.c) || fallbackColor;
+    const ratio = WIDTH_RATIO[(!Array.isArray(stroke) && stroke.w) || 2] || 0.028;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, w * ratio);
+    if (!Array.isArray(stroke) && stroke.t === 'circle') {
+      ctx.beginPath();
+      ctx.ellipse((stroke.cx / 100) * w, (stroke.cy / 100) * h, (stroke.rx / 100) * w, (stroke.ry / 100) * h, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    const pts = Array.isArray(stroke) ? stroke : stroke.p;
+    if (!Array.isArray(pts) || pts.length < 2) continue;
     ctx.beginPath();
-    ctx.moveTo((stroke[0][0] / 100) * w, (stroke[0][1] / 100) * h);
-    for (let i = 1; i < stroke.length; i++) ctx.lineTo((stroke[i][0] / 100) * w, (stroke[i][1] / 100) * h);
+    ctx.moveTo((pts[0][0] / 100) * w, (pts[0][1] / 100) * h);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo((pts[i][0] / 100) * w, (pts[i][1] / 100) * h);
     ctx.stroke();
   }
   ctx.restore();
@@ -73,12 +85,12 @@ export function createRacketModel({bed = STRING_BED_HEIGHT, frame = '#1f2a38', a
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(lines, 3));
   const strings = new T.LineSegments(sg, new T.LineBasicMaterial({color: stringColor || accent, transparent: true, opacity: .8}));
   strings.position.y = L; root.add(strings);
-  // Custom stencil painted onto the string bed (user 12-14): tiny 128x128 CanvasTexture mapped onto an egg-shaped mesh.
+  // Custom stencil painted onto the string bed (user 12-14): crisp 256x256 CanvasTexture mapped onto an egg-shaped mesh.
   if (stencil?.strokes?.length && typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
     const ctx = cv.getContext('2d');
     if (ctx) {
-      renderStencilToContext(ctx, 128, 128, stencil);
+      renderStencilToContext(ctx, 256, 256, stencil);
       const tex = new T.CanvasTexture(cv);
       tex.colorSpace = T.SRGBColorSpace;
       const shape = new T.Shape();

@@ -12,7 +12,7 @@ import {balance, ownedItems, settle, paySingle, buy, payRename} from './gold.js'
 import {singleToken, readSingleToken, SINGLE_MIN_MS} from './tickets.js';
 import {missions, missionRow, claimMissions} from './missions.js';
 import {SINGLE_SMASH_MAX, SINGLE_PERFECT_MAX} from '../../game/rules/missions.js';
-import {getStringState, buyString, wearString, reportStencil} from './strings.js';
+import {getStringState, buyString, wearString, payStencil, reportStencil} from './strings.js';
 import {notifyAlert} from './health.js';
 
 // Masters stay signed in for a year on a device they have logged in on once (user 12-06: "내가 들어갈 때만 자동 로그인").
@@ -155,7 +155,7 @@ export async function handleAccount(request, env, action, ctx = null) {
       const taken = await env.DB.prepare('SELECT 1 FROM accounts WHERE nickname = ?').bind(nickname).first();
       return json(200, taken ? {available: false, message: '이미 사용 중인 닉네임입니다.'} : {available: true, message: '사용할 수 있는 닉네임입니다.'});
     }
-    if (!['register', 'login', 'logout', 'start', 'result', 'data', 'play', 'nickname', 'buy', 'string', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
+    if (!['register', 'login', 'logout', 'start', 'result', 'data', 'play', 'nickname', 'buy', 'string', 'stencil', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
     if (!['POST', 'PUT'].includes(request.method)) deny(405, '지원하지 않는 요청 방식입니다.');
     if (!allowedOrigin(env, request) || request.headers.get('Sec-Fetch-Site') === 'cross-site') deny(403, '이 주소에서 요청할 수 없습니다.');
     if ((request.headers.get('Content-Type') || '').split(';')[0] !== 'application/json') deny(415, 'JSON 요청이 필요합니다.');
@@ -297,6 +297,14 @@ export async function handleAccount(request, env, action, ctx = null) {
       const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(session.account).first();
       const stringState = await buyString(env.DB, session.account, String(id || ''), isMaster(owner?.name), now);
       return json(200, {user: await profile(env, session.account), stringState});
+    }
+    if (action === 'stencil') {
+      // 커스텀 스텐실 적용 결제 (옵션 A, 12-14): 새 도안 각인 시 350G 차감 (비우기·마스터 무료).
+      if (!session) deny(401, '로그인한 계정만 커스텀 스텐실을 적용할 수 있습니다.');
+      const body = await readJson(request, 4096);
+      const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(session.account).first();
+      const result = await payStencil(env.DB, session.account, body?.stencil, isMaster(owner?.name), now);
+      return json(200, {user: await profile(env, session.account), ...result});
     }
     if (action === 'report-stencil') {
       // 커스텀 스텐실 신고 (12-14, Google Play UGC 정책 준수).

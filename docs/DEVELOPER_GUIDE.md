@@ -641,7 +641,8 @@ sequenceDiagram
 | `POST /api/account/lesson` | `{id}` | 헌볼 레슨 완료 기록 → `mission_log`(`kind='lesson'`, `id`별 1회 멱등, 10분당 20회 제한) → `{user}` |
 | `POST /api/account/mission` | `{ref}` (개별 ref 또는 `'all'`) | 완료된 일일·주간 미션 및 올클리어 보너스 금화 수령 → `gold_log`(`reason='mission'`, `UNIQUE(account, ref)` 멱등) → `{user, gold}` (마스터 403, 미완료/중복 409) |
 | `POST /api/account/buy` | `{item}` 예: `racket:thunder`, `grip:#e23b3b`, `stringColor:#c8f03c` | 금화로 영구 품목 구매 → `{user}`. 400 없는 품목 · 401 손님 · 403 급수 부족 · 409 이미 보유 · 402 금화 부족 |
-| `POST /api/account/string` | `{id}` (`basic`/`durable`/`allround`/`control`/`speed`/`power`) | 소모성 라켓 줄(거트) 교체(`basic` 무료, 스펙 줄 `80~200G`, 내구도 100% 리셋) → `{user, stringState}` |
+| `POST /api/account/string` | `{id}` (`basic`/`durable`/`allround`/`control`/`speed`/`power`) | 소모성 라켓 줄(거트) 교체(`basic` 무료, 스펙 줄 `80~200G`, 내구도 100% 리셋, 기존 스텐실 도안 보존) → `{user, stringState}` |
+| `POST /api/account/stencil` | `{stencil}` | 커스텀 스텐실 적용 결제(새 도안 `350G`, 비우기·마스터 무료; 줄 파손/교체 후에도 도안 유지) → `{user, stencil, paid}` |
 | `POST /api/account/report-stencil` | `{targetAccount, targetName, roomCode, stencil, reason}` | 온라인 상대 커스텀 스텐실 신고 저장(`stencil_reports`, 10분당 10회 제한) → `{ok, id}` |
 | `GET/POST /api/account/data` | JSON(최대 32KB) | 설정·장비 저장 |
 | `POST /api/account/play` | `{match}` | 실제 시작한 경기 수 |

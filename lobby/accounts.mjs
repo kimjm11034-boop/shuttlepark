@@ -14,7 +14,7 @@ import { missions, missionRow, claimMissions } from '../server/src/missions.js';
 import { SINGLE_SMASH_MAX, SINGLE_PERFECT_MAX } from '../game/rules/missions.js';
 import { getLeaderboard } from '../server/src/leaderboard.js';
 import { searchUsers, listFriends, requestFriend, respondFriend, removeFriend, sendInvite, dismissInvite } from '../server/src/friends.js';
-import { getStringState, buyString, wearString, reportStencil } from '../server/src/strings.js';
+import { getStringState, buyString, wearString, payStencil, reportStencil } from '../server/src/strings.js';
 
 const derive = promisify(scrypt);
 const cookieName = 'astra_session';
@@ -277,7 +277,7 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const taken = db.prepare('SELECT 1 FROM accounts WHERE nickname=?').get(nickname);
         return reply(200, taken ? { available: false, message: '이미 사용 중인 닉네임입니다.' } : { available: true, message: '사용할 수 있는 닉네임입니다.' });
       }
-      if (!['register', 'login', 'logout', 'start', 'result', 'play', 'nickname', 'buy', 'string', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
+      if (!['register', 'login', 'logout', 'start', 'result', 'play', 'nickname', 'buy', 'string', 'stencil', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
       if (req.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
       if ((req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) || req.headers['sec-fetch-site'] === 'cross-site') deny(403, '이 주소에서 요청할 수 없습니다.');
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') deny(415, 'JSON 요청이 필요합니다.');
@@ -392,6 +392,13 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const master = isMaster(db.prepare('SELECT name FROM accounts WHERE id=?').get(session.account)?.name);
         const stringState = await buyString(d1, session.account, String(id || ''), master, now);
         return reply(200, { user: await profile(session.account), stringState });
+      }
+      if (action === 'stencil') {
+        if (!session) deny(401, '로그인한 계정만 커스텀 스텐실을 적용할 수 있습니다.');
+        const body = await readJson(req, 4096);
+        const master = isMaster(db.prepare('SELECT name FROM accounts WHERE id=?').get(session.account)?.name);
+        const result = await payStencil(d1, session.account, body?.stencil, master, now);
+        return reply(200, { user: await profile(session.account), ...result });
       }
       if (action === 'report-stencil') {
         if (!session) deny(401, '로그인한 계정만 신고할 수 있습니다.');
