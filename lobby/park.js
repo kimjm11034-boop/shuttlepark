@@ -891,11 +891,77 @@ async function openShop(initialTab = null, initialSub = null) {
     catch (e) { console.error(e); $('avatar').replaceWith(Object.assign(document.createElement('p'), {className: 'stage-err', textContent: '3D 미리보기를 불러오지 못했습니다'})); return; }
   } else avatar.start();
   avatar.update(fitting); avatar.resize();
+  updateShopStagePreview();
 }
+function updateShopStagePreview() {
+  const stage = $('shop-stage'), box = $('shop-preview');
+  if (!stage || !box) return;
+  const isBanner = shopTab === 'etc' && shopSub === 'banner';
+  const isCard = shopTab === 'etc' && shopSub === 'card';
+  if (!isBanner && !isCard) {
+    const wasPreview = stage.classList.contains('preview-mode');
+    stage.classList.remove('preview-mode');
+    box.hidden = true;
+    box.innerHTML = '';
+    if (wasPreview && !$('shop-ui').hidden) { avatar?.start(); requestAnimationFrame(() => avatar?.resize()); }
+    return;
+  }
+  stage.classList.add('preview-mode');
+  box.hidden = false;
+  avatar?.stop();
+  if (isBanner) {
+    const curId = fitting.banner ?? me.equip.banner ?? 'basic';
+    const look = BANNER_LOOKS.find(x => x.id === curId) ?? BANNER_LOOKS[0];
+    const eq = curId === me.equip.banner;
+    box.innerHTML = `
+      <div class="shop-preview-head">배너<span class="shop-preview-ext"> 미리보기</span> <em class="${eq ? 'eq' : ''}">${eq ? '장착 중' : '미리보기'}</em></div>
+      <div class="shop-banner-stage">
+        <div class="shop-banner-live ${lookClass('bdeco-', curId)}"><b>${esc(me.name)}</b><i>/</i><span class="tier-fx" data-tier="${me.tier}">${myTierName()}</span></div>
+        <span class="shop-banner-hint">경기 시작 시 캐릭터 위에 표시되는 실제 배너 모습입니다</span>
+      </div>
+      <div class="shop-preview-cap"><b>${esc(look.name)}</b><span>${esc(look.note)}</span></div>`;
+  } else {
+    const curId = fitting.card ?? me.equip.card ?? 'basic';
+    const look = PROFILE_LOOKS.find(x => x.id === curId) ?? PROFILE_LOOKS[0];
+    const eq = curId === me.equip.card;
+    const tierTxt = myTierName();
+    box.innerHTML = `
+      <div class="shop-preview-head">프로필<span class="shop-preview-ext"> 메달</span> <em class="${eq ? 'eq' : ''}">${eq ? '장착 중' : '미리보기'}</em></div>
+      <div class="shop-medal-wrap">
+        <div class="id-card shop-medal-card ${lookClass('pdeco-', curId)}" id="shop-medal-card">
+          <div class="lanyard" aria-hidden="true"></div>
+          <div class="face front">
+            <img src="/lobby/park/pass.webp" alt="" draggable="false" decoding="async">
+            <div class="holo"></div><div class="glare"></div>
+            <b class="card-name" style="--fit:${fitScale(me.name, FIT_ROOM['card-name'])}">${esc(me.name)}</b>
+            <span class="card-tier tier-text" data-tier="${me.tier}" style="--fit:${fitScale(tierTxt, FIT_ROOM['card-tier'])}">${esc(tierTxt)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="shop-preview-cap"><b>${esc(look.name)}</b><span>${esc(look.note)} · 마우스·터치로 기울여 보기</span></div>`;
+    const card = $('shop-medal-card');
+    if (card) {
+      card.addEventListener('pointermove', e => {
+        const r = card.getBoundingClientRect();
+        const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+        const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+        card.style.setProperty('--ry', (nx * 14).toFixed(1) + 'deg');
+        card.style.setProperty('--rx', (-ny * 10).toFixed(1) + 'deg');
+      });
+      card.addEventListener('pointerleave', () => {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      });
+    }
+  }
+}
+
 function closeShop() {
   pendingBuy = null; pendingString = null;
   $('shop-ui').hidden = true;
   $('shop-ui').classList.remove('catalog-expanded');
+  $('shop-stage')?.classList.remove('preview-mode');
+  if ($('shop-preview')) { $('shop-preview').hidden = true; $('shop-preview').innerHTML = ''; }
   $('dest').classList.remove('shopping');
   avatar?.stop();
 }
@@ -1033,6 +1099,7 @@ function renderShop() {
     sc.onclick = () => tryItem('stringColor', color, owns('stringColor:' + color), '줄 색 ' + color);
   }
   if (shopSub === 'stencil') initStencilStudio(panel);
+  updateShopStagePreview();
   function tryItem(slot,id,owned,label){
     const current=fitting[slot];
     fitting[slot]=(slot==='head'||slot==='face')&&current===id?null:id;
@@ -1041,12 +1108,13 @@ function renderShop() {
     pendingBuy=!owned&&fitting[slot]!==null?{slot,id,label,key:slot+':'+id}:null;
     const scroll=panel.querySelector('.items')?.scrollTop||0;
     renderShop();if(panel.querySelector('.items'))panel.querySelector('.items').scrollTop=scroll;
-    avatar?.update(fitting);if(slot==='smash')avatar?.previewSmash?.(id);toast((owned?'장착 · ':'미리보기 · ')+label,1400);
+    if(slot!=='banner'&&slot!=='card')avatar?.update(fitting);
+    if(slot==='smash')avatar?.previewSmash?.(id);toast((owned?'장착 · ':'미리보기 · ')+label,1400);
   }
   for(const it of panel.querySelectorAll('[data-eq]')){
     const [slot,id]=it.dataset.eq.split(':');
     const owned=owns(slot+':'+id);
-    it.title=owned?'장착':'캐릭터에 미리보기';
+    it.title=owned?'장착':(slot==='banner'?'배너 미리보기':slot==='card'?'프로필 메달 미리보기':'캐릭터에 미리보기');
     // QA-10: only owned items show '장착 중'; unowned previews get a distinct '미리보기' badge.
     it.classList.toggle('equipped',owned&&me.equip[slot]===id);
     it.classList.toggle('previewing',!owned&&fitting[slot]===id);
