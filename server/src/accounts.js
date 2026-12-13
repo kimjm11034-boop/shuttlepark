@@ -12,6 +12,7 @@ import {balance, ownedItems, settle, paySingle, buy, payRename} from './gold.js'
 import {singleToken, readSingleToken, SINGLE_MIN_MS} from './tickets.js';
 import {missions, missionRow, claimMissions} from './missions.js';
 import {SINGLE_SMASH_MAX, SINGLE_PERFECT_MAX} from '../../game/rules/missions.js';
+import {getStringState, buyString, wearString, reportStencil} from './strings.js';
 import {notifyAlert} from './health.js';
 
 // Masters stay signed in for a year on a device they have logged in on once (user 12-06: "내가 들어갈 때만 자동 로그인").
@@ -101,9 +102,14 @@ async function profile(env, account) {
   // 금화 (12-09): grants that are due (sign-up, promotions, last month's salary), then the balance and bought items.
   // Tier benefits follow the public (ranking) tier.
   if (!master) await settle(env.DB, account, ranking, Date.now(), async to => (await ladder(env, account, to)).rank);
-  const [gold, owned, board] = await Promise.all([master ? MASTER_COINS : balance(env.DB, account), master ? [] : ownedItems(env.DB, account), missions(env.DB, account)]);
+  const [gold, owned, board, stringState] = await Promise.all([
+    master ? MASTER_COINS : balance(env.DB, account),
+    master ? [] : ownedItems(env.DB, account),
+    missions(env.DB, account),
+    getStringState(env.DB, account),
+  ]);
   // name = login ID (keys the saved data), nickname = what everyone sees.
-  return {name: user.name, nickname: displayName(user), plays, master, coins: gold, owned, missions: board, logins: results.map(r => r.at), ...standing, ranking, online: {games: online.games, wins: online.wins}};
+  return {name: user.name, nickname: displayName(user), plays, master, coins: gold, owned, missions: board, stringState, logins: results.map(r => r.at), ...standing, ranking, online: {games: online.games, wins: online.wins}};
 }
 export async function readJson(request, limit = 2048) {
   const text = await request.text(); if (text.length > limit) deny(413, '입력 내용이 너무 깁니다.');
@@ -149,7 +155,7 @@ export async function handleAccount(request, env, action, ctx = null) {
       const taken = await env.DB.prepare('SELECT 1 FROM accounts WHERE nickname = ?').bind(nickname).first();
       return json(200, taken ? {available: false, message: '이미 사용 중인 닉네임입니다.'} : {available: true, message: '사용할 수 있는 닉네임입니다.'});
     }
-    if (!['register', 'login', 'logout', 'start', 'result', 'data', 'play', 'nickname', 'buy', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
+    if (!['register', 'login', 'logout', 'start', 'result', 'data', 'play', 'nickname', 'buy', 'string', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
     if (!['POST', 'PUT'].includes(request.method)) deny(405, '지원하지 않는 요청 방식입니다.');
     if (!allowedOrigin(env, request) || request.headers.get('Sec-Fetch-Site') === 'cross-site') deny(403, '이 주소에서 요청할 수 없습니다.');
     if ((request.headers.get('Content-Type') || '').split(';')[0] !== 'application/json') deny(415, 'JSON 요청이 필요합니다.');
@@ -171,6 +177,8 @@ export async function handleAccount(request, env, action, ctx = null) {
       if (!same(verifier, owner.verifier)) deny(401, '비밀번호가 일치하지 않습니다.');
       const id = owner.id;
       await env.DB.batch([
+        env.DB.prepare('DELETE FROM stencil_reports WHERE reporter = ? OR target_account = ?').bind(id, id),
+        env.DB.prepare('DELETE FROM player_strings WHERE account = ?').bind(id),
         env.DB.prepare('DELETE FROM friend_invites WHERE from_account = ? OR to_account = ?').bind(id, id),
         env.DB.prepare('DELETE FROM friendships WHERE requester = ? OR addressee = ?').bind(id, id),
         env.DB.prepare('DELETE FROM ranking_mode_standing WHERE account = ?').bind(id),
@@ -241,16 +249,19 @@ export async function handleAccount(request, env, action, ctx = null) {
       const shots = (v, max) => Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0;
       if (!old) await missionRow(env.DB, session.account, {ref: 'single:' + r.match, kind: 'single', won: r.won, margin: margin ?? 0,
         smash: shots(r.stats?.smash, SINGLE_SMASH_MAX), perfect: shots(r.stats?.perfect, SINGLE_PERFECT_MAX)}, now).run();
-      // 금화 (12-09, 12-12 1,000 daily 0-gold cap): paid once per match, at the tier played (never above the player's tier before this result).
-      let gold = null;
+      // 금화 (12-09, 12-12 1,000 daily 0-gold cap) + 라켓 줄 내구도 차감 (12-14 싱글 정규전): paid/worn once per match.
+      let gold = null, stringReport = null;
       if (!old) {
         const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(session.account).first();
         if (!isMaster(owner?.name)) {
           const {standing} = await career(env, session.account, now);
           gold = await paySingle(env.DB, session.account, {match: r.match, won: r.won, mine, theirs, doubles: r.doubles === true, rank: Math.min(r.rank, standing.rank)}, now);
         }
+        stringReport = await wearString(env.DB, session.account, {
+          early: shots(r.stats?.early, 80), late: shots(r.stats?.late, 80), mishit: shots(r.stats?.mishit, 80),
+        }, now);
       }
-      return json(200, {user: await profile(env, session.account), gold});
+      return json(200, {user: await profile(env, session.account), gold, stringReport});
     }
     if (action === 'lesson') {
       // 미션 (12-11/12-12): a lesson course finished in the academy (game/screen/match.js), once per course id.
@@ -278,6 +289,23 @@ export async function handleAccount(request, env, action, ctx = null) {
       const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(session.account).first();
       if (!isMaster(owner?.name)) { const r = await ladder(env, session.account); await buy(env.DB, session.account, item, Math.max(r.rank ?? 0, r.peak ?? 0), now); }
       return json(200, {user: await profile(env, session.account)});
+    }
+    if (action === 'string') {
+      // 라켓 줄(거트) 소모성 교체 (12-14): basic 무료, 스펙 줄 저가 금화 결제 + 내구도 100% 리셋.
+      if (!session) deny(401, '로그인한 계정만 라켓 줄을 교체할 수 있습니다.');
+      const {id} = (await readJson(request)) ?? {};
+      const owner = await env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(session.account).first();
+      const stringState = await buyString(env.DB, session.account, String(id || ''), isMaster(owner?.name), now);
+      return json(200, {user: await profile(env, session.account), stringState});
+    }
+    if (action === 'report-stencil') {
+      // 커스텀 스텐실 신고 (12-14, Google Play UGC 정책 준수).
+      if (!session) deny(401, '로그인한 계정만 신고할 수 있습니다.');
+      throttle(String(session.account), 'report-stencil', 10, 600000);
+      await sharedThrottle(env, String(session.account), 'report-stencil', 10, 600000);
+      const body = await readJson(request, 4096);
+      const res = await reportStencil(env.DB, session.account, body, now);
+      return json(200, res);
     }
     if (action === 'nickname') {
       // 닉네임 변경권 (shop, 12-06). 12-09: paid with gold (1,000); masters change it for free.

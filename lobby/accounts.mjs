@@ -14,6 +14,7 @@ import { missions, missionRow, claimMissions } from '../server/src/missions.js';
 import { SINGLE_SMASH_MAX, SINGLE_PERFECT_MAX } from '../game/rules/missions.js';
 import { getLeaderboard } from '../server/src/leaderboard.js';
 import { searchUsers, listFriends, requestFriend, respondFriend, removeFriend, sendInvite, dismissInvite } from '../server/src/friends.js';
+import { getStringState, buyString, wearString, reportStencil } from '../server/src/strings.js';
 
 const derive = promisify(scrypt);
 const cookieName = 'astra_session';
@@ -134,6 +135,25 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
     );
     CREATE INDEX IF NOT EXISTS friend_invites_to ON friend_invites(to_account, expires DESC);
     CREATE INDEX IF NOT EXISTS friend_invites_pair ON friend_invites(from_account, to_account);
+    CREATE TABLE IF NOT EXISTS player_strings (
+      account INTEGER PRIMARY KEY REFERENCES accounts(id),
+      string_id TEXT NOT NULL DEFAULT 'basic',
+      durability REAL NOT NULL DEFAULT 100,
+      broken_count INTEGER NOT NULL DEFAULT 0,
+      updated INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS stencil_reports (
+      id TEXT PRIMARY KEY,
+      reporter INTEGER NOT NULL REFERENCES accounts(id),
+      target_account INTEGER,
+      target_name TEXT NOT NULL,
+      room_code TEXT,
+      stencil_json TEXT,
+      reason TEXT NOT NULL DEFAULT 'inappropriate',
+      created INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS stencil_reports_target ON stencil_reports(target_account, created);
+    CREATE INDEX IF NOT EXISTS stencil_reports_reporter ON stencil_reports(reporter, created);
   `);
   // The gold & mission ledgers (server/src/gold.js, missions.js) speak the D1 API; this gives node:sqlite the same shape.
   const wrapRun = r => ({ changes: Number(r.changes), meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } });
@@ -188,14 +208,15 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
     user.coins = user.master ? MASTER_COINS : await balance(d1, account);
     user.owned = user.master ? [] : await ownedItems(d1, account);
     user.missions = await missions(d1, account);
+    user.stringState = await getStringState(d1, account);
     return user;
   }
-  async function readJson(req) {
+  async function readJson(req, limit = 2048) {
     let size = 0;
     const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 2048) deny(413, '입력 내용이 너무 깁니다.');
+      if (size > limit) deny(413, '입력 내용이 너무 깁니다.');
       chunks.push(chunk);
     }
     try { return JSON.parse(Buffer.concat(chunks).toString()); } catch { deny(400, '입력을 확인해 주세요.'); }
@@ -256,7 +277,7 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const taken = db.prepare('SELECT 1 FROM accounts WHERE nickname=?').get(nickname);
         return reply(200, taken ? { available: false, message: '이미 사용 중인 닉네임입니다.' } : { available: true, message: '사용할 수 있는 닉네임입니다.' });
       }
-      if (!['register', 'login', 'logout', 'start', 'result', 'play', 'nickname', 'buy', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
+      if (!['register', 'login', 'logout', 'start', 'result', 'play', 'nickname', 'buy', 'string', 'report-stencil', 'lesson', 'mission', 'delete'].includes(action)) deny(404, '지원하지 않는 요청입니다.');
       if (req.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
       if ((req.headers.origin && new URL(req.headers.origin).host !== req.headers.host) || req.headers['sec-fetch-site'] === 'cross-site') deny(403, '이 주소에서 요청할 수 없습니다.');
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') deny(415, 'JSON 요청이 필요합니다.');
@@ -279,6 +300,8 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const id = owner.id;
         db.exec('BEGIN IMMEDIATE');
         try {
+          db.prepare('DELETE FROM stencil_reports WHERE reporter=? OR target_account=?').run(id, id);
+          db.prepare('DELETE FROM player_strings WHERE account=?').run(id);
           db.prepare('DELETE FROM friend_invites WHERE from_account=? OR to_account=?').run(id, id);
           db.prepare('DELETE FROM friendships WHERE requester=? OR addressee=?').run(id, id);
           db.prepare('DELETE FROM ranking_mode_standing WHERE account=?').run(id);
@@ -331,11 +354,16 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const shots = (v, max) => Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0;
         if (!old) await missionRow(d1, session.account, { ref: 'single:' + result.match, kind: 'single', won: result.won, margin,
           smash: shots(result.stats?.smash, SINGLE_SMASH_MAX), perfect: shots(result.stats?.perfect, SINGLE_PERFECT_MAX) }, now).run();
-        // 금화 (12-09, 12-12 1,000 daily 0-gold cap): same rule as server/src/accounts.js.
-        let gold = null;
+        // 금화 (12-09, 12-12 1,000 daily 0-gold cap) + 라켓 줄 내구도 차감 (12-14 싱글 정규전).
+        let gold = null, stringReport = null;
         if (!old && !isMaster(db.prepare('SELECT name FROM accounts WHERE id=?').get(session.account)?.name))
           gold = await paySingle(d1, session.account, { match: result.match, won: result.won, mine, theirs, doubles: result.doubles === true, rank: Math.min(result.rank, career(session.account, now).standing.rank) }, now);
-        return reply(200, { user: await profile(session.account), gold });
+        if (!old) {
+          stringReport = await wearString(d1, session.account, {
+            early: shots(result.stats?.early, 80), late: shots(result.stats?.late, 80), mishit: shots(result.stats?.mishit, 80),
+          }, now);
+        }
+        return reply(200, { user: await profile(session.account), gold, stringReport });
       }
       if (action === 'lesson') {
         if (!session) deny(401, '로그인하면 미션 진행이 기록됩니다.');
@@ -357,6 +385,19 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
         const { item } = (await readJson(req)) ?? {};
         if (!isMaster(db.prepare('SELECT name FROM accounts WHERE id=?').get(session.account)?.name)) { const r = ladder(session.account); await buy(d1, session.account, item, Math.max(r.rank ?? 0, r.peak ?? 0), now); }
         return reply(200, { user: await profile(session.account) });
+      }
+      if (action === 'string') {
+        if (!session) deny(401, '로그인한 계정만 라켓 줄을 교체할 수 있습니다.');
+        const { id } = (await readJson(req)) ?? {};
+        const master = isMaster(db.prepare('SELECT name FROM accounts WHERE id=?').get(session.account)?.name);
+        const stringState = await buyString(d1, session.account, String(id || ''), master, now);
+        return reply(200, { user: await profile(session.account), stringState });
+      }
+      if (action === 'report-stencil') {
+        if (!session) deny(401, '로그인한 계정만 신고할 수 있습니다.');
+        throttle(String(session.account), 'report-stencil', 10, 600000);
+        const body = await readJson(req, 4096);
+        return reply(200, await reportStencil(d1, session.account, body, now));
       }
       if (action === 'nickname') {
         // 12-09: paid with gold (1,000); masters change it for free.

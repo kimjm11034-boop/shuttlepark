@@ -15,7 +15,24 @@ function headPoint(t, a, b) {
   return new T.Vector3(Math.cos(t) * b * widen, y * a, 0);
 }
 
-export function createRacketModel({bed = STRING_BED_HEIGHT, frame = '#1f2a38', accent = '#c8f03c', grip = '#1f2a38'} = {}) {
+export function renderStencilToContext(ctx, w, h, stencil) {
+  if (!ctx || !stencil?.strokes?.length) return;
+  ctx.save();
+  ctx.strokeStyle = stencil.color || '#111827';
+  ctx.lineWidth = Math.max(2, Math.round(w * 0.058));
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const stroke of stencil.strokes) {
+    if (!Array.isArray(stroke) || stroke.length < 2) continue;
+    ctx.beginPath();
+    ctx.moveTo((stroke[0][0] / 100) * w, (stroke[0][1] / 100) * h);
+    for (let i = 1; i < stroke.length; i++) ctx.lineTo((stroke[i][0] / 100) * w, (stroke[i][1] / 100) * h);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function createRacketModel({bed = STRING_BED_HEIGHT, frame = '#1f2a38', accent = '#c8f03c', grip = '#1f2a38', stringColor = null, stencil = null} = {}) {
   const root = new T.Group(), L = bed;
   const a = .26 * L, b = .205 * L, tube = .012 * L * 1.6;
   const frameMat = mat(frame, .35), accentMat = mat(accent, .4, {emissive: new T.Color(accent), emissiveIntensity: .25});
@@ -54,8 +71,35 @@ export function createRacketModel({bed = STRING_BED_HEIGHT, frame = '#1f2a38', a
     }
   }
   const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(lines, 3));
-  const strings = new T.LineSegments(sg, new T.LineBasicMaterial({color: accent, transparent: true, opacity: .75}));
+  const strings = new T.LineSegments(sg, new T.LineBasicMaterial({color: stringColor || accent, transparent: true, opacity: .8}));
   strings.position.y = L; root.add(strings);
+  // Custom stencil painted onto the string bed (user 12-14): tiny 128x128 CanvasTexture mapped onto an egg-shaped mesh.
+  if (stencil?.strokes?.length && typeof document !== 'undefined') {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      renderStencilToContext(ctx, 128, 128, stencil);
+      const tex = new T.CanvasTexture(cv);
+      tex.colorSpace = T.SRGBColorSpace;
+      const shape = new T.Shape();
+      for (let i = 0; i <= 32; i++) {
+        const pt = headPoint((i / 32) * Math.PI * 2, a * .92, b * .90);
+        if (i === 0) shape.moveTo(pt.x, pt.y); else shape.lineTo(pt.x, pt.y);
+      }
+      const geo = new T.ShapeGeometry(shape);
+      const pos = geo.attributes.position, uvs = new Float32Array(pos.count * 2);
+      const maxX = b * 1.02, maxY = a * .95;
+      for (let i = 0; i < pos.count; i++) {
+        uvs[i * 2] = (pos.getX(i) / maxX + 1) * 0.5;
+        uvs[i * 2 + 1] = (pos.getY(i) / maxY + 1) * 0.5;
+      }
+      geo.setAttribute('uv', new T.BufferAttribute(uvs, 2));
+      const sm = new T.Mesh(geo, new T.MeshBasicMaterial({map: tex, transparent: true, opacity: .9, side: T.DoubleSide, depthWrite: false}));
+      sm.position.set(0, L, .0015);
+      sm.userData.isStencil = true;
+      root.add(sm);
+    }
+  }
   // T-joint, shaft with an accent line, grip with a ring and cap.
   const throatY = L - a, shaftBottom = .2 * L;
   const joint = new T.Mesh(new T.ConeGeometry(tube * 2.2, .05 * L, 10), frameMat); joint.position.y = throatY - .02 * L; joint.rotation.x = Math.PI; root.add(joint);

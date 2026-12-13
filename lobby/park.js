@@ -3,7 +3,8 @@ import {ready,user,currentStanding,currentRanking,refreshStanding,accountPanel,g
 import {queueSync} from './sync.js';
 import {initSeason, destArt} from './park-season.js';
 import {showMatchLoading, hideMatchLoading} from './park-vs.js';
-import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
+import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
+import {renderStencilToContext} from '/game/render/racket-model.js';
 import {cleanNickname, nicknameProblem, MASTER_NICKNAME} from '/game/rules/nickname.js';
 import {catalogItem, ownsItem, benefitUnlocked} from '/game/rules/gold.js';
 import {missionBoard} from '/game/rules/missions.js';
@@ -16,20 +17,24 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ───────── 계정과 게스트 전적 ───────── */
-const defaultEquip = {racket:'starter',shoes:'basic',uniform:'basic',grip:GRIP_COLORS[0],head:null,face:null,banner:'basic',card:'basic',smash:'arcade'};
+const defaultEquip = {racket:'starter',shoes:'basic',uniform:'basic',grip:GRIP_COLORS[0],string:'basic',stringColor:STRING_COLORS[0],stencil:null,head:null,face:null,banner:'basic',card:'basic',smash:'arcade'};
 // 12-11 (user): me.tier / me.points are the public ranking tier (tournament games; profile, banners, park, rooms).
 // me.single is the single-play tier (AI games), only used where the player picks AI games. Guests have no ranking
 // (me.ranked = false, shown as 손님).
-const me = {name:'게스트',tier:0,points:0,ranked:false,shield:0,single:{rank:0,points:0},equip:{...defaultEquip},recent:[]};
+const me = {name:'게스트',tier:0,points:0,ranked:false,shield:0,single:{rank:0,points:0},stringState:{id:'basic',durability:100,brokenCount:0},equip:{...defaultEquip},recent:[]};
 function restoreProfile(){
   const standing=currentStanding(),ranking=currentRanking();
   me.name=user?.nickname || user?.name || '게스트';
   me.single={rank:standing.rank??0,points:standing.points??0};
   me.ranked=!!ranking; me.tier=ranking?.rank??0; me.points=ranking?.points??0; me.shield=ranking?.shield??0;
+  me.stringState=user?.stringState ? {...user.stringState} : {id:'basic',durability:100,brokenCount:0};
   try { me.equip={...defaultEquip,...JSON.parse(localStorage.getItem('astra-equipment')||'{}')}; } catch {}
   for (const [slot,list] of [['racket',RACKETS],['shoes',SHOES],['uniform',UNIFORMS],['banner',BANNER_LOOKS],['card',PROFILE_LOOKS],['smash',SMASH_EFFECTS]]) {
     if (!list.some(item=>item.id===me.equip[slot])) me.equip[slot]=defaultEquip[slot];
   }
+  me.equip.string=user ? me.stringState.id : (STRINGS.some(s=>s.id===me.equip.string)?me.equip.string:'basic');
+  if(!STRING_COLORS.includes(me.equip.stringColor)) me.equip.stringColor=defaultEquip.stringColor;
+  me.equip.stencil=sanitizeStencil(me.equip.stencil);
   // The player card's record is the tournament record too.
   Object.assign(me,{wins:ranking?.wins??0,losses:ranking?.losses??0,best:ranking?.best??0,recent:ranking?.recent??[]});
   flushPlayEntries().catch(()=>{});
@@ -805,16 +810,28 @@ const svgSmashFx = (id, accent) => ({
   blaze:  '<g><circle cx="50" cy="48" r="25" fill="#ef4444" opacity=".28"/><path d="M50 12 C64 28 74 40 70 58 C67 70 59 76 50 76 C37 76 28 66 30 52 C32 38 42 30 50 12 Z" fill="#f97316" stroke="#b91c1c" stroke-width="2.5"/><path d="M50 30 C58 42 62 50 58 62 C55 68 52 70 50 70 C43 70 39 63 41 53 C43 45 47 38 50 30 Z" fill="#fde047"/></g>',
   meteor: '<g><circle cx="50" cy="45" r="28" fill="none" stroke="#a855f7" stroke-width="3" opacity=".55"/><circle cx="50" cy="45" r="19" fill="none" stroke="#fde047" stroke-width="2.5"/><circle cx="34" cy="54" r="9" fill="#c084fc" opacity=".45"/><circle cx="44" cy="48" r="10" fill="#a855f7" opacity=".72"/><circle cx="56" cy="41" r="11" fill="#fff" stroke="#a855f7" stroke-width="3"/></g>',
 }[id] ?? `<circle cx="50" cy="45" r="22" fill="${accent}"/>`);
-// 상점 (12-04 2차): 왼쪽은 내 캐릭터 3D, 오른쪽은 라켓·옷·신발 칸. 고르면 캐릭터가 바로 바뀐다.
-let shopTab = 'racket', shopSub = 'racket', avatar = null, fitting = {}, pendingBuy = null, buying = false;
-// 12-06 (user): a fourth tab, 기타 - banner looks, the nickname change ticket and profile card looks.
-// 12-13 (user): 스매시 연출 (PERFECT 스매시 발동, 아케이드 펀치 기본 무료 + 나머지는 금화 또는 급수 혜택).
-const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '모자 · 안경']]], ['shoes', '신발', [['shoes', '신발']]],
+const svgString = (col = '#3fe0e0', id = 'basic') => {
+  const glow = id === 'power' ? '#ff6fa8' : id === 'speed' ? '#3fe0e0' : id === 'control' ? '#c9a7ff' : id === 'durable' ? '#f5c542' : col;
+  return `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="30" fill="rgba(12,26,38,.75)" stroke="${glow}" stroke-width="3.5"/>
+    <g stroke="${glow}" stroke-width="1.35" opacity=".88">
+      <line x1="24" y1="16" x2="24" y2="64"/><line x1="34" y1="12" x2="34" y2="68"/><line x1="46" y1="12" x2="46" y2="68"/><line x1="56" y1="16" x2="56" y2="64"/>
+      <line x1="16" y1="24" x2="64" y2="24"/><line x1="12" y1="34" x2="68" y2="34"/><line x1="12" y1="46" x2="68" y2="46"/><line x1="16" y1="56" x2="64" y2="56"/>
+    </g></svg>`;
+};
+// 상점 (12-04 2차, 12-14 라켓 줄·줄 색·스텐실 추가): 왼쪽은 내 캐릭터 3D, 오른쪽은 라켓·옷·신발·기타 칸.
+let shopTab = 'racket', shopSub = 'racket', avatar = null, fitting = {}, pendingBuy = null, pendingString = null, buying = false;
+let stencilDraft = null, stencilInk = STENCIL_COLORS[0];
+const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['string', '라켓 줄'], ['stringColor', '줄 색'], ['stencil', '스텐실'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '모자 · 안경']]], ['shoes', '신발', [['shoes', '신발']]],
   ['etc', '기타', [['banner', '배너 꾸미기'], ['rename', '닉네임 변경권'], ['card', '프로필 꾸미기']]]];
 const lookClass = (prefix, id) => id && id !== 'basic' ? prefix + id : '';
 function setLook(el, prefix, id) { for (const c of [...el.classList]) if (c.startsWith(prefix)) el.classList.remove(c); if (lookClass(prefix, id)) el.classList.add(lookClass(prefix, id)); }
-async function openShop() {
-  fitting={...me.equip};
+async function openShop(initialTab = null, initialSub = null) {
+  if (initialTab) shopTab = initialTab;
+  if (initialSub) shopSub = initialSub;
+  fitting={...me.equip, stencil: me.equip.stencil ? structuredClone(me.equip.stencil) : null};
+  stencilDraft = fitting.stencil ? structuredClone(fitting.stencil) : {color: STENCIL_COLORS[0], strokes: []};
+  stencilInk = stencilDraft.color || STENCIL_COLORS[0];
+  pendingBuy = null; pendingString = null;
   $('shop-ui').hidden = false; $('dest').classList.add('shopping');
   renderShop();
   if (!avatar) {
@@ -828,7 +845,7 @@ async function openShop() {
   avatar.update(fitting); avatar.resize();
 }
 function closeShop() {
-  pendingBuy = null;
+  pendingBuy = null; pendingString = null;
   $('shop-ui').hidden = true;
   $('shop-ui').classList.remove('catalog-expanded');
   $('dest').classList.remove('shopping');
@@ -885,6 +902,44 @@ function renderShop() {
   const cur = RACKETS.find(r => r.id === me.equip.racket);
   let body = '';
   if (shopSub === 'racket') body = `<div class="items">${RACKETS.map(r => `<button class="item${me.equip.racket === r.id ? ' equipped' : ''}" data-eq="racket:${r.id}"><span class="pic rk">${svgRacket(r.frame, r.accent, fitting.grip)}</span><strong>${r.name}</strong>${statBars(r.stats, RACKET_STATS)}${price(r, 'racket:' + r.id)}</button>`).join('')}</div>`;
+  if (shopSub === 'string') {
+    const ss = me.stringState ?? {id: 'basic', durability: 100, brokenCount: 0};
+    const activeSpec = stringById(ss.id);
+    const dur = activeSpec.infinite ? 100 : Math.round(ss.durability ?? 100);
+    const durCls = !activeSpec.infinite && dur < 30 ? ' danger' : !activeSpec.infinite && dur < 55 ? ' warn' : '';
+    const durNote = activeSpec.infinite ? '무제한 (끊어지지 않음)' : dur < 30 ? `내구도 ${dur}% · ⚠️ 곧 끊어질 수 있어요!` : `내구도 ${dur}% · 대회·싱글 EARLY/LATE 시 마모`;
+    body = `<div class="str-status${durCls}">
+        <div class="str-status-head"><b>장착 중: ${esc(activeSpec.name)}</b><span>${activeSpec.infinite ? '∞' : dur + '%'}</span></div>
+        <div class="str-bar"><i style="width:${dur}%"></i></div>
+        <small>${durNote}</small>
+      </div>
+      <div class="items">${STRINGS.map(s => {
+        const isEq = ss.id === s.id;
+        const isSel = pendingString === s.id;
+        const pLabel = s.price === 0 ? '<em>무료 · 무제한</em>' : (user?.master ? '<em>마스터 무료</em>' : `🪙 ${s.price.toLocaleString()}`);
+        return `<button class="item${isEq ? ' equipped' : ''}${isSel && !isEq ? ' previewing' : ''}" data-str="${s.id}"><span class="pic">${svgString(fitting.stringColor || cur.accent, s.id)}</span><strong>${s.name}</strong><small>${s.note}</small>${statBars(s.stats, STRING_STATS)}<span class="price">${pLabel}<span>${s.type}</span></span></button>`;
+      }).join('')}</div>
+      <p class="shop-note">대회·싱글 정규전에서 <b>EARLY / LATE / 빗맞음</b>이 누적되면 내구도가 닳고 경기 종료 시 줄이 끊어집니다. 끊어지면 기본 거트로 임시 교체되며, 저렴한 금화로 언제든 새 줄을 맬 수 있습니다.</p>`;
+  }
+  if (shopSub === 'stringColor') body = `<div class="swatches">${STRING_COLORS.map(c => `<button style="background:${c}" aria-label="줄 색 ${c}" aria-pressed="${(fitting.stringColor || STRING_COLORS[0]) === c}" data-strcol="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 매는 <b>라켓 줄 색상</b>입니다. 첫 색은 무료, 다른 색은 🪙 ${STRING_COLOR_PRICE} (1회 영구 해금)입니다.</p>`;
+  if (shopSub === 'stencil') {
+    body = `<div class="stencil-studio">
+      <div class="stencil-canvas-wrap">
+        <canvas id="stencil-canvas" width="220" height="260" aria-label="라켓 스텐실 그리기 캔버스"></canvas>
+        <small>라켓 면 위를 드래그해 나만의 스텐실을 그려 보세요 (최대 12획)</small>
+      </div>
+      <div class="stencil-tools">
+        <div class="stencil-sec"><b>잉크 색상</b><div class="stencil-inks">${STENCIL_COLORS.map(c => `<button type="button" style="background:${c}" aria-pressed="${stencilInk === c}" data-sink="${c}" aria-label="잉크 ${c}"></button>`).join('')}</div></div>
+        <div class="stencil-sec"><b>빠른 도장</b><div class="stencil-presets">${STENCIL_PRESETS.map(p => `<button type="button" data-spreset="${p.id}">${p.name}</button>`).join('')}</div></div>
+        <div class="stencil-acts">
+          <button type="button" data-sact="undo">되돌리기</button>
+          <button type="button" data-sact="clear">지우기</button>
+          <button type="button" class="primary" data-sact="save">라켓에 적용</button>
+        </div>
+        <p class="shop-note">무료 커스텀 · 온라인 경기에서 상대방 라켓에도 표시됩니다. (부적절한 그림은 경기 중/종료 후 신고·숨김 처리될 수 있습니다)</p>
+      </div>
+    </div>`;
+  }
   if (shopSub === 'grip') body = `<div class="swatches">${GRIP_COLORS.map(c => `<button style="background:${c}" aria-label="그립 ${c}" aria-pressed="${me.equip.grip === c}" data-grip="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 감는 그립 색입니다. 디자인만 바뀝니다. 첫 색은 무료, 다른 색은 🪙 ${catalogItem('grip:' + GRIP_COLORS[1]).price}입니다.</p>`;
   if (shopSub === 'smash') body = `<div class="items">${SMASH_EFFECTS.map(fx => `<button class="item${me.equip.smash === fx.id ? ' equipped' : ''}" data-eq="smash:${fx.id}"><span class="pic smash-pic" style="--fx:${fx.accent}"><svg viewBox="0 0 100 90">${svgSmashFx(fx.id, fx.accent)}</svg></span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'smash:' + fx.id)}</button>`).join('')}</div><p class="shop-note">경기에서 <b>PERFECT 스매시</b>를 때릴 때 발동합니다. 아케이드 펀치는 기본 무료이며, 상점 5종(등급 1~3)은 금화로 구매하고 4종은 A조·자강조·실업·국가대표 달성 전용 혜택으로 자동 해금됩니다.</p>`;
   if (shopSub === 'shoes') body = `<div class="items">${SHOES.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic">${svgShoe(x.color, x.accent)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>`;
@@ -901,7 +956,23 @@ function renderShop() {
     ${tab[2].length > 1 ? `<div class="shop-sub">${tab[2].map(([k, n]) => `<button aria-pressed="${k === shopSub}" data-sub="${k}">${n}</button>`).join('')}</div>` : ''}${body}${buyBar()}`;
   for (const t of panel.querySelectorAll('[data-tab]')) t.onclick = () => { shopTab = t.dataset.tab; shopSub = ''; renderShop(); };
   panel.querySelector('[data-buy]')?.addEventListener('click', () => user ? buyItem() : accountPanel('login'));
-  for (const t of panel.querySelectorAll('[data-sub]')) t.onclick = () => { shopSub = t.dataset.sub; renderShop(); };
+  panel.querySelector('[data-buy-string]')?.addEventListener('click', () => user ? buyStringItem() : accountPanel('login'));
+  for (const t of panel.querySelectorAll('[data-sub]')) t.onclick = () => { shopSub = t.dataset.sub; pendingBuy = null; pendingString = null; renderShop(); };
+  for (const sBtn of panel.querySelectorAll('[data-str]')) {
+    sBtn.onclick = () => {
+      pendingString = sBtn.dataset.str;
+      pendingBuy = null;
+      const scroll = panel.querySelector('.items')?.scrollTop || 0;
+      renderShop();
+      if (panel.querySelector('.items')) panel.querySelector('.items').scrollTop = scroll;
+    };
+  }
+  for (const sc of panel.querySelectorAll('[data-strcol]')) {
+    const color = sc.dataset.strcol;
+    sc.setAttribute('aria-pressed', String(color === (fitting.stringColor || STRING_COLORS[0])));
+    sc.onclick = () => tryItem('stringColor', color, owns('stringColor:' + color), '줄 색 ' + color);
+  }
+  if (shopSub === 'stencil') initStencilStudio(panel);
   function tryItem(slot,id,owned,label){
     const current=fitting[slot];
     fitting[slot]=(slot==='head'||slot==='face')&&current===id?null:id;
@@ -933,8 +1004,18 @@ function renderShop() {
     g.onclick=()=>tryItem('grip',color,owns('grip:'+color),'그립 '+color);
   }
 }
-// 금화 (12-09): the bar under the shelf for the item being previewed - buy, log in first, or why it cannot be bought yet.
+// 금화 (12-09) + 라켓 줄 리거팅 바 (12-14): the bar under the shelf for the item being previewed or string being chosen.
 function buyBar(){
+  if(pendingString){
+    const spec=stringById(pendingString), ss=me.stringState ?? {id:'basic', durability:100};
+    const same=ss.id===spec.id && (spec.infinite || (ss.durability ?? 100) >= 100);
+    if(same) return `<div class="buy-bar"><span><b>${esc(spec.name)}</b><small>이미 최상 상태(100%)로 장착 중입니다</small></span><button type="button" disabled>장착 중</button></div>`;
+    const cost=user?.master ? 0 : spec.price;
+    const coins=user?.coins ?? 0, short=cost - coins;
+    const label=!user?'로그인 후 장착':buying?'장착 중…':short>0?short.toLocaleString()+'금화 부족':cost===0?'무료 장착':ss.id===spec.id?'새 줄로 다시 매기':'새 줄 매기';
+    const note=cost===0?'무료 · 끊어지지 않는 기본 거트':`🪙 ${cost.toLocaleString()} · 내구도 100% 새 줄로 교체`;
+    return `<div class="buy-bar"><span><b>${esc(spec.name)}</b><small>${note}</small></span><button type="button" data-buy-string ${user&&(short>0||buying)?'disabled':''}>${label}</button></div>`;
+  }
   if(!pendingBuy)return '';
   const peakTier=Math.max(me.tier,me.best??0,user?.ranking?.peak??0);
   const it=catalogItem(pendingBuy.key);if(!it||ownsItem(user?.owned,it.item,!!user?.master,peakTier)){pendingBuy=null;return '';}
@@ -946,6 +1027,102 @@ function buyBar(){
   const label=!user?'로그인 후 구매':locked?tierName(it.minTier)+'부터 구매':short>0?short.toLocaleString()+'금화 부족':buying?'구매 중…':'구매';
   const note=it.unlockTier?`🪙 ${it.price.toLocaleString()} · 또는 ${tierName(it.unlockTier)} 달성 무료 혜택`:`🪙 ${it.price.toLocaleString()} · 지금 미리보기 중`;
   return `<div class="buy-bar"><span><b>${esc(pendingBuy.label)}</b><small>${note}</small></span><button type="button" data-buy ${user&&(locked||short>0||buying)?'disabled':''}>${label}</button></div>`;
+}
+async function buyStringItem(overrideId = null){
+  const id = overrideId || pendingString; if(!id || buying) return false;
+  buying = true; if(!$('shop-ui').hidden) renderShop();
+  try{
+    const res = await fetch('/api/account/string', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id})});
+    const data = await res.json().catch(()=>({})); if(!res.ok) throw Error(data.error || '줄을 교체하지 못했습니다.');
+    await refreshStanding();
+    me.equip.string = data.stringState?.id ?? id;
+    fitting.string = me.equip.string;
+    saveEquipment();
+    pendingString = null;
+    toast(`라켓 줄 교체 완료 · ${stringById(me.equip.string).name} (100%)`, 2000);
+    return true;
+  }catch(err){ toast(err.message, 2400); return false; }
+  finally{ buying = false; if(!$('shop-ui').hidden) renderShop(); }
+}
+function initStencilStudio(panel) {
+  const cv = panel.querySelector('#stencil-canvas'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  if (!stencilDraft) stencilDraft = {color: stencilInk, strokes: []};
+  const drawEditor = () => {
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    // Racket head silhouette & string grid guide
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(w/2, h/2, w*0.41, h*0.44, 0, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(10,24,36,0.92)'; ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = fitting.stringColor || '#3fe0e0';
+    ctx.globalAlpha = 0.38; ctx.lineWidth = 1;
+    for (let x = 22; x < w - 18; x += 14) { ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x, h - 10); ctx.stroke(); }
+    for (let y = 18; y < h - 14; y += 14) { ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(w - 12, y); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    renderStencilToContext(ctx, w, h, stencilDraft);
+    ctx.restore();
+    ctx.beginPath(); ctx.ellipse(w/2, h/2, w*0.41, h*0.44, 0, 0, Math.PI*2);
+    ctx.strokeStyle = '#e8c47a'; ctx.lineWidth = 4; ctx.stroke();
+  };
+  const syncLivePreview = () => {
+    const clean = sanitizeStencil(stencilDraft);
+    fitting.stencil = clean;
+    avatar?.update(fitting);
+  };
+  let activeStroke = null;
+  const toNorm = e => {
+    const r = cv.getBoundingClientRect();
+    return [Math.max(4, Math.min(96, Math.round(((e.clientX - r.left) / r.width) * 100))),
+            Math.max(4, Math.min(96, Math.round(((e.clientY - r.top) / r.height) * 100)))];
+  };
+  cv.onpointerdown = e => {
+    if (stencilDraft.strokes.length >= 12) { toast('최대 12획까지 그릴 수 있습니다. 되돌리기 또는 지우기를 눌러 주세요.', 2000); return; }
+    cv.setPointerCapture(e.pointerId);
+    stencilDraft.color = stencilInk;
+    const p = toNorm(e);
+    activeStroke = [p, [Math.min(96, p[0] + 1), p[1]]];
+    stencilDraft.strokes.push(activeStroke);
+    drawEditor();
+  };
+  cv.onpointermove = e => {
+    if (!activeStroke || activeStroke.length >= 40) return;
+    const p = toNorm(e), last = activeStroke[activeStroke.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 2.2) return;
+    activeStroke.push(p);
+    drawEditor();
+  };
+  const endStroke = () => { if (!activeStroke) return; activeStroke = null; drawEditor(); syncLivePreview(); };
+  cv.onpointerup = endStroke; cv.onpointercancel = endStroke;
+  for (const b of panel.querySelectorAll('[data-sink]')) {
+    b.onclick = () => {
+      stencilInk = b.dataset.sink;
+      stencilDraft.color = stencilInk;
+      for (const x of panel.querySelectorAll('[data-sink]')) x.setAttribute('aria-pressed', String(x.dataset.sink === stencilInk));
+      drawEditor(); syncLivePreview();
+    };
+  }
+  for (const b of panel.querySelectorAll('[data-spreset]')) {
+    b.onclick = () => {
+      const p = STENCIL_PRESETS.find(x => x.id === b.dataset.spreset);
+      stencilDraft = {color: stencilInk, strokes: p ? structuredClone(p.strokes) : []};
+      drawEditor(); syncLivePreview();
+    };
+  }
+  panel.querySelector('[data-sact=undo]')?.addEventListener('click', () => {
+    stencilDraft.strokes.pop(); drawEditor(); syncLivePreview();
+  });
+  panel.querySelector('[data-sact=clear]')?.addEventListener('click', () => {
+    stencilDraft = {color: stencilInk, strokes: []}; drawEditor(); syncLivePreview();
+  });
+  panel.querySelector('[data-sact=save]')?.addEventListener('click', () => {
+    const clean = sanitizeStencil(stencilDraft);
+    me.equip.stencil = clean; fitting.stencil = clean;
+    saveEquipment(); avatar?.update(fitting);
+    toast(clean ? '커스텀 스텐실을 라켓에 적용했습니다!' : '라켓 스텐실을 비웠습니다.', 1800);
+  });
+  drawEditor();
 }
 async function buyItem(){
   const want=pendingBuy;if(!want||buying)return;buying=true;renderShop();
@@ -1523,6 +1700,13 @@ function renderSettings() {
     const more=document.createElement('button');more.textContent='경기장 · 카메라 설정';
     more.onclick=()=>{ $('settings').hidden=true;courtFrame.contentWindow.postMessage({type:'park-settings-advanced'},location.origin);courtFrame.focus();};
     links.prepend(more);
+    if (matchOpponents.length) {
+      const modSec = document.createElement('section');
+      modSec.className = 'set-sec stencil-mod-sec';
+      modSec.innerHTML = `<h3>상대 스텐실 관리<small>부적절한 그림은 즉시 숨기거나 신고할 수 있습니다</small></h3>` + renderStencilModRows();
+      $('set-body').append(modSec);
+      bindStencilModButtons(modSec);
+    }
   }
   $('set-body').querySelector('[data-touch-edit]')?.addEventListener('click',editTouchLayout);
   $('set-body').append(links);
@@ -1833,6 +2017,8 @@ function showResult(m){
     setTimeout(()=>{if(live()){bar.style.width=end+'%';ghost.style.left=end+'%';ghost.style.width='0%';}},totalAt+1100);
   }
   showGold(m.gold,m.ranking&&m.guest);
+  showStringReport(m.stringReport);
+  renderResultStencils();
   r.hidden=false;document.body.classList.remove('match-paused');$('result').querySelector('button').focus();
   if(ranked&&m.ranking){if(user)user.ranking={...user.ranking,...m.after};Object.assign(me,{tier:m.after.rank,points:m.after.points,shield:m.after.shield??0});bind();refreshStanding().catch(()=>{});}
   else if(ranked){if(user)user.standing=m.after;me.single={rank:m.after.rank,points:m.after.points};refreshStanding().catch(()=>{});}
@@ -1844,6 +2030,90 @@ function showGold(g,ranking=false){
   box.classList.toggle('guest',!!g.guest);
   $('res-coin').textContent=g.guest?'로그인하면 '+g.total.toLocaleString()+'금화':'+'+g.total.toLocaleString();
   $('res-coin-parts').textContent=g.guest?(ranking?'로그인하면 금화와 랭킹 급수가 기록됩니다.':'로그인한 계정만 금화를 받습니다.'):g.parts.map(([label,v])=>label+' '+(v<0?'−':'+')+Math.abs(v).toLocaleString()).join(' · ');
+}
+// 라켓 줄 내구도·파손 안내 (12-14): 경기 종료 후 마모·파손을 알리고 끊어졌으면 바로 재장착 또는 상점 이동 제공.
+function showStringReport(rep){
+  const box=$('res-string'); if(!box) return;
+  if(!rep || (!rep.broken && !(rep.damage > 0))) { box.hidden = true; return; }
+  box.hidden = false;
+  box.className = 'res-string' + (rep.broken ? ' broken' : rep.after < 30 ? ' danger' : '');
+  const misses = (rep.early || 0) + (rep.late || 0) + (rep.mishit || 0);
+  if(rep.broken){
+    const cost = user?.master ? 0 : (rep.price || 0);
+    box.innerHTML = `<div class="rs-head"><b>💥 라켓 줄이 끊어졌습니다!</b><span>${esc(rep.name)} → 기본 거트</span></div>
+      <p>이번 경기 미스/타이밍 오차 ${misses}회 누적으로 줄이 끊어져 기본 거트로 임시 교체되었습니다.</p>
+      <div class="rs-acts">
+        <button type="button" class="rs-restring" data-restring="${esc(rep.stringId)}">${cost > 0 ? `🪙 ${cost.toLocaleString()} 바로 다시 매기` : '무료 다시 매기'}</button>
+        <button type="button" class="rs-shop" data-open-str-shop>상점에서 줄 고르기</button>
+      </div>`;
+    box.querySelector('[data-restring]')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true;
+      const ok = await buyStringItem(rep.stringId);
+      if (ok) {
+        box.className = 'res-string';
+        box.innerHTML = `<div class="rs-head"><b>✅ ${esc(rep.name)} 새로 장착 완료 (100%)</b></div><p>다음 경기부터 새 줄이 바로 적용됩니다.</p>`;
+      } else e.currentTarget.disabled = false;
+    });
+    box.querySelector('[data-open-str-shop]')?.addEventListener('click', () => {
+      toPark();
+      enter('shop');
+      setTimeout(() => openShop('racket', 'string'), 420);
+    });
+  } else {
+    const pct = Math.round(rep.after);
+    box.innerHTML = `<div class="rs-head"><b>🧵 ${esc(rep.name)} 내구도 ${pct}%</b><span>−${rep.damage}%</span></div>
+      <div class="str-bar"><i style="width:${pct}%"></i></div>
+      <p>${pct < 30 ? '⚠️ 내구도가 낮아 다음 경기 후 끊어질 수 있습니다.' : `EARLY/LATE/빗맞음 ${misses}회 반영`}</p>`;
+  }
+}
+// 온라인 상대 커스텀 스텐실 숨기기 / 신고 (12-14, Google Play UGC 대응)
+let matchOpponents = [];
+function renderStencilModRows(){
+  return `<div class="stencil-mod-list">${matchOpponents.map(op => `<div class="sm-row" data-skey="${esc(op.key)}">
+    <span><b>${esc(op.name)}</b><small>${op.hidden ? '스텐실 숨김 중' : '커스텀 스텐실 사용 중'}</small></span>
+    <div class="sm-btns">
+      <button type="button" data-shide="${esc(op.key)}" ${op.hidden ? 'disabled' : ''}>${op.hidden ? '숨김됨' : '숨기기'}</button>
+      <button type="button" class="danger" data-sreport="${esc(op.key)}">신고</button>
+    </div>
+  </div>`).join('')}</div>`;
+}
+function bindStencilModButtons(root){
+  for (const b of root.querySelectorAll('[data-shide]')) {
+    b.onclick = () => {
+      const key = b.dataset.shide;
+      const op = matchOpponents.find(x => x.key === key);
+      if (op) op.hidden = true;
+      courtFrame?.contentWindow?.postMessage({type:'park-hide-stencil', key}, location.origin);
+      b.disabled = true; b.textContent = '숨김됨';
+      toast('상대의 커스텀 스텐실을 숨겼습니다.', 2000);
+    };
+  }
+  for (const b of root.querySelectorAll('[data-sreport]')) {
+    b.onclick = async () => {
+      if (!user) { toast('로그인 후 신고할 수 있습니다.', 2000); return; }
+      const key = b.dataset.sreport, op = matchOpponents.find(x => x.key === key);
+      if (!op) return;
+      b.disabled = true;
+      try {
+        const res = await fetch('/api/account/report-stencil', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({targetAccount: op.account, targetName: op.name, roomCode: op.roomCode, stencil: op.stencil, reason: 'inappropriate'}),
+        });
+        if (!res.ok) throw Error((await res.json().catch(()=>({}))).error || '신고하지 못했습니다.');
+        op.hidden = true;
+        courtFrame?.contentWindow?.postMessage({type:'park-hide-stencil', key}, location.origin);
+        b.textContent = '신고 완료';
+        toast('스텐실 신고가 접수되었고 즉시 숨김 처리했습니다.', 2400);
+      } catch (err) { b.disabled = false; toast(err.message, 2200); }
+    };
+  }
+}
+function renderResultStencils(){
+  const box = $('res-stencils'); if (!box) return;
+  if (!matchOpponents.length) { box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = `<small class="sm-head">상대 커스텀 스텐실</small>` + renderStencilModRows();
+  bindStencilModButtons(box);
 }
 addEventListener('message',e=>{
   if(e.origin!==location.origin || !courtFrame || e.source!==courtFrame.contentWindow || e.data?.type!=='minton-court')return;
@@ -1857,13 +2127,16 @@ addEventListener('message',e=>{
     const retry=document.createElement('button');retry.type='button';retry.textContent='다시 연결';
     retry.onclick=()=>prepareRoom(pendingRoomMode);$('room-status').append(' ',retry);}}
   if(m.event==='started'){
+    matchOpponents=[];
     if(!m.resumed)countPlay(m.match);
     $('countdown').replaceChildren();prepareBadges();
     courtFrame.focus();
   }
+  if(m.event==='opponents'){matchOpponents=m.opponents||[];if(!$('result').hidden)renderResultStencils();}
   if(m.event==='hud' && scene==='match' && $('result').hidden)renderScore(m);
   if(m.event==='result')showResult(m);
   if(m.event==='gold'){if(!$('result').hidden)showGold(m);refreshStanding().catch(()=>{});}
+  if(m.event==='string'){if(!$('result').hidden)showStringReport(m);refreshStanding().catch(()=>{});}
   if(m.event==='exit')toPark();
   if(m.event==='failed'){toPark();accountPanel('unavailable');}
 });
@@ -1940,6 +2213,7 @@ function resumeOnline(r){
 function startEntry(){
   if(['practice','tutorial'].includes(incoming.get('mode')))enter('lesson');
   else if(pendingInvite || incoming.get('entry')==='arena')enter('arena');
+  else if(incoming.get('entry')==='shop')enter('shop');
 }
 // 12-06 (user "다른 기기에서도 재접속"): a signed-in player's running game is also kept on the server (GET
 // /api/match/active, server/src/room.js /seat). If this device has no record of it: a seat whose connection dropped is

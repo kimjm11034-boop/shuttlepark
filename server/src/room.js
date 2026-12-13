@@ -21,13 +21,14 @@
 //   Another device (12-06): a signed-in player's game is listed in D1 active_games while it runs; the Worker asks
 //   /seat?account= for that account's seat key (GET /api/match/active) so the player can take the seat on any device.
 import {createMatch, defaults} from '../../game/rules/simulation.js';
-import {gearStats} from '../../game/rules/gear.js';
+import {gearStats, sanitizeStencil, GRIP_COLORS, STRING_COLORS} from '../../game/rules/gear.js';
 import {ownsItem} from '../../game/rules/gold.js';
 import {isMaster} from '../../game/rules/masters.js';
 import {payTour} from './gold.js';
 import {missionRow} from './missions.js';
 import {syncRankingStanding} from './leaderboard.js';
 import {notifyRankingChange} from './ranking-feed.js';
+import {getStringState, wearString} from './strings.js';
 
 // 12-03: snapshots 40 times a second (was 30) - the client advances the shuttle between them with the same physics.
 // 12-07: the room loop and its snapshot run 60 times a second (was 40). Outgoing messages are not billed by Cloudflare, so
@@ -113,8 +114,14 @@ export class Room {
   get order() { return this.cfg.doubles ? [0, 2, 1, 3] : [0, 2]; }
   // The friend room's host: whoever has been in the room longest (seat order breaks a tie).
   get host() { let best; for (const s of this.order) { const p = this.seats.get(s); if (p && (best === undefined || p.joined < this.seats.get(best).joined)) best = s; } return best ?? null; }
+  visualGears() {
+    const out = {};
+    for (const [s, p] of this.seats) if (p.visualGear) out[s] = p.visualGear;
+    return out;
+  }
   info() {
-    return {exists: this.exists, players: this.order.filter(s => this.seats.has(s)).map(s => ({seat: s, name: this.seats.get(s).name, rank:this.seats.get(s).rank, guest: !this.seats.get(s).account, ready: this.seats.get(s).ready, away: !!this.seats.get(s).away})),
+    return {exists: this.exists, players: this.order.filter(s => this.seats.has(s)).map(s => ({seat: s, name: this.seats.get(s).name, account: this.seats.get(s).account || null, rank:this.seats.get(s).rank, guest: !this.seats.get(s).account, ready: this.seats.get(s).ready, away: !!this.seats.get(s).away})),
+      gears: this.visualGears(),
       started: !!this.game, over: this.over, target: this.cfg.target, doubles: this.cfg.doubles, quick: this.cfg.quick, capacity: this.order.length,
       host: this.host, startNow: !!this.startNow};
   }
@@ -150,10 +157,12 @@ export class Room {
     const player = {ws, key: crypto.randomUUID(), seen: Date.now(), joined: (this.joins = (this.joins ?? 0) + 1), name: joinName, account: joinAccount,
       ready: this.cfg.quick && url.searchParams.get('ready')!=='manual', input: {x: 0, y: 0, boost: 1}};
     player.rank=Number(request.headers.get('X-Player-Rank'))||0;this.seats.set(seat, player);
-    // 금화 상점 (12-09): what this account bought, so a racket or shoes it does not own cannot be brought into the game.
+    // 금화 상점 (12-09) + 라켓 줄 서버 권위 상태 (12-14): owned items + active string state.
     if (player.account && this.env.DB) player.owned = Promise.all([
       this.env.DB.prepare('SELECT item FROM owned_items WHERE account = ?').bind(player.account).all().then(r => r.results.map(x => x.item)),
-      this.env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(player.account).first().then(r => isMaster(r?.name))]).catch(() => [[], false]);
+      this.env.DB.prepare('SELECT name FROM accounts WHERE id = ?').bind(player.account).first().then(r => isMaster(r?.name)),
+      getStringState(this.env.DB, player.account),
+    ]).catch(() => [[], false, {id: 'basic', durability: 100, brokenCount: 0}]);
     this.listen(seat, ws);
     ws.send(JSON.stringify({t: 'hello', seat, resume: player.key, target: this.cfg.target, doubles: this.cfg.doubles, quick: this.cfg.quick}));
     this.broadcast({t: 'lobby', ...this.info()});
@@ -231,17 +240,23 @@ export class Room {
       }
       return;
     }
-    // Equipment (12-04): racket and shoe ids; the stats come from game/rules/gear.js, never from the client.
-    // Accepted once per seat (covers quick-match hello right after start, while blocking mid-rally swapping).
+    // Equipment (12-04, 12-14 라켓 줄·색상·스텐실): racket/shoe/string stats come from server records, never from the client.
+    // Visual racket details (grip, stringColor, sanitized stencil) are shared with everyone in the room so opponents see them too.
     if (m.t === 'gear') {
       if (p.gearSet) return;
       p.gearSet = true;
-      // 12-11: a guest has no ranking tier (rank 0, shown as 손님); the browser's own tier is no longer taken.
-      // Only items the player owns (12-09); anything else plays as the starter racket / basic shoes.
       const want = {racket: String(m.racket ?? ''), shoes: String(m.shoes ?? '')};
-      Promise.resolve(p.owned ?? [[], false]).then(([owned, master]) => {
+      const wantGrip = typeof m.grip === 'string' && GRIP_COLORS.includes(m.grip) ? m.grip : '';
+      const wantStrCol = typeof m.stringColor === 'string' && STRING_COLORS.includes(m.stringColor) ? m.stringColor : '';
+      const cleanStencil = sanitizeStencil(m.stencil);
+      Promise.resolve(p.owned ?? [[], false, {id: 'basic', durability: 100, brokenCount: 0}]).then(([owned, master, stringState]) => {
         const kit = Object.fromEntries(Object.entries(want).map(([k, id]) => [k, ownsItem(owned, k + ':' + id, master) ? id : '']));
+        kit.string = stringState?.id || 'basic';
         this.gears ??= {}; this.gears[seat] = gearStats(kit); if (this.settings) this.settings.gears = this.gears;
+        const grip = wantGrip && ownsItem(owned, 'grip:' + wantGrip, master) ? wantGrip : null;
+        const stringColor = wantStrCol && ownsItem(owned, 'stringColor:' + wantStrCol, master) ? wantStrCol : null;
+        p.visualGear = {account: p.account || null, name: p.name, racket: kit.racket || 'starter', grip, stringColor, stencil: cleanStencil};
+        this.broadcast({t: 'gears', gears: this.visualGears()});
       });
       return; }
     if (m.t === 'ready') { p.ready = true; this.broadcast({t: 'lobby', ...this.info()}); this.maybeStart(); return; }
@@ -424,16 +439,19 @@ export class Room {
     };
     this.timer = setTimeout(round, SNAP_MS);
   }
-  // 미션 (12-12): server-authoritative smash & PERFECT shot counters per human seat (keyed by shotSeq).
+  // 미션 (12-12) + 라켓 줄 내구도 (12-14): server-authoritative shot counters per human seat (keyed by shotSeq).
   trackShot() {
     const sh = this.game?.s?.lastShot;
     if (!sh || sh.seq == null || sh.seq === this.lastShotSeq) return;
     this.lastShotSeq = sh.seq;
     if (!this.seats.has(sh.id)) return;
     let st = this.shotStats?.get(sh.id);
-    if (!st) { st = {smash: 0, perfect: 0}; (this.shotStats ??= new Map()).set(sh.id, st); }
+    if (!st) { st = {smash: 0, perfect: 0, early: 0, late: 0, mishit: 0}; (this.shotStats ??= new Map()).set(sh.id, st); }
     if (sh.type === 'smash') st.smash++;
     if (sh.grade === 'PERFECT') st.perfect++;
+    if (sh.grade === 'EARLY') st.early++;
+    if (sh.grade === 'LATE') st.late++;
+    if (sh.mishit) st.mishit++;
   }
   // Proposal A (QA-05): opt-in delta snapshots for updated clients; legacy tabs keep full {t:'state'} frames.
   // Periodic full keyframe every 60 ticks (~1 s) guarantees self-healing even after missed frames.
@@ -529,6 +547,21 @@ export class Room {
       await Promise.all([...rankedAccounts].map(acc => syncRankingStanding(this.env.DB, acc, now).catch(e => console.error('ranking sync:', e.message))));
       if (rankedAccounts.size && this.env.RANKING_FEED) this.ctx.waitUntil(notifyRankingChange(this.env));
       await this.payGold(score, winnerTeam, leftSeat, now, roster, ai);
+      await this.applyTourStringWear(leftSeat, now, roster);
+    }
+  }
+  // 라켓 줄 내구도 차감 (12-14): 대회 출전(quick match)에서만 적용(친구 대전은 제외). 경기 종료 시 각 선수에게 {t:'string'} 전송.
+  async applyTourStringWear(leftSeat, now, roster = [...this.seats.entries()]) {
+    if (!this.env.DB) return;
+    for (const [seat, p] of roster) {
+      if (!p?.account || seat === leftSeat) continue;
+      const st = this.shotStats?.get(seat);
+      try {
+        const report = await wearString(this.env.DB, p.account, {early: st?.early ?? 0, late: st?.late ?? 0, mishit: st?.mishit ?? 0}, now);
+        if (report && (report.damage > 0 || report.broken) && p.ws) {
+          try { p.ws.send(JSON.stringify({t: 'string', ...report})); } catch {}
+        }
+      } catch (e) { console.error('tour string wear:', e.message); }
     }
   }
   // 금화 (12-09): tournament games pay each signed-in player who stayed (the one who left gets nothing). The tier gap is

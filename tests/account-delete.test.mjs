@@ -64,6 +64,8 @@ test('account delete (Worker): rejects unauthenticated/wrong password/master and
   db.prepare("INSERT INTO ranking_mode_standing(account, season, mode, rank, points, mmr, wins, losses, best_tier, games, updated) VALUES(?,0,'singles',1,10,1040,1,0,1,1,?)").run(id1, now);
   db.prepare("INSERT INTO friendships(requester, addressee, status, created, updated) VALUES(?,?,'accepted',?,?)").run(id1, id2, now, now);
   db.prepare('INSERT INTO friend_invites(id, from_account, to_account, room_code, doubles, created, expires) VALUES(?,?,?,?,?,?,?)').run('inv-del-1', id1, id2, 'ABC12', 0, now, now + 300000);
+  db.prepare("INSERT INTO player_strings(account, string_id, durability, broken_count, updated) VALUES(?,'power',60,1,?)").run(id1, now);
+  db.prepare("INSERT INTO stencil_reports(id, reporter, target_account, target_name, room_code, stencil_json, reason, created) VALUES('sr-del-1',?,?, '유지친구','ABC12',NULL,'inappropriate',?)").run(id1, id2, now);
 
   // 3. Wrong password -> 401 and account still exists
   assert.equal((await post('http://w/api/account/delete', { password: 'wrongpassword' }, c1)).status, 401);
@@ -83,6 +85,8 @@ test('account delete (Worker): rejects unauthenticated/wrong password/master and
   assert.equal(db.prepare('SELECT count(*) AS n FROM friend_invites WHERE from_account=? OR to_account=?').get(id1, id1).n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM ranking_standing WHERE account=?').get(id1).n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM ranking_mode_standing WHERE account=?').get(id1).n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM player_strings WHERE account=?').get(id1).n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM stencil_reports WHERE reporter=? OR target_account=?').get(id1, id1).n, 0);
   assert.equal(db.prepare('SELECT count(*) AS n FROM gold_log WHERE account=?').get(id1).n, 0);
 
   // Former session cookie is now invalid (returns guest)

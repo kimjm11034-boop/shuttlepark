@@ -42,7 +42,7 @@ export function createAvatar(canvas) {
   const fig = createFigure(clubAsset.scene); turn.add(fig.root);
   fig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   fig.hand.position.set(.414, .98, -.13);
-  let racket = null, equip = {};
+  let racket = null, equip = {}, lastStencilKey = '';
   function setRacket() {
     if (racket) {
       fig.hand.remove(racket);
@@ -51,17 +51,18 @@ export function createAvatar(canvas) {
         node.geometry?.dispose();
         if (node.material) for (const material of [].concat(node.material)) materials.add(material);
       });
-      for (const material of materials) material.dispose();
+      for (const material of materials) { material.map?.dispose(); material.dispose(); }
     }
     const r = racketById(equip.racket);
-    racket = createRacketModel({frame: r.frame, accent: r.accent, grip: equip.grip || r.frame});
+    racket = createRacketModel({frame: r.frame, accent: r.accent, grip: equip.grip || r.frame, stringColor: equip.stringColor || null, stencil: equip.stencil || null});
     racket.scale.setScalar(MATCH_RACKET_SCALE);
-    racket.rotation.set(-.12, 0, -.32); racket.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    racket.rotation.set(-.12, 0, -.32); racket.traverse(o => { if (o.isMesh && !o.userData?.isStencil) o.castShadow = true; });
     fig.hand.add(racket);
   }
   function update(next) {
-    const newRacket = !racket || equip.racket !== next.racket || equip.grip !== next.grip;
-    equip = {...next};
+    const sKey = JSON.stringify(next.stencil || null);
+    const newRacket = !racket || equip.racket !== next.racket || equip.grip !== next.grip || equip.stringColor !== next.stringColor || lastStencilKey !== sKey;
+    equip = {...next}; lastStencilKey = sKey;
     const u = uniformById(equip.uniform), s = shoeById(equip.shoes);
     paintFigure(fig.root, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent});
     dressHead(fig.head, [equip.head, equip.face].filter(Boolean));

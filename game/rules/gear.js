@@ -7,6 +7,7 @@
 
 export const RACKET_STATS = [['power', '파워'], ['control', '컨트롤'], ['defense', '수비'], ['speed', '스피드']];
 export const SHOE_STATS = [['stability', '안정감'], ['forward', '전진 속도'], ['lateral', '좌우 속도']];
+export const STRING_STATS = [['durability', '내구성'], ['repulsion', '탄력성'], ['speed', '스피드'], ['control', '컨트롤']];
 
 const racket = (id, name, type, [power, control, defense, speed], frame, accent, price = 0, owned = false) =>
   ({id, name, type, stats: {power, control, defense, speed}, frame, accent, price, owned});
@@ -58,6 +59,89 @@ export const UNIFORMS = [
 export const GRIP_COLORS = ['#f4f4f0', '#1f2a38', '#111111', '#e23b3b', '#ff8a2a', '#f5c542', '#c8f03c', '#2fb67c', '#3fe0e0', '#2f7dff', '#7b5cff', '#ff6fa8'];
 export const GRIP_PRICE = 200;
 
+// 라켓 줄(거트) (user 2026-12-14): 4종 스펙(내구성·탄력성·스피드·컨트롤), 소모성 저가 리거팅(Gold Sink).
+// 기본 거트(basic)는 무료·무제한 안전망이며, 유료 스펙 줄은 대회·싱글 정규전에서 EARLY/LATE/미스히트가 누적되면
+// 경기 종료 시 끊어져 기본 줄로 자동 전환됩니다.
+const strItem = (id, name, type, [durability, repulsion, speed, control], price, note, infinite = false) =>
+  ({id, name, type, stats: {durability, repulsion, speed, control}, price, note, infinite, owned: price === 0});
+export const STRINGS = [
+  strItem('basic', '기본 거트', '입문 · 무제한', [100, 50, 50, 50], 0, '끊어지지 않는 기본 줄 (파손 시 자동 교체)', true),
+  strItem('durable', '듀라맥스 70', '내구형 · 0.70mm', [94, 52, 50, 62], 80, '최고 내구도 · 가성비 오래가는 줄'),
+  strItem('allround', '올라운드 68', '밸런스 · 0.68mm', [72, 74, 70, 72], 120, '탄력·스피드·컨트롤 균형형 거트'),
+  strItem('control', '실크컨트롤 66', '컨트롤 · 0.66mm', [64, 62, 58, 92], 140, '빗맞음 감소 · 헤어핀·드롭 정밀도 강화'),
+  strItem('speed', '에어로젯 63', '스피드 · 0.63mm', [50, 78, 92, 60], 160, '넓은 타이밍 창 · 빠른 드라이브 반응'),
+  strItem('power', '하이퍼소닉 61', '초고반발 · 0.61mm', [36, 94, 86, 54], 200, '최강 반발·스피드 · 빗맞음 시 수명 주의'),
+];
+export const stringById = id => STRINGS.find(s => s.id === id) ?? STRINGS[0];
+export const STRING_COLORS = ['#f4f4f0', '#c8f03c', '#f5c542', '#ff8a2a', '#e23b3b', '#ff6fa8', '#7b5cff', '#2f7dff', '#3fe0e0', '#2fb67c', '#94a3b8', '#151821'];
+export const STRING_COLOR_PRICE = 150;
+export const STENCIL_COLORS = ['#111827', '#e23b3b', '#2f7dff', '#16a34a', '#f5c542', '#9333ea', '#ff4f87', '#ffffff'];
+// 프리셋 스텐실 (0..100 정규화 좌표 폴리라인; 자유 드로잉과 동일 포맷)
+export const STENCIL_PRESETS = [
+  {id: 'none', name: '없음', strokes: []},
+  {id: 'bolt', name: '번개', strokes: [[[56, 16], [34, 52], [52, 52], [42, 84], [68, 46], [50, 46], [56, 16]]]},
+  {id: 'crown', name: '왕관', strokes: [[[22, 68], [20, 34], [38, 52], [50, 28], [62, 52], [80, 34], [78, 68], [22, 68]]]},
+  {id: 'shuttle', name: '셔틀', strokes: [[[34, 24], [50, 62], [66, 24]], [[44, 22], [50, 62], [56, 22]], [[32, 36], [68, 36]], [[42, 68], [50, 78], [58, 68]]]},
+  {id: 'star', name: '별', strokes: [[[50, 18], [59, 41], [82, 42], [63, 56], [70, 79], [50, 65], [30, 79], [37, 56], [18, 42], [41, 41], [50, 18]]]},
+  {id: 'cross', name: '크로스', strokes: [[[26, 28], [74, 72]], [[74, 28], [26, 72]]]},
+  {id: 'wings', name: '날개', strokes: [[[48, 66], [24, 48], [20, 28], [44, 42]], [[52, 66], [76, 48], [80, 28], [56, 42]]]},
+];
+
+// 경량 스텐실 검증 (최대 12획, 획당 40점, 총 220점, 0..100 정수 좌표 -> JSON < 1.2KB)
+export function sanitizeStencil(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const color = typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color.toLowerCase() : STENCIL_COLORS[0];
+  if (!Array.isArray(raw.strokes)) return null;
+  const strokes = [];
+  let totalPts = 0;
+  for (const s of raw.strokes) {
+    if (strokes.length >= 12 || totalPts >= 220) break;
+    if (!Array.isArray(s) || s.length < 2) continue;
+    const pts = [];
+    for (const pt of s) {
+      if (pts.length >= 40 || totalPts >= 220) break;
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      const x = Math.max(4, Math.min(96, Math.round(Number(pt[0]))));
+      const y = Math.max(4, Math.min(96, Math.round(Number(pt[1]))));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (pts.length && pts[pts.length - 1][0] === x && pts[pts.length - 1][1] === y) continue;
+      pts.push([x, y]);
+      totalPts++;
+    }
+    if (pts.length >= 2) strokes.push(pts);
+  }
+  return strokes.length ? {color, strokes} : null;
+}
+
+// 라켓 줄 내구도 소모 & 경기 종료 시 파손 판정 (순수 함수 — 서버·클라이언트·테스트 공용)
+export function applyStringWear(state, stats = {}, rng = Math.random) {
+  const spec = stringById(state?.id);
+  const cur = Number.isFinite(Number(state?.durability)) ? Math.max(0, Math.min(100, Number(state.durability))) : 100;
+  const early = Math.max(0, Math.min(80, Number(stats?.early) | 0));
+  const late = Math.max(0, Math.min(80, Number(stats?.late) | 0));
+  const mishit = Math.max(0, Math.min(80, Number(stats?.mishit) | 0));
+  if (spec.infinite) {
+    return {
+      next: {id: spec.id, durability: 100, brokenCount: state?.brokenCount ?? 0},
+      report: {stringId: spec.id, name: spec.name, before: 100, after: 100, damage: 0, breakChance: 0, broken: false, early, late, mishit, price: 0},
+    };
+  }
+  const wearUnits = early * 1.2 + late * 1.2 + mishit * 1.8;
+  const res = 0.55 + (spec.stats.durability / 100) * 1.45;
+  const damage = wearUnits > 0 ? Math.min(45, Math.round((wearUnits * 2.2 / res) * 10) / 10) : 0;
+  const after = Math.max(0, Math.round((cur - damage) * 10) / 10);
+  // 내구도 30% 미만부터 파손 확률 점진 상승, 0% 도달 시 확정 파손 (단, 이번 경기에서 데미지가 없었으면 끊어지지 않음)
+  let breakChance = 0;
+  if (after <= 0) breakChance = 1;
+  else if (damage > 0 && after < 30) breakChance = Math.round(((30 - after) / 30) ** 1.6 * 0.55 * 1000) / 1000;
+  const broken = breakChance >= 1 || (breakChance > 0 && rng() < breakChance);
+  const brokenCount = (state?.brokenCount ?? 0) + (broken ? 1 : 0);
+  return {
+    next: broken ? {id: 'basic', durability: 100, brokenCount} : {id: spec.id, durability: after, brokenCount},
+    report: {stringId: spec.id, name: spec.name, before: cur, after: broken ? 0 : after, damage, breakChance, broken, early, late, mishit, price: spec.price},
+  };
+}
+
 // Costumes: one per slot (head, face).
 const costume = (id, name, slot, price) => ({id, name, slot, price});
 export const COSTUMES = [
@@ -69,9 +153,11 @@ export const COSTUMES = [
 export const racketById = id => RACKETS.find(r => r.id === id) ?? RACKETS[0];
 export const shoeById = id => SHOES.find(s => s.id === id) ?? SHOES[0];
 export const uniformById = id => UNIFORMS.find(u => u.id === id) ?? UNIFORMS[0];
-// Stats a player brings to a match: racket + shoes by id (unknown ids fall back to the starter kit).
+// Stats a player brings to a match: racket + shoes + string by id (unknown ids fall back to starter/basic).
 export function gearStats(equipment = {}) {
-  return {...racketById(equipment?.racket).stats, ...shoeById(equipment?.shoes).stats};
+  const st = stringById(equipment?.string).stats;
+  return {...racketById(equipment?.racket).stats, ...shoeById(equipment?.shoes).stats,
+    strRepulsion: st.repulsion, strSpeed: st.speed, strControl: st.control};
 }
 
 // 기타 (user 12-06): how my banner looks in matches, how my profile card looks, and the nickname change ticket.

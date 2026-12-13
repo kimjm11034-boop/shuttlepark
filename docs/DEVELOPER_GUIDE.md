@@ -640,7 +640,9 @@ sequenceDiagram
 | `POST /api/account/result` | `{match, rank, won, score:[내, 상대], doubles, token, stats:{smash, perfect}}` | 싱글 정규전 결과 → `ranked_log`, `standing`, `mission_log`(스매시 ≤ 40·PERFECT ≤ 60 상한). 시작 토큰·최소 경기 시간(20초)·배드민턴 종료 스코어·10분당 20회 제한 검증 후 금화 지급(하루 1,000 초과 시 0금화) → `{user, gold:{total, parts}}`(중복 제출 시 `gold: null`) |
 | `POST /api/account/lesson` | `{id}` | 헌볼 레슨 완료 기록 → `mission_log`(`kind='lesson'`, `id`별 1회 멱등, 10분당 20회 제한) → `{user}` |
 | `POST /api/account/mission` | `{ref}` (개별 ref 또는 `'all'`) | 완료된 일일·주간 미션 및 올클리어 보너스 금화 수령 → `gold_log`(`reason='mission'`, `UNIQUE(account, ref)` 멱등) → `{user, gold}` (마스터 403, 미완료/중복 409) |
-| `POST /api/account/buy` | `{item}` 예: `racket:thunder`, `grip:#e23b3b` | 금화로 품목 구매 → `{user}`. 400 없는 품목 · 401 손님 · 403 급수 부족 · 409 이미 보유 · 402 금화 부족 |
+| `POST /api/account/buy` | `{item}` 예: `racket:thunder`, `grip:#e23b3b`, `stringColor:#c8f03c` | 금화로 영구 품목 구매 → `{user}`. 400 없는 품목 · 401 손님 · 403 급수 부족 · 409 이미 보유 · 402 금화 부족 |
+| `POST /api/account/string` | `{id}` (`basic`/`durable`/`allround`/`control`/`speed`/`power`) | 소모성 라켓 줄(거트) 교체(`basic` 무료, 스펙 줄 `80~200G`, 내구도 100% 리셋) → `{user, stringState}` |
+| `POST /api/account/report-stencil` | `{targetAccount, targetName, roomCode, stencil, reason}` | 온라인 상대 커스텀 스텐실 신고 저장(`stencil_reports`, 10분당 10회 제한) → `{ok, id}` |
 | `GET/POST /api/account/data` | JSON(최대 32KB) | 설정·장비 저장 |
 | `POST /api/account/play` | `{match}` | 실제 시작한 경기 수 |
 | `POST /api/room/create` | `{target, doubles, name}` | `{code, ticket, ws}` |
@@ -693,6 +695,8 @@ sequenceDiagram
 | `ranking_mode_standing` | account, season, mode(`singles`/`doubles`), rank, points, mmr, wins, losses, best_tier, games, updated, `PRIMARY KEY(account, season, mode)` | 단식·복식 분리 대회 랭킹 및 MMR 물질화 테이블(CQRS Read Model). `Room.finish`·`recordLeaver` 실시간 갱신 + 기존 `ranking_log` 지연 동기화. 색인 `ranking_mode_standing_board` | 0014 |
 | `friendships` | requester, addressee, status(`pending`/`accepted`), created, updated, `PRIMARY KEY(requester, addressee)` | 양방향 친구 관계 및 친구 요청. 최대 100명, 상호 요청 자동 수락. 색인 `friendships_addressee`, `friendships_requester` | 0013 |
 | `friend_invites` | id, from_account, to_account, room_code, doubles, created, expires | 공원 다중 채널(`main`..`main-16`)·다른 화면 간에도 전달되는 5분 TTL 1클릭 대전 초대. 재초대 시 최신 방 코드로 교체 | 0013 |
+| `player_strings` | account, string_id, durability, broken_count, updated | 소모성 라켓 줄(거트) 장착 상태 및 내구도(0~100). 대회·싱글 정규전에서 `EARLY`/`LATE`/`mishit` 누적 시 마모·파손(파손 시 `basic` 자동 전환) | 0015 |
+| `stencil_reports` | id, reporter, target_account, target_name, room_code, stencil_json, reason, created | 온라인 상대 커스텀 스텐실 UGC 신고 기록(Google Play 정책 대응) | 0015 |
 
 새 테이블·열은 새 번호의 마이그레이션 파일로만 추가한다. 배포 전에 `npm run db:remote`.
 
@@ -706,6 +710,7 @@ sequenceDiagram
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
+| 2026-12-14 | Antigravity | 라켓 줄(거트)·줄 색상·커스텀 스텐실 & 내구도 파손 시스템(PC·모바일 공통): D1 `0015_strings_stencils.sql`(`player_strings`, `stencil_reports`), `game/rules/gear.js`(6종 줄 4스펙·12색 줄 팔레트·경량 스텐실 검증·`applyStringWear` 파손 공식), `simulation.js` 줄 스펙 미세 튜닝, `server/src/strings.js`·`accounts.js`·`room.js`·`lobby/accounts.mjs`(소모성 리거팅 `/api/account/string`, 대회·싱글 정규전 전용 내구도 차감, 온라인 상대 3D 라켓/스텐실 동기화, UGC 신고 `/api/account/report-stencil`), `racket-model.js`·`park-avatar.js`·`court.js` 3D 줄 색·스텐실 렌더링, 상점 `라켓 줄`/`줄 색`/`스텐실` 에디터 및 경기 결과 파손 원클릭 재장착·상대 스텐실 숨김/신고 UI, `tests/strings-stencils.test.mjs` 추가 |
 | 2026-12-14 | Antigravity | 대회 랭킹 시상대 프로필 메달 리본 현수형 전환(PC·모바일 공통): 고정 캐릭터(`podium-1~3.webp`) 대신 각 랭커의 선수증 메달(`pass.webp` + 상점 `.pdeco-*` 스킨)과 목걸이 리본(`ribbon.png`)·금/은/동 후광 표시 |
 | 2026-12-13 | Antigravity | 단식·복식 분리 대회 랭킹·MMR 매칭 + 서브 배너 즉시 숨김 + 상대 서브 시작 시간 설정(PC·모바일 공통): D1 `0014_ranking_modes.sql`(`ranking_log.doubles`, `ranking_mode_standing`), `game/rules/ladder.js`(`replaySplitLadder` 단식/복식 독립 급수·포인트·MMR, 프로필 전적 합산 유지), `server/src/queue.js`(대기 시간 확장 MMR 창 + 복식 4인 `(p0+p3) vs (p1+p2)` 팀 밸런스 `seatPlan`), `server/src/leaderboard.js`·`lobby/accounts.mjs`(`?mode=singles\|doubles`), 랭킹 헤더 `[프리시즌 ▼][단식\|복식]` 토글, `match.js`·`park.js` 서브 개시 시 선수 배너 160ms 즉시 페이드아웃 및 설정→게임 `상대 서브 시작 시간`(1.0~6.0초, 0.5초 단위) 슬라이더 추가, `tests/ranking-mmr.test.mjs`·E2E 검증 확장 |
 | 2026-12-13 | Codex | 대회 순위 변경을 열린 PC·모바일 랭킹 화면에 푸시한다. Worker에 `RANKING_FEED` 바인딩과 DO 마이그레이션 v5를 추가했다. 갱신 중 목록 스크롤을 보존하고 단상 명패가 선수 발에 가려지던 배치를 조정했다. |

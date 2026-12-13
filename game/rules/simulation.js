@@ -128,8 +128,8 @@ export function killChance(dist,type){
 //   shoes: stability fewer mishits · forward front-back pace · lateral side-to-side pace
 export function gearEffect(stats){
  const k=name=>stats&&Number.isFinite(stats[name])?clamp((stats[name]-50)/50,-1,1):0;
- return {power:k('power'),window:1+.18*k('speed'),lookback:1+.3*k('speed'),
-  mishit:clamp(1-.55*k('control')-.35*k('stability'),.15,1.9),reach:1+.08*k('defense'),
+ return {power:clamp(k('power')+.22*k('strRepulsion'),-1,1.22),window:1+.18*k('speed')+.05*k('strSpeed'),lookback:1+.3*k('speed')+.08*k('strSpeed'),
+  mishit:clamp(1-.55*k('control')-.35*k('stability')-.16*k('strControl'),.12,1.9),reach:1+.08*k('defense'),
   forward:1+.07*k('forward'),lateral:1+.07*k('lateral')};
 }
 export const GRADE_EFFECT={PERFECT:{power:1,mishit:0,gauge:15},GOOD:{power:.85,mishit:.15,gauge:8},BAD:{power:.85,mishit:.15,gauge:8},

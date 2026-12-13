@@ -85,10 +85,10 @@ export async function createCourt(canvas,settings){
  const shuttle=shuttleAsset.scene;scene.add(shuttle);
  const own=racketAsset.scene.getObjectByName('FirstPersonRacket');
  const stringBedHeight=own.userData.stringBedHeight;
- // 12-04: the player's racket is drawn from the equipped racket's design (reference sheet) and grip colour.
+ // 12-04, 12-14: the player's racket is drawn from the equipped racket, grip colour, string colour and custom stencil.
  const kit=settings.equipment??{},myRacket=racketById(kit.racket);
  own.traverse(o=>{if(o.isMesh)o.visible=false;});
- own.add(createRacketModel({bed:stringBedHeight,frame:myRacket.frame,accent:myRacket.accent,grip:kit.grip||myRacket.frame}));
+ own.add(createRacketModel({bed:stringBedHeight,frame:myRacket.frame,accent:myRacket.accent,grip:kit.grip||myRacket.frame,stringColor:kit.stringColor||null,stencil:kit.stencil||null}));
  eye.add(own);own.scale.setScalar(RS);
  // Landing marker (third-person only): shown for the whole flight so the player can take position early.
  const landing=new T.Group(),landRing=new T.Mesh(new T.RingGeometry(.3,.4,56),new T.MeshBasicMaterial({color:'#ffe14d',transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));
@@ -688,6 +688,23 @@ export async function createCourt(canvas,settings){
    targetYaw=wrap(targetYaw-dx*rate);targetPitch=T.MathUtils.clamp(targetPitch-dy*rate,-1.44,1.54);
   },
   clearShuttles(){clearGrounded();hasLastAir=false;},get groundedCount(){return grounded.length;},
+  // Online opponent/partner visual racket (12-14): applies their racket frame, grip, string colour and custom stencil.
+  setPlayerRacket(localId,visual){
+   const a=actors[localId-1];if(!a?.bigRacket)return;
+   if(a.customRacket){
+    a.bigRacket.remove(a.customRacket);
+    const mats=new Set();
+    a.customRacket.traverse(n=>{n.geometry?.dispose();if(n.material)for(const m of [].concat(n.material))mats.add(m);});
+    for(const m of mats){m.map?.dispose();m.dispose();}
+    a.customRacket=null;
+   }
+   a.bigRacket.traverse(o=>{if(o.isMesh)o.visible=!visual;});
+   if(!visual)return;
+   const r=racketById(visual.racket);
+   const m=createRacketModel({bed:.49,frame:r.frame,accent:r.accent,grip:visual.grip||r.frame,stringColor:visual.stringColor||null,stencil:visual.stencil||null});
+   m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false;}});
+   a.bigRacket.add(m);a.customRacket=m;
+  },
   triggerSmashVfx(effectId,contact,vel,landing,seq){
    if(!contact)return;
    const c=world(contact),v=vel?V(vel.x,vel.z,-vel.y):null;

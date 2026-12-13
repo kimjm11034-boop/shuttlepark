@@ -228,6 +228,25 @@ test('E2E: PC (1280x800) & Mobile (360x748) core lobby, mission, ranking & profi
     assert.equal(await page.evaluate(() => document.documentElement.dataset.perf), 'full');
     await page.keyboard.press('Escape');
 
+    // Open Shop directly (?entry=shop) -> verify 라켓 줄, 줄 색, 스텐실 studio & preset save
+    await page.goto(`${BASE}/?entry=shop`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#shop-ui:not([hidden]) [data-sub="string"]', { timeout: 10000 });
+    await page.click('#shop-panel [data-sub="string"]');
+    await page.waitForSelector('#shop-panel .str-status');
+    assert.equal(await page.locator('#shop-panel [data-str]').count(), 6, 'Shop must list all 6 racket strings');
+    await page.click('#shop-panel [data-str="power"]');
+    await page.waitForSelector('#shop-panel .buy-bar [data-buy-string]');
+
+    await page.click('#shop-panel [data-sub="stringColor"]');
+    assert.equal(await page.locator('#shop-panel [data-strcol]').count(), 12, 'Shop must list all 12 string colors');
+
+    await page.click('#shop-panel [data-sub="stencil"]');
+    await page.waitForSelector('#stencil-canvas');
+    await page.click('#shop-panel [data-spreset="bolt"]');
+    await page.click('#shop-panel [data-sact="save"]');
+    const savedStencil = await page.evaluate(() => JSON.parse(localStorage.getItem('astra-equipment') || '{}').stencil);
+    assert.ok(savedStencil && savedStencil.strokes?.length >= 1, 'Saving stencil must persist strokes in astra-equipment');
+
     assert.deepEqual(errors, [], `Unexpected PC page/console errors: ${errors.join('; ')}`);
     await ctx.close();
   }
