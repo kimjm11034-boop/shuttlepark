@@ -4,14 +4,12 @@ Source recording: https://bigsoundbank.com/UPLOAD/mp3/0537.mp3
 The publisher offers this sound for reuse under a public-domain-equivalent licence.
 Three isolated impacts were cut from the 48 kHz mono recording at approximately 0.145, 2.805 and 5.720 seconds, faded and gain-matched. Stroke names describe their in-game use.
 
-User-selected PERFECT smash & drive clips (smash-perfect-1..5.wav, drive-perfect.wav):
-Extracted from user-supplied YouTube Shorts clips (e7OEW28eGY4, O0kavcMGtLU, ezY41slVF2E, WJrXMzxHwZw, jgjtGnDbHyA), 48 kHz mono 16-bit PCM WAV, normalized to -1.0 dBFS.
-- smash-perfect-1.wav: jgjtGnDbHyA @ 20.21s (0.40s)
-- smash-perfect-2.wav: e7OEW28eGY4 @ 29.78s (0.38s)
-- smash-perfect-3.wav: jgjtGnDbHyA @ 12.49s (0.38s)
-- smash-perfect-4.wav: jgjtGnDbHyA @ 13.74s (0.36s)
-- smash-perfect-5.wav: ezY41slVF2E @ 5.28s (trimmed to 0.212s, single primary hit)
-- smash-good-1.wav: O0kavcMGtLU @ 8.81s (0.42s, -1.6 dBFS)
-- smash-good-2.wav: e7OEW28eGY4 @ 19.48s (0.34s, -1.6 dBFS)
-- smash-good-3.wav: WJrXMzxHwZw @ 59.12s (0.38s, -1.6 dBFS)
-- drive-perfect.wav: O0kavcMGtLU @ 15.53s (0.36s)
+User-selected hybrid smash & drive clips (smash-perfect.wav, smash-good.wav, drive-perfect.wav):
+48 kHz mono 16-bit PCM WAV, mastered for PC/mobile balance.
+- power.wav / drive.wav (#3 Real Gym Court Rally): unified CC0 indoor gymnasium blend of 13FPanska_Marval_Lukas (Freesound #379325, CC0) and 16GStepankovaS (Freesound #499399, CC0), 48 kHz mono 16-bit PCM WAV (-1.8 dBFS).
+- smash-perfect.wav (#4 Power Chest Impact): hybrid mix of real snap (e7OEW28eGY4 @ 29.78s), CC0 indoor gym hit (14FPanskaBubik_Lukas, Freesound #418548, CC0), and tight sub-punch/air layer (-0.8 dBFS).
+- smash-good.wav (#3 28lbs Neo Realism): hybrid mix of CC0 close-mic badminton crack (16HPanskaResatko_Matej, Freesound #497962, CC0), CC0 badminton racket swish (JW_Audio, Freesound #838769, CC0), and court decay (e7OEW28eGY4 @ 29.78s) (-1.5 dBFS).
+- drive-perfect.wav (#20 BWF Clean High Ping): O0kavcMGtLU @ 15.53s (0.36s, -1.0 dBFS).
+- drop.wav (D1 Soft Cork Drop): soft blend of touch.wav (BigSoundBank #0537, CC0) and 16GStepankovaS (Freesound #499399, CC0) (0.24s, -2.5 dBFS).
+- hairpin.wav (H4 Close Micro Cork Tap): tight fingertip blend of touch.wav (BigSoundBank #0537, CC0) and 16HPanskaResatko_Matej (Freesound #497962, CC0) (0.14s, -3.0 dBFS).
+- push.wav (P3 Gym Short Punch): compressed indoor punch blend of 13FPanska_Marval_Lukas (Freesound #379325, CC0) and 16HPanskaResatko_Matej (Freesound #497962, CC0) (0.22s, -1.6 dBFS).

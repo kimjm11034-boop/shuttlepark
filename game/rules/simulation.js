@@ -290,9 +290,11 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
  function release(id,rank){if(!HUMANS.delete(id))return;seatTier[id]=tiers[rank]??aiTier;const p=s.players[id];if(p)p.dash=false;}
  // Reconnect (12-06): a player who dropped and came back within the grace time takes their seat back from the AI.
  function claim(id){if(HUMANS.has(id))return;HUMANS.add(id);const p=s.players[id];if(p)p.dash=false;}
- function start(rank=null,mateRank=rank){aiTier=tiers[rank]??null;if(practice&&aiTier)aiTier=practiceSkill(aiTier);s.aiSkill=aiTier;mateTier=tiers[mateRank]??aiTier;s.rank=aiTier&&!practice?rank:null;s.score=[0,0];s.gauge=0;s.gauges={};s.server=0;s.right=[0,2];s.lastShot=null;setup();}
+ function start(rank=null,mateRank=rank){aiTier=tiers[rank]??null;if(practice&&aiTier)aiTier=practiceSkill(aiTier);s.aiSkill=aiTier;mateTier=tiers[mateRank]??aiTier;s.rank=aiTier&&!practice?rank:null;s.score=[0,0];s.gauge=0;s.gauges={};s.server=0;s.right=[0,2];s.lastShot=null;s.pointEnd=null;setup();}
  function point(winner,why){
   s.landing=null;
+  const endKind=why==='네트'?'net':why==='아웃'?'out':why==='코트 안 착지'?'in':null;
+  if(endKind)s.pointEnd={seq:s.event+1,kind:endKind,winner};
   if(s.lastShot?.trail)s.lastShot.trail.endedAt??=s.time;
   // 12-07: a lesson moves on sooner after a shuttle is down (0.55 s of match time, was 0.9 s).
   if(settings.tutorial){s.phase='point';s.deadline=s.time+.55;s.plan=null;s.ball=null;s.pending=null;signal(why);return;}

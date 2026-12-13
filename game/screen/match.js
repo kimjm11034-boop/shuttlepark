@@ -1,5 +1,6 @@
 import {touchPositions} from './touch-layout.js';
 import {createImpactAudio} from '../audio/impact-audio.js';
+import {createUiSfx,bindUiClickSfx} from '../audio/ui-sfx.js';
 import {recordShot} from '../../lobby/progress.js';
 import {defaults,createMatch,shotNames,overheadHeight,smashHeight,attackCutHeight,contactRing,keyShot,gradeFive} from '../rules/simulation.js';
 import {createCourt} from '../render/court.js';
@@ -438,6 +439,7 @@ if(online){
 }
 function startLabel(text,enabled){$('start').querySelector('span').textContent=text;$('start').disabled=!enabled;}
 function onlineOver(m){
+ setTimeout(()=>uiSfx.matchEnd(!!m.won,settings.volume),140);
  clearResume();
  // 12-11 (user): a tournament game (quick match) moves the ranking tier (game/rules/ladder.js), never the single-play
  // tier; friend rooms move nothing. The server writes it (room.js finish → ranking_log); the card shows the same
@@ -506,6 +508,9 @@ for(const [k,title,min,max,step,unit] of controls){
 }
 $('reset').onclick=()=>{settings.surface=$('surface').value=defaultSurface;for(const [k] of controls)updateSettings(k,base[k]);};
 const audio=createImpactAudio(),menu=$('menu');
+const uiSfx=createUiSfx();
+bindUiClickSfx(()=>settings.volume,uiSfx);
+let prevPointEndSeq=null,prevScoreTotal=0,prevScoreOurs=0,lastRallyBall=null;
 // Third-person controls (user prompt 2026-11-30): no mouse buttons. Mouse movement moves the hand and
 // racket live (the racket otherwise follows the shuttle); a quick flick is a swing. The flick path is read
 // by the same gesture rules as the first-person drag (up = clear / lift / long serve, down = drop / smash,
@@ -1113,8 +1118,31 @@ function hud(){
  $('detail').textContent=tip||'';
  if(s.lastShot){const sh=s.lastShot;$('last-shot').textContent=strokeLabel(sh.type,sh.power);$('speed').textContent=Math.round(sh.speed)+' km/h'+(sh.id===0?' · 파워 '+Math.floor(sh.power*100)+'%':'')+(s.quality!==null?' · 타이밍 '+game.grade(sh.error)+impactDetail(sh):'');}
  else{$('last-shot').textContent='—';$('speed').textContent='';}
+ if(s.ball&&s.phase==='rally')lastRallyBall={x:s.ball.x,y:s.ball.y,z:s.ball.z};
+ if(s.pointEnd&&s.pointEnd.seq!==prevPointEndSeq){
+  prevPointEndSeq=s.pointEnd.seq;
+  if(s.pointEnd.kind==='net')uiSfx.netHit(settings.volume);
+  else if(s.pointEnd.kind==='in')uiSfx.floorBounce(true,settings.volume);
+  else if(s.pointEnd.kind==='out')uiSfx.floorBounce(false,settings.volume);
+ }
+ if(!tutorial){
+  const total=s.score[0]+s.score[1];
+  if(total===0){prevScoreTotal=0;prevScoreOurs=0;lastRallyBall=null;}
+  else if(total>prevScoreTotal){
+   const wonPoint=s.score[0]>prevScoreOurs;
+   prevScoreTotal=total;prevScoreOurs=s.score[0];
+   if(online&&lastRallyBall){
+    const b=lastRallyBall,halfW=settings.singles?2.59:3.05;
+    if(Math.abs(b.y)<.65&&b.z>0.25&&b.z<1.68)uiSfx.netHit(settings.volume);
+    else uiSfx.floorBounce(Math.abs(b.x)<=halfW+.08&&Math.abs(b.y)<=6.78,settings.volume);
+    lastRallyBall=null;
+   }
+   if(s.phase!=='over')setTimeout(()=>uiSfx.score(wonPoint,settings.volume),120);
+  }
+ }
  if(s.phase==='over'&&matchId&&!online){
   const won=s.score[0]>s.score[1],before={...progress},previousRank=progress.rank,finished=matchId,rank=playedRank;
+  setTimeout(()=>uiSfx.matchEnd(won,settings.volume),140);
   matchId=null;clearInput();
   if(isLocked())document.exitPointerLock();
   $('arena').classList.add('lobby');$('match-hud').hidden=true;$('intro').hidden=false;
@@ -1127,7 +1155,7 @@ function hud(){
    progress=next;const promoted=progress.rank>previousRank,demoted=progress.rank<previousRank;
    // 12-04: points moved by the score margin (+ win / - loss), promotion at 100, demotion below 0.
    const moved=Number.isFinite(progress.last)&&rank===previousRank?(progress.last>0?' · +':' · ')+Math.round(progress.last)+'P':'';
-   if(promoted){$('intro').querySelector('p').textContent=summary+moved+' · '+tiers[progress.rank].name+' 승급!';setChosen(progress.rank);}
+   if(promoted){$('intro').querySelector('p').textContent=summary+moved+' · '+tiers[progress.rank].name+' 승급!';setChosen(progress.rank);if(!embeddedPark)setTimeout(()=>uiSfx.rankUp(settings.volume),900);}
    else if(demoted){$('intro').querySelector('p').textContent=summary+moved+' · '+tiers[progress.rank].name+' 강등';setChosen(progress.rank);}
    else $('intro').querySelector('p').textContent=summary+moved+(rank===previousRank?' ('+Math.floor(progress.points)+'/'+PROMOTE_POINTS+'P)':'');
    refreshRank();

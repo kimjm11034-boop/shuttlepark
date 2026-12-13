@@ -1,36 +1,27 @@
-﻿// Hit sounds (12-04 rework, 12-13 real PERFECT smash & drive upgrade).
+﻿// Hit sounds (12-04 rework, 12-14 hybrid real x game smash upgrade).
 // Base strokes play touch / drive / power (game/assets/audio/SOURCE.txt) shaped by a profile + small synth layers.
-// PERFECT smashes randomly play one of 5 real BWF smash recordings (smash-perfect-1..5, anti-repeat).
-// PERFECT drives play the crisp real BWF drive recording (drive-perfect).
+// PERFECT smash plays the pre-mastered #4 Power Chest Impact hybrid (smash-perfect.wav).
+// GOOD smash plays the pre-mastered #3 28lbs Neo Realism hybrid (smash-good.wav).
+// PERFECT drive plays the crisp real BWF drive recording (drive-perfect.wav).
 // soundProfile() is pure so the mapping can be tested.
 
-export const PERFECT_SMASH_SAMPLES = [
-  'smash-perfect-1',
-  'smash-perfect-2',
-  'smash-perfect-3',
-  'smash-perfect-4',
-  'smash-perfect-5',
-];
-export const GOOD_SMASH_SAMPLES = [
-  'smash-good-1',
-  'smash-good-2',
-  'smash-good-3',
-];
+export const PERFECT_SMASH_SAMPLES = ['smash-perfect'];
+export const GOOD_SMASH_SAMPLES = ['smash-good'];
 export const PERFECT_DRIVE_SAMPLE = 'drive-perfect';
 
 const SHOT = {
-  smash:   {sample: 'power', rate: .94, gain: .72, bright: 12500, thump: .55, crack: .45},
-  clear:   {sample: 'power', rate: 1.02, gain: .58, bright: 11000, thump: .2, crack: .15},
-  drive:   {sample: 'drive', rate: 1.08, gain: .58, bright: 12500, thump: .1, crack: .4},
-  push:    {sample: 'drive', rate: 1.12, gain: .5, bright: 11500, thump: .05, crack: .3},
-  lift:    {sample: 'drive', rate: .98, gain: .48, bright: 9000, thump: .12},
-  long:    {sample: 'drive', rate: 1, gain: .48, bright: 9500, thump: .1},
-  slice:   {sample: 'drive', rate: 1.1, gain: .42, bright: 9000, swish: .5},
-  drop:    {sample: 'touch', rate: .96, gain: .34, bright: 7000, swish: .3},
-  block:   {sample: 'touch', rate: .92, gain: .3, bright: 6000},
-  net:     {sample: 'touch', rate: 1.14, gain: .22, bright: 6500},
-  crossNet:{sample: 'touch', rate: 1.1, gain: .22, bright: 6500, swish: .15},
-  short:   {sample: 'touch', rate: 1.04, gain: .26, bright: 6500},
+  smash:   {sample: 'power',   rate: .98,  gain: .74, bright: 13500, thump: .35, crack: .25},
+  clear:   {sample: 'power',   rate: 1.0,  gain: .62, bright: 13000, thump: .10, crack: .06},
+  drive:   {sample: 'drive',   rate: 1.0,  gain: .62, bright: 13500, thump: .06, crack: .12},
+  push:    {sample: 'push',    rate: 1.0,  gain: .64, bright: 16500, thump: .04, crack: .06},
+  lift:    {sample: 'drive',   rate: .98,  gain: .52, bright: 10500, thump: .08},
+  long:    {sample: 'drive',   rate: 1.0,  gain: .52, bright: 11000, thump: .08},
+  slice:   {sample: 'drop',    rate: 1.02, gain: .48, bright: 9500,  swish: .25},
+  drop:    {sample: 'drop',    rate: .99,  gain: .46, bright: 8500,  swish: .12},
+  block:   {sample: 'drop',    rate: .95,  gain: .40, bright: 7500},
+  net:     {sample: 'hairpin', rate: 1.0,  gain: .42, bright: 9500},
+  crossNet:{sample: 'hairpin', rate: 1.02, gain: .42, bright: 9500,  swish: .08},
+  short:   {sample: 'hairpin', rate: .98,  gain: .40, bright: 9000},
 };
 const GRADE = {
   PERFECT: {gain: 1.12, rate: 1.03, bright: 1.25, ping: .5},
@@ -53,12 +44,12 @@ export function soundProfile(shot) {
       samplePool: PERFECT_SMASH_SAMPLES,
       realPerfect: true,
       grade,
-      rate: .99 + strength * .025,
-      gain: .96 * (.68 + .42 * Math.sqrt(strength)) * (power ? 1.22 : 1),
-      bright: 18500,
-      thump: .2 + power * .5,
-      crack: .08 + power * .25,
-      ping: .14,
+      rate: .99 + strength * .02,
+      gain: .98 * (.70 + .40 * Math.sqrt(strength)) * (power ? 1.2 : 1),
+      bright: 19000,
+      thump: .08 + power * .45,
+      crack: .04 + power * .22,
+      ping: .08,
       swish: 0,
       clack: 0,
     };
@@ -69,11 +60,11 @@ export function soundProfile(shot) {
       samplePool: GOOD_SMASH_SAMPLES,
       realPerfect: true,
       grade,
-      rate: .985 + strength * .02,
-      gain: .82 * (.64 + .42 * Math.sqrt(strength)) * (power ? 1.2 : 1),
-      bright: 15500,
-      thump: .14 + power * .45,
-      crack: .05 + power * .2,
+      rate: .99 + strength * .02,
+      gain: .84 * (.66 + .40 * Math.sqrt(strength)) * (power ? 1.18 : 1),
+      bright: 17500,
+      thump: .05 + power * .4,
+      crack: .03 + power * .18,
       ping: 0,
       swish: 0,
       clack: 0,
@@ -105,7 +96,7 @@ export function soundProfile(shot) {
     bright: base.bright * g.bright,
     thump: (base.thump ?? 0) * (grade === 'MISHIT' ? .4 : 1) + power * .5,
     crack: grade === 'MISHIT' ? 0 : (base.crack ?? 0) * (g.bright >= 1 ? 1 : .5) + power * .35,
-    ping: grade === 'MISHIT' ? 0 : (g.ping ?? 0) * (base.sample === 'touch' ? .5 : 1),
+    ping: grade === 'MISHIT' ? 0 : (g.ping ?? 0) * (['touch', 'drop', 'hairpin'].includes(base.sample) ? .35 : 1),
     swish: base.swish ?? 0,
     clack: grade === 'MISHIT' ? .8 : 0,
   };
@@ -124,7 +115,7 @@ export function createImpactAudio(){
  }
  function load(){
   const core=['touch','drive','power'];
-  const extra=[...PERFECT_SMASH_SAMPLES,...GOOD_SMASH_SAMPLES,PERFECT_DRIVE_SAMPLE];
+  const extra=[...PERFECT_SMASH_SAMPLES,...GOOD_SMASH_SAMPLES,PERFECT_DRIVE_SAMPLE,'drop','hairpin','push'];
   loading??=Promise.all([
    ...core.map(async name=>{
     const response=await fetch('/game/assets/audio/'+name+'.wav');

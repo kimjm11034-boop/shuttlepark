@@ -62,12 +62,12 @@ test('hit sounds differ by stroke and timing; a mishit is a dull knock (user 12-
   assert.ok(mishit.clack > 0 && mishit.crack === 0 && mishit.bright < late.bright);
   const power = soundProfile({ type: 'smash', speed: 260, grade: 'PERFECT', boost: true });
   assert.ok(power.gain > smash.gain && power.thump > smash.thump);
-  // PERFECT smash routes to 5-clip pool; GOOD smash routes to 3-clip pool; BAD/LATE stays on base power.wav
+  // PERFECT smash uses hybrid #4 (smash-perfect); GOOD smash uses hybrid #3 (smash-good); BAD stays on power.wav
   assert.deepEqual(smash.samplePool, PERFECT_SMASH_SAMPLES);
-  assert.equal(PERFECT_SMASH_SAMPLES.length, 5);
+  assert.equal(smash.sample, 'smash-perfect');
   const goodSmash = soundProfile({ type: 'smash', speed: 220, grade: 'GOOD' });
   assert.deepEqual(goodSmash.samplePool, GOOD_SMASH_SAMPLES);
-  assert.equal(GOOD_SMASH_SAMPLES.length, 3);
+  assert.equal(goodSmash.sample, 'smash-good');
   assert.ok(smash.gain > goodSmash.gain && smash.bright > goodSmash.bright);
   const badSmash = soundProfile({ type: 'smash', speed: 220, grade: 'BAD' });
   assert.equal(badSmash.sample, 'power');
@@ -76,6 +76,12 @@ test('hit sounds differ by stroke and timing; a mishit is a dull knock (user 12-
   assert.equal(perfect.sample, PERFECT_DRIVE_SAMPLE);
   assert.equal(late.sample, 'drive');
   assert.equal(mishit.sample, 'drive');
+  // Situational strokes: drop/slice/block -> drop, net/crossNet/short -> hairpin, push -> push
+  assert.equal(soundProfile({ type: 'drop', speed: 80, grade: 'GOOD' }).sample, 'drop');
+  assert.equal(soundProfile({ type: 'slice', speed: 95, grade: 'GOOD' }).sample, 'drop');
+  assert.equal(soundProfile({ type: 'net', speed: 30, grade: 'GOOD' }).sample, 'hairpin');
+  assert.equal(soundProfile({ type: 'crossNet', speed: 30, grade: 'GOOD' }).sample, 'hairpin');
+  assert.equal(soundProfile({ type: 'push', speed: 150, grade: 'GOOD' }).sample, 'push');
 });
 
 test('the contact ring meets the target exactly when the stroke would be PERFECT, and its grade windows are visible (user 12-07)', async () => {

@@ -10,6 +10,7 @@ import {catalogItem, ownsItem, benefitUnlocked} from '/game/rules/gold.js';
 import {missionBoard} from '/game/rules/missions.js';
 import {tiers,pointsFor} from '/game/rules/ranks.js';
 import {ladderPoints,ladderMarginToPromote,seasonName,seasonOf} from '/game/rules/ladder.js';
+import {createUiSfx,bindUiClickSfx} from '/game/audio/ui-sfx.js';
 
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -343,8 +344,13 @@ function bindDoorFilm() {
   if (!doorFilmSrc || isLitePerf()) return;
   if (!film.getAttribute('src') || !film.src.endsWith(doorFilmSrc)) film.src = doorFilmSrc;
 }
+const uiSfx = createUiSfx();
+const lobbyVol = () => { const v = readSettings().volume; return Number.isFinite(v) ? v : 0.8; };
+bindUiClickSfx(lobbyVol, uiSfx);
+
 async function enter(k) {
   if (busy) return;
+  uiSfx.prime();
   busy = true;
   const ticket = ++visit;
   cancelDoor?.();
@@ -386,7 +392,7 @@ function toPark() {
 let courtPrefetched=false;
 function prefetchCourt(){
   if(courtPrefetched||navigator.connection?.saveData)return;courtPrefetched=true;
-  for(const f of ['player.meshopt.glb','shuttle.glb','shuttle-lite.glb','racket.glb','clip-contacts.json','audio/touch.wav','audio/drive.wav','audio/power.wav'])
+  for(const f of ['player.meshopt.glb','shuttle.glb','shuttle-lite.glb','racket.glb','clip-contacts.json','audio/touch.wav','audio/drive.wav','audio/power.wav','audio/smash-perfect.wav','audio/smash-good.wav','audio/drive-perfect.wav','audio/drop.wav','audio/hairpin.wav','audio/push.wav'])
     fetch('/game/assets/'+f,{priority:'low'}).catch(()=>{});
 }
 function showDest(k, ticket) {
@@ -436,6 +442,7 @@ function showDest(k, ticket) {
 }
 // 정상 재생 시 실제 마지막 프레임을 유지한다. 영상 오류나 장시간 정지는 실내 원화로 연결한다.
 function openDoor() {
+  uiSfx.doorOpen(lobbyVol());
   if (isLitePerf()) {
     return new Promise(resolve => {
       $('dest-title').classList.remove('on');
@@ -1272,6 +1279,7 @@ async function buyItem(){
     const data=await res.json().catch(()=>({}));if(!res.ok)throw Error(data.error||'구매하지 못했습니다.');
     await refreshStanding();
     if(fitting[want.slot]===want.id){me.equip[want.slot]=want.id;saveEquipment();}
+    uiSfx.shopBuy(lobbyVol());
     pendingBuy=null;toast('구매 완료 · '+want.label+' 장착',1800);
   }catch(err){toast(err.message,2400);}
   finally{buying=false;if(!$('shop-ui').hidden)renderShop();}
@@ -1295,7 +1303,7 @@ function renameForm(form){
     try{
       const res=await fetch('/api/account/nickname',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname:checked})});
       const data=await res.json();if(!res.ok)throw Error(data.error||'바꾸지 못했습니다.');
-      await refreshStanding();restoreProfile();renderShop();toast('닉네임을 '+me.name+'(으)로 바꿨습니다.'+(user?.master?'':' · '+RENAME_TICKET.price.toLocaleString()+'금화 사용'),2000);
+      await refreshStanding();restoreProfile();renderShop();uiSfx.shopBuy(lobbyVol());toast('닉네임을 '+me.name+'(으)로 바꿨습니다.'+(user?.master?'':' · '+RENAME_TICKET.price.toLocaleString()+'금화 사용'),2000);
     }catch(err){say(err.message,false);go.disabled=false;}
   };
 }
@@ -2150,6 +2158,7 @@ function showResult(m){
     const totalAt=180+rows.length*STEP;
     setTimeout(()=>{if(!live())return;gain.parentElement.classList.add('in');rollNumber(gain,change,'P');},totalAt);
     if(promoted||demoted)setTimeout(()=>{if(!live())return;
+      if(promoted)uiSfx.rankUp(lobbyVol());
       const badge=document.createElement('div');badge.className='promo';badge.textContent=(m.ranking?'랭킹 ':'')+tierName(m.after.rank)+(promoted?' 승급!':' 강등');r.querySelector('.res-points').append(badge);},totalAt+1500);
     const bar=$('res-bar'),ghost=$('res-ghost'),end=promoted?100:demoted?0:m.after.points;
     bar.style.transition=ghost.style.transition='none';bar.style.width=m.before.points+'%';ghost.style.left=m.before.points+'%';ghost.style.width='0%';
