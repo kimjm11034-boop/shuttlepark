@@ -84,7 +84,8 @@ export const STENCIL_PRESETS = [
   {id: 'bolt', name: '번개', strokes: [[[56, 16], [34, 52], [52, 52], [42, 84], [68, 46], [50, 46], [56, 16]]]},
   {id: 'crown', name: '왕관', strokes: [[[22, 68], [20, 34], [38, 52], [50, 28], [62, 52], [80, 34], [78, 68], [22, 68]]]},
   {id: 'star', name: '별', strokes: [[[50, 18], [59, 41], [82, 42], [63, 56], [70, 79], [50, 65], [30, 79], [37, 56], [18, 42], [41, 41], [50, 18]]]},
-  {id: 'heart', name: '하트', strokes: [[[50, 74], [38, 62], [25, 48], [22, 36], [28, 26], [39, 25], [50, 35], [61, 25], [72, 26], [78, 36], [75, 48], [62, 62], [50, 74]]]},
+  // 부드러운 베지어 곡선 하트 (37점, 40점 제한 내 매끄러운 둥근 곡선)
+  {id: 'heart', name: '하트', strokes: [[[50, 77], [47, 73], [42, 69], [38, 66], [33, 62], [28, 58], [23, 53], [19, 49], [17, 44], [16, 38], [17, 33], [19, 28], [23, 25], [28, 23], [33, 22], [38, 23], [42, 25], [47, 29], [50, 34], [53, 29], [58, 25], [62, 23], [67, 22], [72, 23], [77, 25], [81, 28], [83, 33], [84, 38], [83, 44], [81, 49], [77, 53], [72, 58], [67, 62], [62, 66], [58, 69], [53, 73], [50, 77]]]},
 ];
 
 // 경량 스텐실 검증 (최대 16요소, 요소당 40점, 총 260점, 0..100 정수 좌표 -> JSON < 1.8KB)
@@ -199,6 +200,14 @@ export const RENAME_TICKET = {id: 'rename', name: '닉네임 변경권', price: 
 // - 랭킹 급수 달성 전용 혜택(4종 · 구매 불가): A조(블레이즈) · 자강조(하이볼트) · 실업 선수(잔상 메테오) · 국가대표(수묵 일섬)
 const smashFx = (id, name, price, accent, hitStopMs, note, {grade = 0, unlockTier = 0, benefitOnly = false} = {}) =>
   ({id, name, price, accent, hitStopMs, note, owned: price === 0 && !benefitOnly, ...(grade ? {grade, type: '등급 ' + grade} : {}), ...(unlockTier ? {unlockTier} : {}), ...(benefitOnly ? {benefitOnly} : {})});
+export const DASH_EFFECTS = [
+  {id:'none', name:'효과 없음', price:0, note:'기본 대쉬', accent:'#b7c5cb', mark:'—'},
+  {id:'wind', name:'에어로 윈드 컷', price:1200, note:'공기 파동과 세 줄의 민트빛 바람', accent:'#82f5d2', mark:'≋'},
+  {id:'skid', name:'코트 마찰 스파크', price:1200, note:'신발 끝에서 튀는 불꽃과 스키드 자국', accent:'#ffb55c', mark:'✷'},
+  {id:'phantom', name:'팬텀 잔상 스텝', price:2000, note:'이동 경로에 남는 세 겹의 잔상', accent:'#80ddff', mark:'◌'},
+  {id:'boost', name:'아케이드 부스트 쉐브론', price:2000, note:'진행 방향으로 켜지는 코트 화살표', accent:'#ffe175', mark:'❯❯❯'},
+  {id:'feather', name:'셔틀 깃털 웨이브', price:3200, note:'바람에 흩날리는 여섯 장의 깃털', accent:'#f0fcff', mark:'❧'}
+];
 export const SMASH_EFFECTS = [
   smashFx('arcade', '아케이드 펀치', 0, '#fbbf24', 48, '기본 지급 · 화이트 8광선 & 골드·핑크 링'),
   smashFx('sonic', '마하 소닉붐', 1200, '#5eead4', 42, '마하 콘 공기 충격파 & 나선 기류', {grade: 1}),

@@ -236,3 +236,22 @@ test('QA-07: simulation guards against NaN/Infinity inputs in swing, aimShot and
     assert.ok(Number.isFinite(g.s.ball.x) && Number.isFinite(g.s.ball.vx) && Number.isFinite(g.s.ball.vy) && Number.isFinite(g.s.ball.vz));
   }
 });
+
+test('dash cosmetics relay once per accepted dash and require an owned, known effect', async () => {
+  for (const [id, owned, master, expected] of [
+    ['wind', ['dash:wind'], false, 'wind'], ['wind', [], false, 'none'],
+    ['none', [], false, 'none'], ['not-in-shop', [], true, 'none']
+  ]) {
+    const {room, p, send} = playing();
+    p.owned = Promise.resolve([owned, master]);
+    send({t:'gear', dash:id});
+    await p.owned;
+    assert.equal(p.visualGear.dash, expected);
+    const spectator = socket();
+    room.seats.set(2, {ws:spectator});
+    for (let i = 0; i < 3; i++) send({t:'input', x:1, y:0, boost:1.6});
+    const fx = spectator.sent.filter(m => m.t === 'dashFx');
+    assert.equal(fx.length, expected === 'none' ? 0 : 1);
+    if (fx.length) assert.deepEqual([fx[0].seat, fx[0].effect, fx[0].dx, fx[0].dy], [0, 'wind', 1, 0]);
+  }
+});

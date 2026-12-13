@@ -552,6 +552,14 @@ sequenceDiagram
   - 자동 로그인: 한 기기에서 한 번 로그인하면 세션이 1년 유지되어 다음부터 자동으로 들어간다. 비밀번호 없이 마스터로 들어가는 길은 만들지 않았다(누구나 마스터가 될 수 있기 때문).
   - 비밀번호 최소 길이는 아이디에 따라 다르다(`minPassword`: 마스터 4자, 그 외 8자). 서버(`server/src/accounts.js`)와 로비 로그인 창(`lobby/home.js`, 아이디를 입력하는 동안 `minLength` 갱신)이 같은 규칙을 쓴다. 4자는 `MASTER_ACCOUNTS`의 두 아이디로 로그인할 때만 허용되고, 새 계정 만들기 창은 항상 8자다. 12-07 전에는 로그인 창이 항상 8자를 요구해 마스터가 브라우저에서 막혔다.
 
+### 캐릭터의 파워 게이지와 대쉬 효과
+
+선수의 게이지가 100이면 라켓을 쥔 손에 솔라 파이어 글로브가 나타난다. 손에서 불티가 올라오고 라켓 테두리가 금빛으로 맥동한다. 코트는 로컬 선수의 `gauge`와 다른 선수의 `gauges`를 각각 읽는다. 게이지가 소모되면 연출도 끝난다.
+
+PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 선택하면 시안이 반복 재생된다. 에어로 윈드 컷과 코트 마찰 스파크는 1,200금화, 팬텀 잔상 스텝과 아케이드 부스트 쉐브론은 2,000금화, 셔틀 깃털 웨이브는 3,200금화다. 무료 **효과 없음**으로 해제할 수 있다. 구매는 기존 금화 구매 경로와 `dash:<id>` 소유 기록을 쓰고 장착 선택은 `astra-equipment.dash`에 저장한다. 효과는 이동 속도를 바꾸지 않는다.
+
+온라인 방은 `gear.dash`의 상품과 소유권을 확인한다. 대쉬가 허용된 순간 `dashFx`로 좌석, 효과, 출발점과 이동 방향을 전송한다. 본인은 입력 즉시, 다른 참가자는 방 이벤트 수신 시 같은 효과를 그린다. 상점 시안과 경기는 `game/render/dash-effects.js`를 공유한다. 라켓과 줄·스텐실·그립을 고르면 라켓을 단독 전시하고, 스텐실 하트는 곡선 윤곽으로 그린다.
+
 ### 상점 기타 탭 (12-06)
 
 | 칸 | 품목(`game/rules/gear.js`) | 적용 |
@@ -711,6 +719,7 @@ sequenceDiagram
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
+| 2026-12-14 | Codex | 솔라 파이어 글로브, 대쉬 꾸미기 5종의 상점·온라인 표시, 라켓 단독 전시와 하트 스텐실 반영 | (Claude가 이어받아 검증·문서 정리)
 | 2026-12-14 | Antigravity | 라켓 줄(거트)·줄 색상·커스텀 스텐실 & 내구도 파손 시스템(PC·모바일 공통): D1 `0015_strings_stencils.sql`(`player_strings`, `stencil_reports`), `game/rules/gear.js`(6종 줄 4스펙·12색 줄 팔레트·경량 스텐실 검증·`applyStringWear` 파손 공식), `simulation.js` 줄 스펙 미세 튜닝, `server/src/strings.js`·`accounts.js`·`room.js`·`lobby/accounts.mjs`(소모성 리거팅 `/api/account/string`, 대회·싱글 정규전 전용 내구도 차감, 온라인 상대 3D 라켓/스텐실 동기화, UGC 신고 `/api/account/report-stencil`), `racket-model.js`·`park-avatar.js`·`court.js` 3D 줄 색·스텐실 렌더링, 상점 `라켓 줄`/`줄 색`/`스텐실` 에디터 및 경기 결과 파손 원클릭 재장착·상대 스텐실 숨김/신고 UI, `tests/strings-stencils.test.mjs` 추가 |
 | 2026-12-14 | Antigravity | 대회 랭킹 시상대 프로필 메달 리본 현수형 전환(PC·모바일 공통): 고정 캐릭터(`podium-1~3.webp`) 대신 각 랭커의 선수증 메달(`pass.webp` + 상점 `.pdeco-*` 스킨)과 목걸이 리본(`ribbon.png`)·금/은/동 후광 표시 |
 | 2026-12-13 | Antigravity | 단식·복식 분리 대회 랭킹·MMR 매칭 + 서브 배너 즉시 숨김 + 상대 서브 시작 시간 설정(PC·모바일 공통): D1 `0014_ranking_modes.sql`(`ranking_log.doubles`, `ranking_mode_standing`), `game/rules/ladder.js`(`replaySplitLadder` 단식/복식 독립 급수·포인트·MMR, 프로필 전적 합산 유지), `server/src/queue.js`(대기 시간 확장 MMR 창 + 복식 4인 `(p0+p3) vs (p1+p2)` 팀 밸런스 `seatPlan`), `server/src/leaderboard.js`·`lobby/accounts.mjs`(`?mode=singles\|doubles`), 랭킹 헤더 `[프리시즌 ▼][단식\|복식]` 토글, `match.js`·`park.js` 서브 개시 시 선수 배너 160ms 즉시 페이드아웃 및 설정→게임 `상대 서브 시작 시간`(1.0~6.0초, 0.5초 단위) 슬라이더 추가, `tests/ranking-mmr.test.mjs`·E2E 검증 확장 |

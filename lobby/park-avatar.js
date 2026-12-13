@@ -37,15 +37,61 @@ export function createAvatar(canvas) {
   const glow = new THREE.Mesh(new THREE.RingGeometry(.86, 1.18, 96), new THREE.MeshBasicMaterial({color: '#ffcf73', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false}));
   glow.rotation.x = -Math.PI / 2; glow.position.y = -.135; podium.add(glow);
 
-  // 선수
+  // 선수 + 라켓 단독 전시 홀더 (상점 라켓 탭에서는 캐릭터를 숨기고 라켓만 크게 중앙 전시)
   const turn = new THREE.Group(); scene.add(turn);
   const fig = createFigure(clubAsset.scene); turn.add(fig.root);
   fig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
   fig.hand.position.set(.414, .98, -.13);
-  let racket = null, equip = {}, lastStencilKey = '';
+  const soloGroup = new THREE.Group(); turn.add(soloGroup);
+  let racket = null, equip = {}, lastStencilKey = '', viewMode = 'character', hasRendered = false;
+  const camPosTarget = new THREE.Vector3(0, 1.0, -5.0);
+  const camLookCur = new THREE.Vector3(0, .68, 0);
+  const camLookTarget = new THREE.Vector3(0, .68, 0);
+  function mountRacket() {
+    if (!racket) return;
+    racket.parent?.remove(racket);
+    if (viewMode === 'character') {
+      fig.root.visible = true;
+      racket.scale.setScalar(MATCH_RACKET_SCALE);
+      racket.position.set(0, 0, 0);
+      racket.rotation.set(-.12, 0, -.32);
+      fig.hand.add(racket);
+    } else {
+      fig.root.visible = false;
+      racket.scale.setScalar(2.15);
+      racket.position.set(0, .44, 0);
+      // 카메라가 -Z 방향에 있으므로 Y를 π 회전해 스텐실 좌우가 캔버스와 1:1 정방향으로 보이게 맞춤
+      racket.rotation.set(0, Math.PI, viewMode === 'stencil' ? 0 : -.1);
+      soloGroup.add(racket);
+    }
+  }
+  function setMode(nextMode = 'character') {
+    const m = nextMode === 'racket' || nextMode === 'stencil' ? nextMode : 'character';
+    const changed = viewMode !== m;
+    viewMode = m;
+    if (m === 'stencil') {
+      camPosTarget.set(0, 1.40, -1.95);
+      camLookTarget.set(0, 1.40, 0);
+      if (changed) { yaw = 0; vel = 0; }
+    } else if (m === 'racket') {
+      camPosTarget.set(0, .96, -3.55);
+      camLookTarget.set(0, .93, 0);
+      if (changed) { yaw = 0; vel = .24; }
+    } else {
+      camPosTarget.set(0, 1.0, -5.0);
+      camLookTarget.set(0, .68, 0);
+      if (changed) { vel = .22; }
+    }
+    if (!hasRendered) {
+      camera.position.copy(camPosTarget);
+      camLookCur.copy(camLookTarget);
+      camera.lookAt(camLookCur);
+    }
+    mountRacket();
+  }
   function setRacket() {
     if (racket) {
-      fig.hand.remove(racket);
+      racket.parent?.remove(racket);
       const materials = new Set();
       racket.traverse(node => {
         node.geometry?.dispose();
@@ -55,9 +101,8 @@ export function createAvatar(canvas) {
     }
     const r = racketById(equip.racket);
     racket = createRacketModel({frame: r.frame, accent: r.accent, grip: equip.grip || r.frame, stringColor: equip.stringColor || null, stencil: equip.stencil || null});
-    racket.scale.setScalar(MATCH_RACKET_SCALE);
-    racket.rotation.set(-.12, 0, -.32); racket.traverse(o => { if (o.isMesh && !o.userData?.isStencil) o.castShadow = true; });
-    fig.hand.add(racket);
+    racket.traverse(o => { if (o.isMesh && !o.userData?.isStencil) o.castShadow = true; });
+    mountRacket();
   }
   function update(next) {
     const sKey = JSON.stringify(next.stencil || null);
@@ -74,7 +119,7 @@ export function createAvatar(canvas) {
   let yaw = 0, vel = .22, drag = null;
   canvas.addEventListener('pointerdown', e => { drag = {x: e.clientX, yaw}; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => { if (drag) { yaw = drag.yaw + (e.clientX - drag.x) * .012; vel = 0; } });
-  const release = () => { drag = null; vel = .22; };
+  const release = () => { drag = null; vel = viewMode === 'stencil' ? 0 : (viewMode === 'racket' ? .24 : .22); };
   canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
 
   function resize() {
@@ -120,11 +165,21 @@ export function createAvatar(canvas) {
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     if (!drag) yaw += vel * dt;
     turn.rotation.y = yaw;
+    const camEase = 1 - Math.exp(-9 * dt);
+    camera.position.lerp(camPosTarget, camEase);
+    camLookCur.lerp(camLookTarget, camEase);
+    camera.lookAt(camLookCur);
     const t = now / 1000;
     const swingBump = fxTime >= 0 && fxTime < .32 ? Math.sin(fxTime / .32 * Math.PI) : 0;
-    fig.body.position.y = PELVIS + Math.sin(t * 2.2) * .012 + swingBump * .08;
-    fig.hand.position.y = .98 + Math.sin(t * 2.2 + .6) * .015 + swingBump * .22;
-    if (racket) racket.rotation.set(-.12 + swingBump * .65, 0, -.32 - swingBump * .25);
+    if (viewMode === 'character') {
+      fig.body.position.y = PELVIS + Math.sin(t * 2.2) * .012 + swingBump * .08;
+      fig.hand.position.y = .98 + Math.sin(t * 2.2 + .6) * .015 + swingBump * .22;
+      if (racket) racket.rotation.set(-.12 + swingBump * .65, 0, -.32 - swingBump * .25);
+      poseLimbs(fig);
+    } else if (racket) {
+      racket.position.y = .44 + Math.sin(t * 2.0) * (viewMode === 'stencil' ? .008 : .022);
+      racket.rotation.set(0, Math.PI, viewMode === 'stencil' ? 0 : -.1);
+    }
     if (fxTime >= 0 && fxTime < .55) {
       fxTime += dt;
       const u = Math.min(1, fxTime / .55);
@@ -145,10 +200,10 @@ export function createAvatar(canvas) {
       for (const s of fxSparks) s.m.visible = false;
     }
     glow.material.opacity = .14 + Math.sin(t * 1.6) * .05;
-    poseLimbs(fig);
+    hasRendered = true;
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
   resize(); requestAnimationFrame(frame);
-  return {update, previewSmash, resize, stop: () => { running = false; }, start: () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }};
+  return {update, setMode, previewSmash, resize, stop: () => { running = false; }, start: () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } }};
 }

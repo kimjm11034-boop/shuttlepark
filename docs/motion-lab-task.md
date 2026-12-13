@@ -2725,3 +2725,16 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - npm run check 전체 214개 통과 및 정적 빌드 성공. npm run test:e2e에서 Chromium PC 1280×800·모바일 360×748 메뉴와 미션 및 동적 선수증 확인. 격리된 4명 데이터로 순위 변경 알림 후 3.5초 이내 1·2위 이름/꾸미기 교체 확인. 캡처 .cache/ranking-pc.png, .cache/ranking-mobile.png.
 - Wrangler dry-run의 v5 바인딩 검증 및 Miniflare의 실제 WebSocket 두 개에서 changed 동시 수신 확인. 5174 개발 서버의 랭킹 HTTP 500을 재현해 로컬 QA D1에 기존 0012·0013을 적용했고, 이후 프리시즌 HTTP 200 및 8797 구독 연결 성공. 로컬 DB에는 아직 순위 기록이 없다.
 - 개발 환경 적용 완료. 운영 반영은 미실행이다. 출시 시 운영 D1 마이그레이션 상태 확인 후 Worker와 프런트엔드를 함께 배포한다.
+- Orca 재시작 후 Codex 확인. 랭킹 작업은 840e060에 병합되어 있었다. 중지된 개발 웹(5174)과 로컬 Worker(8797)를 기존 QA DB로 재가동했다. Node fetch로 로비·랭킹 API HTTP 200, WebSocket OPEN, 랭킹 기록 0명을 확인했다. 이번 복구에서 게임 코드 변경·운영 배포 없음.
+- 재접속 복구(Codex, 9b3e5fd). 기존 QA 로컬 Worker 8797과 개발 웹 5174 재가동 후 랭킹 HTTP 500 재현. 후속 단·복식 분리용 0014_ranking_modes.sql이 미적용 상태여서 wrangler d1 migrations apply mwg --local --persist-to ../.cache/worker-mobile-qa로 반영했다. 로비 및 모드별 랭킹 조회 성공(각 0명), /ws/ranking 연결 확인. 소스·운영 배포 변경 없음.
+- 2026-12-14 Codex 재접속 점검(9b3e5fd). 종료된 개발 웹·Worker를 기존 로컬 QA DB로 재가동했다. Node fetch로 로비, 단식·복식 조회 및 WebSocket OPEN 확인. 랭킹 소스와 DB 스키마 추가 수정 없음. 개발 환경 복구 완료.
+
+## 2026-12-14 솔라 파이어 글로브·대쉬 효과 5종 이어받기 (Claude, 사용자 지시 "코덱스 작업 이어가기")
+- 상황: Codex가 gurnard(브랜치 kimjm11034-boop/character-visual-motion-upgrade, 5baa52e = main)에서 작업하다 사용량 한도로 06:55에 멈춤. 미커밋 10개 파일 + 새 파일 2개(game/render/dash-effects.js, player-effects.js). 이후 쓰기 없음을 확인하고 이어받음. 위 3줄은 main 작업 사본에만 있던 Codex 재접속 기록을 옮긴 것.
+- Codex 작업 내용: 파워 게이지 100이면 라켓 손에 불빛·불티와 라켓 테두리 금빛 맥동(솔라 파이어 글로브), 상점 기타 → 대쉬 효과 5종(에어로 윈드 컷·코트 마찰 스파크 1,200 / 팬텀 잔상 스텝·아케이드 부스트 쉐브론 2,000 / 셔틀 깃털 웨이브 3,200, 효과 없음 무료) 시안 반복 재생·구매(dash:<id>)·장착(astra-equipment.dash), 경기 중 대시할 때 효과, 온라인 방에서 소유 확인 후 dashFx 전달, 상점 라켓 탭에서 라켓만 크게 전시(스텐실 탭은 정면), 하트 스텐실 곡선화.
+- Claude: DEVELOPER_GUIDE 변경 이력 줄이 표 밖(빈 줄 뒤)에 있던 것을 표 안으로 옮김. 코드 변경 없음.
+- 확인: npm run check 223/223 + 빌드 통과. 5191 미리보기(로컬 테스트 DB의 마스터 계정)에서 상점 대쉬 탭 5종 재생, 라켓 단독 전시·스텐실 정면, 싱글 경기 랠리 중 Shift 대시 → 윈드 컷 고리·바람 줄, 게이지 100 → 손 불빛 확인. 스크린샷 C:/Users/Owner/AppData/Local/Temp/claude/d8f10f5d82ba8f5a/cd6bce92-e11b-4247-b18b-f8a9485a8b55/scratchpad/codex-check. 온라인 dashFx는 단위 테스트로만 확인(두 명 실제 접속 시험 안 함).
+- 모바일 확인(같은 5191, 360×748·748×360 터치 에뮬레이션, ?device=touch): 랠리 중 조이스틱을 같은 방향으로 두 번 밀기 → startDash → 윈드 컷 고리·바람 줄 표시. 상점 기타 → 대쉬 효과 탭 세로 화면에서 시안 재생·장착 확인(하위 탭 줄은 가로 스크롤이라 "대쉬 효과" 칩이 오른쪽 끝에 잘려 보임). 효과 코드에 기기 구분 없음 → 앱(운영 URL 로드)도 배포 후 같은 동작. 실제 휴대폰 미확인.
+- PC·모바일 기능 점검(사용자 요청): 상점·로비·설정의 게임 항목은 양쪽 동일, 설정 조작 항목은 기기별 디자인. 차이 1건 - 모바일 비로그인은 랭킹 진입 버튼이 없음(#ranking-open이 pc-only). 사용자 결정 2026-12-14: B안 "그냥 둔다"(변경 없음).
+- 표기 통일(사용자 결정 2026-12-14 "대쉬로 통일"): 화면 문구의 "대시"를 모두 "대쉬"로 - game/guide/guide.js, game/screen/match.js(키 설정 이름·하단 안내), lobby/park.js(키 설정·터치 도움말·PC 조작법). npm run check 223/223 통과.
+- 남은 것: 커밋·배포(Worker room.js 변경 포함이라 Worker도 배포). writer: Claude.

@@ -21,7 +21,7 @@
 //   Another device (12-06): a signed-in player's game is listed in D1 active_games while it runs; the Worker asks
 //   /seat?account= for that account's seat key (GET /api/match/active) so the player can take the seat on any device.
 import {createMatch, defaults} from '../../game/rules/simulation.js';
-import {gearStats, sanitizeStencil, GRIP_COLORS, STRING_COLORS} from '../../game/rules/gear.js';
+import {gearStats, DASH_EFFECTS, sanitizeStencil, GRIP_COLORS, STRING_COLORS} from '../../game/rules/gear.js';
 import {ownsItem} from '../../game/rules/gold.js';
 import {isMaster} from '../../game/rules/masters.js';
 import {payTour} from './gold.js';
@@ -255,7 +255,8 @@ export class Room {
         this.gears ??= {}; this.gears[seat] = gearStats(kit); if (this.settings) this.settings.gears = this.gears;
         const grip = wantGrip && ownsItem(owned, 'grip:' + wantGrip, master) ? wantGrip : null;
         const stringColor = wantStrCol && ownsItem(owned, 'stringColor:' + wantStrCol, master) ? wantStrCol : null;
-        p.visualGear = {account: p.account || null, name: p.name, racket: kit.racket || 'starter', grip, stringColor, stencil: cleanStencil};
+        const dash = DASH_EFFECTS.some(fx => fx.id === m.dash) && ownsItem(owned, 'dash:' + m.dash, master) ? m.dash : 'none';
+        p.visualGear = {dash, account: p.account || null, name: p.name, racket: kit.racket || 'starter', grip, stringColor, stencil: cleanStencil};
         this.broadcast({t: 'gears', gears: this.visualGears()});
       });
       return; }
@@ -273,12 +274,17 @@ export class Room {
     const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
     if (m.t === 'input') {
       // 12-04: eased dash curve. 12-11 (proposal E): sine-curve dash cap + path-length position check.
+      const previousDash = p.dashStart;
       const boost = this.dashBoost(p, Math.max(1, num(m.boost, 1, BOOST_MAX)));
       p.input = {x: num(m.x, -1, 1), y: num(m.y, -1, 1), boost};
       // 12-03: the player's own screen leads its movement. Its position is taken when it is plausible - within what
       // a dash could cover since the last message plus a margin - and stays on the player's half of the court.
       const q = this.game.s.players[seat], s = this.game.s;
       const canWalk = s.phase === 'rally' || (s.phase === 'serve' && seat !== s.server && seat !== s.receiver);
+      const effect = p.visualGear?.dash;
+      if (canWalk && q && effect && effect !== 'none' && p.dashStart !== previousDash && (p.input.x || p.input.y)) {
+        this.broadcast({t:'dashFx', seat, effect, x:q.x, y:q.y, dx:p.input.x, dy:p.input.y});
+      }
       if (!canWalk) { p.trail = null; }
       else if (Number.isFinite(m.px) && Number.isFinite(m.py) && q) {
         const since = Math.min(.5, (wall - (p.posAt ?? 0)) / 1000), limit = .6 + WALK_SPEED * BOOST_MAX * .72 * since;

@@ -10,7 +10,7 @@ import {clamp,integrate} from '../rules/physics.js';
 import {connectOnline,findMatch,toCourt} from '../online/online.js';
 import {interpDelay,reconcilePosition} from '../online/jitter.js';
 import {queueSync} from '../../lobby/sync.js';
-import {gearStats,smashEffectById} from '../rules/gear.js';
+import {gearStats,smashEffectById,DASH_EFFECTS} from '../rules/gear.js';
 import {gearEffect} from '../rules/simulation.js';
 import {createSwing} from '../racket/swing.js';
 import {CONFIG} from '../racket/config.js';
@@ -54,7 +54,7 @@ const dash={until:-1,ready:-1,x:0,y:0};let lastTap={code:null,t:0};
 // the shuttle is met (game/rules/simulation.js keyShot): attack = smash overhead, drive from the side or in defence,
 // push at the net; lift = clear overhead, underarm lift below; place = drop (cut with ←/→) overhead, hairpin at the
 // net, defensive cut elsewhere. Dash has its own key in both control schemes, and every key can be rebound.
-const KEY_ACTIONS=[['attack','공격'],['lift','올리기'],['place','놓기'],['dash','대시'],['jump','점프'],['up','앞 (네트 쪽)'],['down','뒤'],['left','왼쪽'],['right','오른쪽']];
+const KEY_ACTIONS=[['attack','공격'],['lift','올리기'],['place','놓기'],['dash','대쉬'],['jump','점프'],['up','앞 (네트 쪽)'],['down','뒤'],['left','왼쪽'],['right','오른쪽']];
 const DEFAULT_KEYS={lift:'KeyQ',attack:'KeyW',place:'KeyE',dash:'ShiftLeft',jump:'Space',up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};
 const SHOT_ACTIONS=['attack','lift','place'];
 const keyDefaults=()=>DEFAULT_KEYS,keyStore=()=>'keys';
@@ -76,12 +76,17 @@ const keyboardMode=()=>!mobile;
 function controlLabels(){
  const foot=document.querySelector('footer>div');if(!foot)return;
  const L=keyLabels();
- const move=`<kbd>${escHtml(L.up+L.left+L.down+L.right)}</kbd> 이동 <kbd>${escHtml(L.dash)}</kbd> 대시 <kbd>${escHtml(L.jump)}</kbd> 점프 `;
+ const move=`<kbd>${escHtml(L.up+L.left+L.down+L.right)}</kbd> 이동 <kbd>${escHtml(L.dash)}</kbd> 대쉬 <kbd>${escHtml(L.jump)}</kbd> 점프 `;
  foot.innerHTML=move+(keyboardMode()?[['attack','공격'],['lift','올리기'],['place','놓기']].map(([a,n])=>`<kbd>${escHtml(L[a])}</kbd> ${n}`).join(' '):'<kbd>마우스 흔들기</kbd> 스윙')+' <kbd>ESC</kbd> 메뉴';
 }
 // Dash key (12-03): a dash in the direction being held, straight ahead when no direction is held.
 function dashNow(){if(aimingStill())return;const mk=moveKeys(),on=k=>mk[k].some(c=>keys.has(c)),x=Number(on('right'))-Number(on('left')),y=Number(on('up'))-Number(on('down')),n=Math.hypot(x,y);startDash(n?{x:x/n,y:y/n}:{x:0,y:1});}
-function startDash(d){if(!['serve','rally'].includes(s.phase)||s.time<dash.ready)return;Object.assign(dash,{x:d.x,y:d.y,start:s.time,until:s.time+DASH_TIME,ready:s.time+.55});court?.dash?.(d.x,d.y);}
+function startDash(d){if(!['serve','rally'].includes(s.phase)||s.time<dash.ready)return;Object.assign(dash,{x:d.x,y:d.y,start:s.time,until:s.time+DASH_TIME,ready:s.time+.55});court?.dash?.(d.x,d.y);
+ if(court && (s.phase==='rally'||(s.server!==0&&s.receiver!==0))){
+  const p=s.players[0],cs=Math.cos(court.yaw),sn=Math.sin(court.yaw);
+  court.dashEffect(0,equippedDash,p.x,p.y,d.x*cs-d.y*sn,d.x*sn+d.y*cs);
+ }
+}
 // Dash curve (12-04): speed eases up to 2.1x and back down over 0.3 s (sine), and the direction blends from the held
 // keys into the dash and back, instead of a hard 2.2x step. Same curve for keyboard, mouse and touch, offline and online.
 const DASH_TIME=.3,DASH_PEAK=1.1;
@@ -300,8 +305,10 @@ const accountReady=accountCall('me').then(user=>{
 // costume and equipped PERFECT smash effect (default: 'arcade').
 let equipment={};try{equipment=JSON.parse(localStorage.getItem('astra-equipment')||'{}')||{};}catch{}
 settings.gear=gearStats(equipment);settings.equipment=equipment;
-let equippedSmash='arcade';
+let equippedSmash='arcade',equippedDash='none';
 function resolveSmashEffect(){
+ const dashId=equipment.dash;
+ equippedDash=DASH_EFFECTS.some(fx=>fx.id===dashId)&&ownsItem(account?.owned,'dash:'+dashId,!!account?.master)?dashId:'none';
  const want=smashEffectById(equipment.smash).id;
  const peak=Math.max(account?.ranking?.rank??0,account?.ranking?.peak??0);
  equippedSmash=ownsItem(account?.owned,'smash:'+want,!!account?.master,peak)?want:'arcade';
@@ -357,7 +364,7 @@ if(online){
  const target=[11,15,21].includes(Number(query.get('target')))?Number(query.get('target')):21;
  const status=text=>{notifyPark('status',{text});intro.querySelector('.room-status')?.remove();if(!text)return;const st=document.createElement('p');st.className='room-status';st.textContent=text;para.after(st);};
  const handlers={
-  hello(m){onlineHello=true;if(court)notifyPark('ready');net?.send({t:'gear',racket:equipment.racket,shoes:equipment.shoes,grip:equipment.grip,stringColor:equipment.stringColor,stencil:equipment.stencil});
+  hello(m){onlineHello=true;if(court)notifyPark('ready');net?.send({t:'gear',racket:equipment.racket,shoes:equipment.shoes,grip:equipment.grip,stringColor:equipment.stringColor,stencil:equipment.stencil,dash:equipment.dash});
    setFormat(!m.doubles);settings.width=defaults.width;settings.length=defaults.length;settings.target=m.target;
    const kind=(m.doubles?'복식':'단식')+' · '+m.target+'점';
    document.title=(quick?'빠른 대전':'친구 대전')+' · Shuttle Park';intro.querySelector('h1').textContent=quick?'빠른 대전':'친구 대전';
@@ -377,6 +384,11 @@ if(online){
    const mine=net.seat>>1,others=m.players.filter(q=>q.seat!==net.seat);
    const who=q=>`${(q.seat>>1)===mine?'파트너':'상대'} ${q.name}${quick?'':q.ready?' · 준비 완료':' · 준비 전'}`;
    status(others.length?others.map(who).join(' / ')+(m.doubles&&m.players.length<4?(quick?' · 빈 자리는 AI':m.startNow?' · 방장이 시작을 요청했습니다 · 모두 준비하면 빈 자리는 AI로 시작':' · 4명이 모두 준비하면 시작'):''):'상대를 기다리는 중…');
+  },
+  dashFx(m){
+   if(!net||m.seat===net.seat)return;
+   const sign=net.seat>=2?-1:1;
+   court?.dashEffect(m.seat^net.seat,m.effect,m.x*sign,m.y*sign,m.dx*sign,m.dy*sign);
   },
   gears(m){if(m?.gears){onlineGears=m.gears;applyOnlineGears();}},
   start(){onlineStarted=true;status('');saveResume();applyOnlineGears();if(court)begin(embeddedPark);},

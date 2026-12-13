@@ -3,7 +3,7 @@ import {ready,user,currentStanding,currentRanking,refreshStanding,accountPanel,g
 import {queueSync} from './sync.js';
 import {initSeason, destArt} from './park-season.js';
 import {showMatchLoading, hideMatchLoading} from './park-vs.js';
-import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_PRICE, STENCIL_WIDTHS, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
+import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_PRICE, STENCIL_WIDTHS, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, DASH_EFFECTS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
 import {renderStencilToContext} from '/game/render/racket-model.js';
 import {cleanNickname, nicknameProblem, MASTER_NICKNAME} from '/game/rules/nickname.js';
 import {catalogItem, ownsItem, benefitUnlocked} from '/game/rules/gold.js';
@@ -18,7 +18,8 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ───────── 계정과 게스트 전적 ───────── */
-const defaultEquip = {racket:'starter',shoes:'basic',uniform:'basic',grip:GRIP_COLORS[0],string:'basic',stringColor:STRING_COLORS[0],stencil:null,head:null,face:null,banner:'basic',card:'basic',smash:'arcade'};
+import {previewDash} from '/game/render/dash-effects.js';
+const defaultEquip = {racket:'starter',shoes:'basic',uniform:'basic',grip:GRIP_COLORS[0],string:'basic',stringColor:STRING_COLORS[0],stencil:null,head:null,face:null,banner:'basic',card:'basic',smash:'arcade',dash:'none'};
 // 12-11 (user): me.tier / me.points are the public ranking tier (tournament games; profile, banners, park, rooms).
 // me.single is the single-play tier (AI games), only used where the player picks AI games. Guests have no ranking
 // (me.ranked = false, shown as 손님).
@@ -30,7 +31,7 @@ function restoreProfile(){
   me.ranked=!!ranking; me.tier=ranking?.rank??0; me.points=ranking?.points??0; me.shield=ranking?.shield??0;
   me.stringState=user?.stringState ? {...user.stringState} : {id:'basic',durability:100,brokenCount:0};
   try { me.equip={...defaultEquip,...JSON.parse(localStorage.getItem('astra-equipment')||'{}')}; } catch {}
-  for (const [slot,list] of [['racket',RACKETS],['shoes',SHOES],['uniform',UNIFORMS],['banner',BANNER_LOOKS],['card',PROFILE_LOOKS],['smash',SMASH_EFFECTS]]) {
+  for (const [slot,list] of [['racket',RACKETS],['shoes',SHOES],['uniform',UNIFORMS],['banner',BANNER_LOOKS],['card',PROFILE_LOOKS],['smash',SMASH_EFFECTS],['dash',DASH_EFFECTS]]) {
     if (!list.some(item=>item.id===me.equip[slot])) me.equip[slot]=defaultEquip[slot];
   }
   me.equip.string=user ? me.stringState.id : (STRINGS.some(s=>s.id===me.equip.string)?me.equip.string:'basic');
@@ -203,7 +204,7 @@ const incoming=new URLSearchParams(location.search);
 const touchCourt=document.documentElement.dataset.device==='touch';
 const STORE = touchCourt?'astra-mobile-settings':'astra-third-settings';
 if(touchCourt)document.querySelector('.stage-cap span').textContent='밀어서 돌려 보기';
-const KEY_ACTIONS = [['attack', '공격', '스매시 · 드라이브 · 푸시'], ['lift', '올리기', '클리어 · 언더'], ['place', '놓기', '드롭 · 커트 · 헤어핀'], ['dash', '대시', ''], ['jump', '점프', ''],
+const KEY_ACTIONS = [['attack', '공격', '스매시 · 드라이브 · 푸시'], ['lift', '올리기', '클리어 · 언더'], ['place', '놓기', '드롭 · 커트 · 헤어핀'], ['dash', '대쉬', ''], ['jump', '점프', ''],
   ['up', '앞', '네트 쪽'], ['down', '뒤', ''], ['left', '왼쪽', ''], ['right', '오른쪽', '']];
 const DEFAULT_KEYS = {lift: 'KeyQ', attack: 'KeyW', place: 'KeyE', dash: 'ShiftLeft', jump: 'Space', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight'};
 const KEY_NAMES = {Space: 'SPACE', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', Tab: 'TAB', CapsLock: 'CAPS', Enter: 'ENTER',
@@ -870,7 +871,7 @@ let shopTab = 'racket', shopSub = 'racket', avatar = null, fitting = {}, pending
 let stencilDraft = null, stencilInk = STENCIL_COLORS[0], stencilTool = 'pen', stencilWidth = 2, stencilSaving = false;
 const STENCIL_TOOLS = [['pen', '자유선'], ['line', '직선'], ['circle', '원'], ['rect', '사각형'], ['tri', '삼각형']];
 const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['string', '라켓 줄'], ['stringColor', '줄 색'], ['stencil', '스텐실'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '모자 · 안경']]], ['shoes', '신발', [['shoes', '신발']]],
-  ['etc', '기타', [['banner', '배너 꾸미기'], ['rename', '닉네임 변경권'], ['card', '프로필 꾸미기']]]];
+  ['etc', '기타', [['banner', '배너 꾸미기'], ['rename', '닉네임 변경권'], ['card', '프로필 꾸미기'], ['dash', '대쉬 효과']]]];
 const lookClass = (prefix, id) => id && id !== 'basic' ? prefix + id : '';
 function setLook(el, prefix, id) { for (const c of [...el.classList]) if (c.startsWith(prefix)) el.classList.remove(c); if (lookClass(prefix, id)) el.classList.add(lookClass(prefix, id)); }
 async function openShop(initialTab = null, initialSub = null) {
@@ -898,17 +899,36 @@ function updateShopStagePreview() {
   if (!stage || !box) return;
   const isBanner = shopTab === 'etc' && shopSub === 'banner';
   const isCard = shopTab === 'etc' && shopSub === 'card';
-  if (!isBanner && !isCard) {
+  const isRacketOnly = shopTab === 'racket' && shopSub !== 'smash';
+  const isDash = shopTab === 'etc' && shopSub === 'dash';
+  if (!isBanner && !isCard && !isDash) {
     const wasPreview = stage.classList.contains('preview-mode');
     stage.classList.remove('preview-mode');
     box.hidden = true;
     box.innerHTML = '';
+    avatar?.setMode?.(isRacketOnly ? (shopSub === 'stencil' ? 'stencil' : 'racket') : 'character');
+    const capB = stage.querySelector('.stage-cap b'), capSpan = stage.querySelector('.stage-cap span');
+    if (capB) {
+      const rSpec = RACKETS.find(r => r.id === (fitting.racket || me.equip.racket)) ?? RACKETS[0];
+      capB.textContent = isRacketOnly ? rSpec.name : me.name;
+    }
+    if (capSpan) {
+      capSpan.textContent = shopSub === 'stencil' ? '실시간 스텐실 · 드래그로 회전' : '드래그해서 돌려 보기';
+    }
     if (wasPreview && !$('shop-ui').hidden) { avatar?.start(); requestAnimationFrame(() => avatar?.resize()); }
     return;
   }
   stage.classList.add('preview-mode');
   box.hidden = false;
   avatar?.stop();
+  if (isDash) {
+    const fx = DASH_EFFECTS.find(item => item.id === fitting.dash) ?? DASH_EFFECTS[0];
+    box.innerHTML = `<div class="shop-preview-head">대쉬 효과 <em>${fx.id === me.equip.dash ? '장착 중' : '미리보기'}</em></div>
+      <canvas class="dash-preview" width="640" height="320" aria-label="${fx.name} 대쉬 시안"></canvas>
+      <div class="shop-preview-cap"><b>${fx.name}</b><span>${fx.note}</span></div>`;
+    previewDash(box.querySelector('canvas'), fx.id);
+    return;
+  }
   if (isBanner) {
     const curId = fitting.banner ?? me.equip.banner ?? 'basic';
     const look = BANNER_LOOKS.find(x => x.id === curId) ?? BANNER_LOOKS[0];
@@ -1067,6 +1087,7 @@ function renderShop() {
     </div>`;
   }
   if (shopSub === 'grip') body = `<div class="swatches">${GRIP_COLORS.map(c => `<button style="background:${c}" aria-label="그립 ${c}" aria-pressed="${me.equip.grip === c}" data-grip="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 감는 그립 색입니다. 디자인만 바뀝니다. 첫 색은 무료, 다른 색은 🪙 ${catalogItem('grip:' + GRIP_COLORS[1]).price}입니다.</p>`;
+  if (shopSub === 'dash') body = `<div class="items">${DASH_EFFECTS.map(fx => `<button class="item" data-eq="dash:${fx.id}"><span class="pic dash-icon" style="--fx:${fx.accent}" aria-hidden="true">${fx.mark}</span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'dash:' + fx.id)}</button>`).join('')}</div>`;
   if (shopSub === 'smash') body = `<div class="items">${SMASH_EFFECTS.map(fx => `<button class="item${me.equip.smash === fx.id ? ' equipped' : ''}" data-eq="smash:${fx.id}"><span class="pic smash-pic" style="--fx:${fx.accent}"><svg viewBox="0 0 100 90">${svgSmashFx(fx.id, fx.accent)}</svg></span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'smash:' + fx.id)}</button>`).join('')}</div><p class="shop-note">경기에서 <b>PERFECT 스매시</b>를 때릴 때 발동합니다. 아케이드 펀치는 기본 무료이며, 상점 5종(등급 1~3)은 금화로 구매하고 4종은 A조·자강조·실업·국가대표 달성 전용 혜택으로 자동 해금됩니다.</p>`;
   if (shopSub === 'shoes') body = `<div class="items">${SHOES.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic">${svgShoe(x.color, x.accent)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>`;
   if (shopSub === 'uniform') body = `<div class="items">${UNIFORMS.map(u => `<button class="item${me.equip.uniform === u.id ? ' equipped' : ''}" data-eq="uniform:${u.id}"><span class="pic">${svgShirt(u.jersey, u.trim, u.shorts)}</span><strong>${u.name}</strong><small>디자인만 바뀝니다</small>${price(u, 'uniform:' + u.id)}</button>`).join('')}</div>`;
@@ -1108,13 +1129,13 @@ function renderShop() {
     pendingBuy=!owned&&fitting[slot]!==null?{slot,id,label,key:slot+':'+id}:null;
     const scroll=panel.querySelector('.items')?.scrollTop||0;
     renderShop();if(panel.querySelector('.items'))panel.querySelector('.items').scrollTop=scroll;
-    if(slot!=='banner'&&slot!=='card')avatar?.update(fitting);
+    if(slot!=='banner'&&slot!=='card'&&slot!=='dash')avatar?.update(fitting);
     if(slot==='smash')avatar?.previewSmash?.(id);toast((owned?'장착 · ':'미리보기 · ')+label,1400);
   }
   for(const it of panel.querySelectorAll('[data-eq]')){
     const [slot,id]=it.dataset.eq.split(':');
     const owned=owns(slot+':'+id);
-    it.title=owned?'장착':(slot==='banner'?'배너 미리보기':slot==='card'?'프로필 메달 미리보기':'캐릭터에 미리보기');
+    it.title=owned?'장착':(slot==='dash'?'대쉬 시안 재생':slot==='banner'?'배너 미리보기':slot==='card'?'프로필 메달 미리보기':'캐릭터에 미리보기');
     // QA-10: only owned items show '장착 중'; unowned previews get a distinct '미리보기' badge.
     it.classList.toggle('equipped',owned&&me.equip[slot]===id);
     it.classList.toggle('previewing',!owned&&fitting[slot]===id);
@@ -1840,7 +1861,7 @@ function openSettings() {
 // 12-08 (user): the touch controls in settings are shown as small looping pictures - which control (left) and what
 // it does (right). Buttons sit where game/screen/touch-layout.js puts them: attack bottom right, lift above it, place
 // to its left, jump between. Pure SVG + CSS (park.css .touch-help), still when the phone asks for less motion.
-const TOUCH_HELP = [['move', '이동', '왼쪽 아래 원을 밀어 움직여요'], ['dash', '대시', '같은 방향으로 두 번 빠르게'],
+const TOUCH_HELP = [['move', '이동', '왼쪽 아래 원을 밀어 움직여요'], ['dash', '대쉬', '같은 방향으로 두 번 빠르게'],
   ['attack', '공격', '스매시 · 드라이브 · 푸시'], ['lift', '올리기', '클리어 · 언더 · 롱 서브'],
   ['place', '놓기', '드롭 · 커트 · 헤어핀 · 숏 서브'], ['jump', '점프', '높은 콕을 잡을 때']];
 function touchArt(k) {
@@ -1871,10 +1892,10 @@ function renderSettings() {
       <button type="button" class="touch-edit" data-touch-edit>터치 버튼 위치 설정</button></section>`;
   const pcGuideSec = `<section class="set-sec pc-guide-sec"><h3>조작법 안내<small>셔틀 높이·위치에 따라 샷이 자동 결정됩니다</small></h3>
       <div class="pc-guide-grid">
-        <div class="pc-guide-card"><b>이동 · 대시 · 점프</b>
+        <div class="pc-guide-card"><b>이동 · 대쉬 · 점프</b>
           <ul class="pc-guide-list">
             <li><kbd>${esc(keyLabel(k.up))}${esc(keyLabel(k.down))}${esc(keyLabel(k.left))}${esc(keyLabel(k.right))}</kbd><span>코트 8방향 이동 및 코스 조준</span></li>
-            <li><kbd>${esc(keyLabel(k.dash))}</kbd><span>순간 대시 (같은 방향키 두 번 가능 · 앞 런지 / 좌우 사이드 스텝)</span></li>
+            <li><kbd>${esc(keyLabel(k.dash))}</kbd><span>순간 대쉬 (같은 방향키 두 번 가능 · 앞 런지 / 좌우 사이드 스텝)</span></li>
             <li><kbd>${esc(keyLabel(k.jump))}</kbd><span>점프 · 높은 셔틀을 점프 스매시로 타격</span></li>
           </ul>
         </div>

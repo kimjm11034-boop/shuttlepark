@@ -9,6 +9,7 @@ import {createRacketModel,MATCH_RACKET_SCALE} from './racket-model.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
 import {createRacketMotion,floatGrip,LEAVE} from '../racket/swing.js';
 import {createCrowd} from './crowd.js';
+import {createPlayerEffects} from './player-effects.js';
 import {createSmashVfx} from './smash-vfx.js';
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -206,6 +207,8 @@ export async function createCourt(canvas,settings){
   trailPositions.setXYZ(samples.length,s.ball.x,s.ball.z,-s.ball.y);
   trailGeometry.setDrawRange(0,samples.length+1);trailPositions.needsUpdate=true;
  }
+ const playerFx=createPlayerEffects(canvas,cam);
+ const effectRackets=[own,...actors.map(a=>a.bigRacket)];
  const smashVfx=createSmashVfx({scene,cam,canvas,mobile});
  const vfxHeadTmp=V(),vfxQuatTmp=new T.Quaternion(),vfxCamBase=V();
  const BASE_EXPOSURE=1.22;
@@ -329,6 +332,7 @@ export async function createCourt(canvas,settings){
   if(gpuTimer)gpuTimer.begin();
   gl.render(scene,cam);adaptQuality(renderStart);
   if(gpuTimer)gpuTimer.end();
+  playerFx.render(s,effectRackets,ownRing,aiRing,vfxNow);
   smashVfx.draw2D(vfxNow);
   if(fxCam.shakeX||fxCam.shakeY||fxCam.punchZ||fxCam.fovKick){
    cam.position.copy(vfxCamBase);
@@ -650,6 +654,7 @@ export async function createCourt(canvas,settings){
   glStats:()=>({gpu:gpuTimer?.recent,gpuSlow:gpuTimer?.slow,programs:gl.info.programs?.length??0,textures:gl.info.memory.textures,geometries:gl.info.memory.geometries,calls:gl.info.render.calls,triangles:gl.info.render.triangles}),
   render,actorCount:actors.length,quality:()=>QUALITY[quality.level],
   // A dash just started (match.js): x right, y forward relative to the body. Backward keeps the dash stride.
+  dashEffect:playerFx.dash,
   dash(x,y){const a=Math.atan2(x,y);dashStep=Math.abs(a)>=Math.PI*.75?null:{kind:Math.abs(a)<=Math.PI/4+1e-6?'lunge':'side',x,y,start:null};},
   get handDistance(){return figures[0].hand.position.distanceTo(toyAnchor);},
   get yaw(){return mobile?0:yaw;},
@@ -711,7 +716,7 @@ export async function createCourt(canvas,settings){
    smashVfx.trigger({effectId,contact:c,vel:v,landing,seq,now:performance.now()/1000});
   },
   smashVfxState(){return {active:smashVfx.active,effectId:smashVfx.effectId};},
-  resetView(){camReady=false;zoom=0;lift=0;holdUntil=-Infinity;toyMotion?.reset();smashVfx.reset();lastToySwing=-10;pendingDir=null;twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
+  resetView(){playerFx.reset();camReady=false;zoom=0;lift=0;holdUntil=-Infinity;toyMotion?.reset();smashVfx.reset();lastToySwing=-10;pendingDir=null;twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
   faceShuttle(p){
    const v=world(p).sub(eye.position);turnToShuttle=true;
    targetYaw=Math.atan2(-v.x,-v.z);

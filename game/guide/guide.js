@@ -74,13 +74,13 @@ function keyboardGuide(labels = {}, touch = false) {
     ? `<p class="g3-beta"><b>터치 조작</b> 왼쪽 아래 조이스틱으로 움직이고, 오른쪽 아래 버튼으로 칩니다.</p>
 <h3 class="guide-h">이동</h3><div class="keys">
  <div class="keyset g3-pad"><span class="g3-stick"><i></i></span><em>왼쪽 아래 고정 조이스틱 · 이동</em></div>
- <div class="keyset"><kbd class="cap wide">↗ ↗</kbd><em>조이스틱을 같은 방향으로 두 번 빠르게 · 대시</em></div>
+ <div class="keyset"><kbd class="cap wide">↗ ↗</kbd><em>조이스틱을 같은 방향으로 두 번 빠르게 · 대쉬</em></div>
  <div class="keyset"><kbd class="cap wide">점프</kbd><em>점프 버튼 (놓기 오른쪽 위)</em></div>
  <div class="keyset"><kbd class="cap">Ⅱ</kbd><em>일시정지</em></div></div>`
     : `<p class="g3-beta"><b>키보드 조작</b> 설정 → 키 설정에서 모든 키를 바꿀 수 있습니다.</p>
 <h3 class="guide-h">이동</h3><div class="keys">
  <div class="keyset"><span class="cap blank"></span><kbd class="cap">${K.up}</kbd><span class="cap blank"></span><kbd class="cap">${K.left}</kbd><kbd class="cap">${K.down}</kbd><kbd class="cap">${K.right}</kbd><em>이동 (${K.up} = 네트 쪽)</em></div>
- <div class="keyset"><kbd class="cap wide">${K.dash}</kbd><em>대시 (방향키와 함께)</em></div>
+ <div class="keyset"><kbd class="cap wide">${K.dash}</kbd><em>대쉬 (방향키와 함께)</em></div>
  <div class="keyset"><kbd class="cap wide">${K.jump}</kbd><em>점프</em></div>
  <div class="keyset"><kbd class="cap">ESC</kbd><em>메뉴</em></div></div>`;
   return `${top}
@@ -122,11 +122,11 @@ export function thirdGuide({mobile = false, keyboard = false, keys = {}} = {}) {
   const move = mobile
     ? `<div class="keyset g3-pad"><span class="g3-stick"><i></i></span><em>왼쪽 아래 조이스틱 · 이동</em></div>
        <div class="keyset g3-pad"><span class="g3-drag"><i></i></span><em>오른쪽 화면 드래그 · 스윙</em></div>
-       <div class="keyset"><kbd class="cap wide">↗ ↗</kbd><em>조이스틱 같은 방향 두 번 · 대시</em></div>
+       <div class="keyset"><kbd class="cap wide">↗ ↗</kbd><em>조이스틱 같은 방향 두 번 · 대쉬</em></div>
        <div class="keyset"><kbd class="cap">Ⅱ</kbd><em>일시정지</em></div>`
     : `<div class="keyset"><span class="cap blank"></span><kbd class="cap">${K.up}</kbd><span class="cap blank"></span><kbd class="cap">${K.left}</kbd><kbd class="cap">${K.down}</kbd><kbd class="cap">${K.right}</kbd><em>이동</em></div>
        <div class="keyset"><kbd class="cap wide">${K.jump}</kbd><em>점프</em></div>
-       <div class="keyset"><kbd class="cap wide">${K.dash}</kbd><em>대시 (이동 키와 함께)</em></div>
+       <div class="keyset"><kbd class="cap wide">${K.dash}</kbd><em>대쉬 (이동 키와 함께)</em></div>
        <div class="keyset"><kbd class="cap">ESC</kbd><em>메뉴</em></div>
        <div class="keyset mouse-key"><svg class="mouse-art g3-mouse" viewBox="0 0 64 84" aria-hidden="true"><rect class="body" x="8" y="6" width="48" height="72" rx="24"/><path class="seam" d="M32 6v30M8 36h48"/></svg><em>클릭 없이 <b class="r">흔들기</b>만</em></div>`;
   const act = mobile ? '드래그하고 손을 떼면' : '빠르게 흔들면';

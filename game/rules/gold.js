@@ -3,7 +3,7 @@
 //   Earned in single play against the AI (singles and doubles) and in tournament games (quick match, singles and
 //   doubles). Friend rooms, AI practice and hand-fed lessons pay nothing.
 //   One game = a base + a score bonus, times the player's tier rate. Tournament games also weigh the tier gap.
-import {RACKETS, SHOES, UNIFORMS, COSTUMES, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, GRIP_COLORS, GRIP_PRICE, STRING_COLORS, STRING_COLOR_PRICE, RENAME_TICKET} from './gear.js';
+import {RACKETS, SHOES, UNIFORMS, COSTUMES, BANNER_LOOKS, PROFILE_LOOKS, SMASH_EFFECTS, DASH_EFFECTS, GRIP_COLORS, GRIP_PRICE, STRING_COLORS, STRING_COLOR_PRICE, RENAME_TICKET} from './gear.js';
 
 export const TIER_RATE = [1, 1.1, 1.2, 1.3, 1.45, 1.6, 1.8, 2];
 // 12-11 (user, confirmed later the same day): tier benefits on - promotion gifts (once per account, by the highest
@@ -74,7 +74,7 @@ export const monthKey = start => new Date(start + KST).toISOString().slice(0, 7)
 // What can be bought: "kind:id" -> {price, minTier[, unlockTier]}. Free starters and benefit-unlocked items are owned.
 export function catalogItem(item) {
   const [kind, ...rest] = String(item ?? '').split(':'), id = rest.join(':');
-  const list = {racket: RACKETS, shoes: SHOES, uniform: UNIFORMS, banner: BANNER_LOOKS, card: PROFILE_LOOKS, smash: SMASH_EFFECTS, head: COSTUMES, face: COSTUMES}[kind];
+  const list = {racket: RACKETS, shoes: SHOES, uniform: UNIFORMS, banner: BANNER_LOOKS, card: PROFILE_LOOKS, smash: SMASH_EFFECTS, dash: DASH_EFFECTS, head: COSTUMES, face: COSTUMES}[kind];
   if (kind === 'grip') return GRIP_COLORS.includes(id) ? {item: 'grip:' + id, price: id === GRIP_COLORS[0] ? 0 : GRIP_PRICE, minTier: 0} : null;
   if (kind === 'stringColor') return STRING_COLORS.includes(id) ? {item: 'stringColor:' + id, price: id === STRING_COLORS[0] ? 0 : STRING_COLOR_PRICE, minTier: 0} : null;
   if (kind === 'rename') return {item: 'rename', price: RENAME_TICKET.price, minTier: 0, consumable: true};
