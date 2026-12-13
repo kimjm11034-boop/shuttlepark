@@ -154,6 +154,8 @@ test('E2E: PC (1280x800) & Mobile (360x748) core lobby, mission, ranking & profi
     assert.match(rkText, /새벽민턴/);
     const hasGoldPass = await page.locator('.rk-slot.p1 .rk-pass.pdeco-gold').count();
     assert.equal(hasGoldPass, 1, 'Podium #1 dynamic lanyard card should reflect player shop card look');
+    assert.equal(await page.locator('#ranking .rk-char').count(), 0, 'Podium should render ribbon profile medals instead of character cutouts');
+    assert.equal(await page.locator('#ranking .rk-ribbon').count(), 3, 'Podium should render 3 hanging ribbons');
     // Toggle 단식 -> 복식 -> 단식 in Ranking header
     await page.click('#ranking [data-rk-mode="doubles"]');
     await page.waitForFunction(() => document.querySelector('#ranking .rk-slot.p1 .rk-pass-name')?.textContent === '새벽민턴');

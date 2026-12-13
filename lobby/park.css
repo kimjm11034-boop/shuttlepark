@@ -1312,31 +1312,41 @@ html[data-device=touch] .mobile-arrival{position:fixed;inset:0;z-index:150;displ
 .rk-live-pill{margin-left:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:99px;background:rgba(8,28,38,.78);border:1px solid rgba(255,255,255,.16);font-size:12px;font-weight:700;color:#cde4ec;font-variant-numeric:tabular-nums}
 .rk-live-pill .live-dot{position:relative;left:auto;top:auto;flex:none;width:7px;height:7px}
 .rk-stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:12px clamp(14px,3vw,34px) 16px;gap:10px;overflow:hidden}
-.rk-title{margin:0;display:flex;align-items:center;gap:12px;font-size:clamp(22px,2.4vw,32px);font-weight:900;letter-spacing:-.02em;color:#fff7e4;text-shadow:0 3px 16px rgba(0,0,0,.65)}
+.rk-title{position:relative;z-index:10;margin:0;display:flex;align-items:center;gap:12px;font-size:clamp(22px,2.4vw,32px);font-weight:900;letter-spacing:-.02em;color:#fff7e4;text-shadow:0 3px 16px rgba(0,0,0,.65)}
 .rk-laurel{width:26px;height:26px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M22 24c-7-1-13-7-14-15M11 22c-3-1-5-3-5-6 3 0 6 2 6 5M8 15c-3-1-4-4-3-7 3 1 5 3 5 6M9 9c-2-2-2-5 0-7 2 2 3 4 2 7' fill='none' stroke='%23ffe7a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.92}
 .rk-laurel.r{transform:scaleX(-1)}
 
-/* 시상대 (2위 · 1위 · 3위) */
-.rk-podium{width:min(680px,100%);flex:none;display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:end;gap:0;margin-top:-2px}
+/* 시상대 (2위 · 1위 · 3위) — 목걸이 리본 현수형 프로필 메달 (12-14) */
+.rk-podium{width:min(680px,100%);flex:none;display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:end;gap:0;margin-top:16px}
 .rk-slot{display:flex;flex-direction:column;align-items:center;min-width:0}
-.rk-slot.vacant .rk-char{filter:grayscale(.75) brightness(.72) drop-shadow(0 8px 14px rgba(0,0,0,.45));opacity:.78}
-.rk-hero{position:relative;width:min(176px,22vw);aspect-ratio:1;display:grid;place-items:end center;margin-bottom:-2px;z-index:2;pointer-events:none}
-.rk-slot.p1 .rk-hero{width:min(204px,25vw);margin-bottom:-2px}
-.rk-slot.p3 .rk-hero{width:min(168px,20.5vw)}
-.rk-char{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.48))}
-/* 동적 프로필 목걸이 배너: 각 캐릭터의 은색 목걸이 고리 좌표에 정확히 고정 */
-.rk-pass{position:absolute;transform:translateX(-50%);width:31%;aspect-ratio:1586/992;border-radius:4px;overflow:hidden;container-type:inline-size;
-  box-shadow:0 3px 8px rgba(0,0,0,.55),0 0 0 1.5px rgba(215,245,255,.85),0 0 10px rgba(94,240,196,.4);background:#0f2634}
-.rk-slot.p1 .rk-pass{left:49.9%;top:62.8%;width:30%}
-.rk-slot.p2 .rk-pass{left:59.3%;top:63.8%;width:31%}
-.rk-slot.p3 .rk-pass{left:45.1%;top:68.2%;width:31%}
-.rk-pass img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.rk-pass::after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,rgba(255,255,255,.32),transparent 42%,rgba(94,240,196,.22) 72%,rgba(255,215,130,.28));pointer-events:none}
-.rk-pass[class*=pdeco-]{box-shadow:0 3px 8px rgba(0,0,0,.55),0 0 0 1.5px rgba(255,255,255,.92),0 0 12px var(--pd-glow)}
-.rk-pass[class*=pdeco-]::after{background:var(--pd-tint);opacity:var(--pd-op);animation:var(--pd-anim,none)}
-.rk-pass-name{position:absolute;left:47%;right:5%;top:45%;font-size:calc(18cqw * var(--fit,1));font-weight:900;color:#112333;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 rgba(255,255,255,.8)}
-.rk-pass-tier{position:absolute;left:50%;right:8%;top:69%;font-size:12cqw;font-weight:900;text-align:center;line-height:1.15;padding:1cqw 3cqw;border-radius:99px;background:rgba(10,36,46,.82);color:#9bf7df;white-space:nowrap}
-.rk-pass.empty{opacity:.62;filter:grayscale(.6)}
+.rk-hero{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 6px 10px;margin-bottom:-4px;z-index:4;pointer-events:none;overflow:visible}
+.rk-slot.p1 .rk-hero{padding-bottom:12px}
+.rk-medal-wrap{position:relative;width:min(172px,90%);aspect-ratio:1586/992;container-type:inline-size;display:grid;place-items:center}
+.rk-slot.p1 .rk-medal-wrap{width:min(214px,96%)}
+.rk-slot.p3 .rk-medal-wrap{width:min(162px,86%)}
+.rk-ribbon{position:absolute;left:43.4%;width:13.3%;bottom:calc(100% - 8%);height:82px;z-index:1;
+  background:url('/lobby/park/ribbon.png') bottom/100% auto repeat-y;box-shadow:inset 3px 0 6px rgba(0,0,0,.35),inset -3px 0 6px rgba(0,0,0,.35);
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.75) 45%,#000 100%);mask-image:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.75) 45%,#000 100%)}
+.rk-slot.p1 .rk-ribbon{height:52px}
+.rk-slot.vacant .rk-ribbon{opacity:.4;filter:grayscale(.8)}
+.rk-medal-glow{position:absolute;inset:8% 6%;border-radius:16px;z-index:1;filter:blur(16px);opacity:.55}
+.rk-slot.p1 .rk-medal-glow{background:radial-gradient(circle,rgba(255,214,92,.85),rgba(255,168,40,.15) 70%);opacity:.72}
+.rk-slot.p2 .rk-medal-glow{background:radial-gradient(circle,rgba(190,224,255,.7),rgba(120,170,220,.12) 70%)}
+.rk-slot.p3 .rk-medal-glow{background:radial-gradient(circle,rgba(235,166,112,.6),rgba(180,100,50,.1) 70%)}
+.rk-slot.vacant .rk-medal-glow{opacity:.15}
+html[data-perf=lite] .rk-medal-glow{display:none}
+.rk-pass{position:relative;z-index:2;width:100%;height:100%;border-radius:10px;container-type:inline-size;filter:drop-shadow(0 12px 16px rgba(0,0,0,.58))}
+.rk-pass img.rk-pass-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.rk-pass-coat{position:absolute;inset:0;pointer-events:none;-webkit-mask:url('/lobby/park/pass.webp') center/100% 100% no-repeat;mask:url('/lobby/park/pass.webp') center/100% 100% no-repeat;
+  mix-blend-mode:color-dodge;opacity:.22;background:linear-gradient(120deg,transparent 15%,#7ff7ff 34%,#c49bff 48%,#ffe99b 64%,transparent 82%)}
+.rk-pass[class*=pdeco-]{filter:drop-shadow(0 12px 16px rgba(0,0,0,.58)) drop-shadow(0 0 14px var(--pd-glow))}
+.rk-pass[class*=pdeco-] .rk-pass-coat{background:var(--pd-tint);opacity:var(--pd-op);mix-blend-mode:screen;animation:var(--pd-anim,none)}
+.rk-pass-name{position:absolute;left:65.2%;top:63.6%;transform:translate(-50%,-50%);font-size:calc(6.2cqw * var(--fit,1));font-weight:900;font-style:italic;letter-spacing:-.02em;
+  color:#10294b;-webkit-text-stroke:.25cqw #edf4ff;paint-order:stroke fill;max-width:31%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.rk-pass-tier{position:absolute;left:65.2%;top:77.6%;transform:translate(-50%,-50%);font-size:calc(4.7cqw * var(--fit,1));font-weight:900;font-style:italic;white-space:nowrap;padding:.6cqw 2.4cqw;border-radius:99px}
+.rk-pass.empty{opacity:.52;filter:grayscale(.78) brightness(.78) drop-shadow(0 8px 12px rgba(0,0,0,.45))}
+.rk-pass.empty .rk-pass-name{color:#6c7f94;-webkit-text-stroke:.2cqw #dce7f3}
+.rk-stand-shadow{width:68%;height:8px;margin-top:2px;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.55) 0%,transparent 72%)}
 
 /* 금속 단상 & 명패 */
 .rk-pedestal{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-radius:10px 10px 0 0;padding:24px 8px 8px;
@@ -1395,10 +1405,14 @@ html[data-device=touch] .rk-season-wrap select{padding:4px 26px 4px 12px;font-si
 html[data-device=touch] .rk-mode-tabs button{padding:4px 12px;font-size:12.5px}
 html[data-device=touch] .rk-stage{padding:8px 12px calc(10px + env(safe-area-inset-bottom));gap:8px}
 html[data-device=touch] .rk-title{font-size:24px;gap:8px}
-html[data-device=touch] .rk-podium{width:100%}
-html[data-device=touch] .rk-hero{width:min(116px,31vw);margin-bottom:-2px}
-html[data-device=touch] .rk-slot.p1 .rk-hero{width:min(134px,36vw);margin-bottom:-2px}
-html[data-device=touch] .rk-slot.p3 .rk-hero{width:min(110px,29.5vw)}
+html[data-device=touch] .rk-podium{width:100%;margin-top:12px}
+html[data-device=touch] .rk-hero{padding:0 2px 6px;margin-bottom:-2px}
+html[data-device=touch] .rk-slot.p1 .rk-hero{padding-bottom:8px}
+html[data-device=touch] .rk-medal-wrap{width:96%}
+html[data-device=touch] .rk-slot.p1 .rk-medal-wrap{width:102%}
+html[data-device=touch] .rk-slot.p3 .rk-medal-wrap{width:92%}
+html[data-device=touch] .rk-ribbon{height:54px}
+html[data-device=touch] .rk-slot.p1 .rk-ribbon{height:34px}
 html[data-device=touch] .rk-pedestal{padding:20px 4px 6px}
 html[data-device=touch] .rk-pedestal.p1{height:92px}
 html[data-device=touch] .rk-pedestal.p2{height:80px}

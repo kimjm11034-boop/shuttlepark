@@ -1208,15 +1208,23 @@ function podiumSlotHtml(pos, entry) {
   const sub = entry ? `${tierLabel} · ${formatPts(entry.points)}` : '대회 출전 대기';
   const passHtml = entry
     ? `<div class="rk-pass ${deco}" aria-label="${esc(nick)} ${esc(tierLabel)} 선수증">
-        <img src="/lobby/park/pass.webp" alt="" draggable="false">
+        <img class="rk-pass-art" src="/lobby/park/pass.webp" alt="" draggable="false">
+        <div class="rk-pass-coat" aria-hidden="true"></div>
         <span class="rk-pass-name" style="--fit:${fitScale(nick, 4.4)}">${esc(nick)}</span>
         <span class="rk-pass-tier tier-fx" data-tier="${entry.tier}">${esc(tierLabel)}</span>
       </div>`
-    : `<div class="rk-pass empty"><img src="/lobby/park/pass.webp" alt="" draggable="false"><span class="rk-pass-name">—</span></div>`;
+    : `<div class="rk-pass empty" aria-label="도전 대기">
+        <img class="rk-pass-art" src="/lobby/park/pass.webp" alt="" draggable="false">
+        <span class="rk-pass-name">도전 대기</span>
+      </div>`;
   return `<div class="rk-slot p${pos}${entry ? '' : ' vacant'}" title="${esc(nick)} (${esc(sub)})">
     <div class="rk-hero">
-      <img class="rk-char" src="/lobby/park/podium-${pos}.webp" alt="${pos}위 선수" draggable="false">
-      ${passHtml}
+      <div class="rk-medal-wrap">
+        <div class="rk-ribbon" aria-hidden="true"></div>
+        <div class="rk-medal-glow" aria-hidden="true"></div>
+        ${passHtml}
+      </div>
+      <div class="rk-stand-shadow" aria-hidden="true"></div>
     </div>
     <div class="rk-pedestal p${pos}">
       <div class="rk-plate${pos === 1 ? ' gold' : ''}">

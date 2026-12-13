@@ -706,6 +706,7 @@ sequenceDiagram
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
+| 2026-12-14 | Antigravity | 대회 랭킹 시상대 프로필 메달 리본 현수형 전환(PC·모바일 공통): 고정 캐릭터(`podium-1~3.webp`) 대신 각 랭커의 선수증 메달(`pass.webp` + 상점 `.pdeco-*` 스킨)과 목걸이 리본(`ribbon.png`)·금/은/동 후광 표시 |
 | 2026-12-13 | Antigravity | 단식·복식 분리 대회 랭킹·MMR 매칭 + 서브 배너 즉시 숨김 + 상대 서브 시작 시간 설정(PC·모바일 공통): D1 `0014_ranking_modes.sql`(`ranking_log.doubles`, `ranking_mode_standing`), `game/rules/ladder.js`(`replaySplitLadder` 단식/복식 독립 급수·포인트·MMR, 프로필 전적 합산 유지), `server/src/queue.js`(대기 시간 확장 MMR 창 + 복식 4인 `(p0+p3) vs (p1+p2)` 팀 밸런스 `seatPlan`), `server/src/leaderboard.js`·`lobby/accounts.mjs`(`?mode=singles\|doubles`), 랭킹 헤더 `[프리시즌 ▼][단식\|복식]` 토글, `match.js`·`park.js` 서브 개시 시 선수 배너 160ms 즉시 페이드아웃 및 설정→게임 `상대 서브 시작 시간`(1.0~6.0초, 0.5초 단위) 슬라이더 추가, `tests/ranking-mmr.test.mjs`·E2E 검증 확장 |
 | 2026-12-13 | Codex | 대회 순위 변경을 열린 PC·모바일 랭킹 화면에 푸시한다. Worker에 `RANKING_FEED` 바인딩과 DO 마이그레이션 v5를 추가했다. 갱신 중 목록 스크롤을 보존하고 단상 명패가 선수 발에 가려지던 배치를 조정했다. |
 | 2026-12-12 | Antigravity | 트랙 D(Play 스토어 정식 오픈 준비): 인앱 계정 삭제(`POST /api/account/delete`, 비밀번호 재확인·마스터 보호·전 16개 테이블 원자적 삭제, 프로필 `계정 삭제` UI) 구현, `privacy/index.html`·`delete-account/index.html` 전체 데이터(`0001..0013`) 기준 최신화, Capacitor 앱 ID를 기존 Play Console 비공개 테스트 패키지(`app.shuttlepark.game` / `.test`)로 정렬, 모바일 뒤로가기 `.invite-banner` 닫기 보강, `tests/account-delete.test.mjs`·E2E 삭제 시나리오·`docs/PLAY_STORE_RELEASE.md` 추가 |
