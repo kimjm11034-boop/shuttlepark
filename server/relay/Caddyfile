@@ -1,0 +1,28 @@
+(worker) {
+	reverse_proxy https://mwg-server.mwg-server.workers.dev {
+		header_up Host mwg-server.mwg-server.workers.dev
+		header_up -Cookie
+		header_up -Authorization
+	}
+}
+
+{$RELAY_HOST} {
+	@match {
+		method GET
+		path_regexp socket ^/ws/(room/[A-Z0-9]{5}|queue)$
+		header Upgrade websocket
+	}
+	@edge {
+		method GET
+		path /api/edge
+	}
+	handle @match {
+		import worker
+	}
+	handle @edge {
+		import worker
+	}
+	handle {
+		respond 404
+	}
+}

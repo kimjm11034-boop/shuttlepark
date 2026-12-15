@@ -437,7 +437,9 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
       }
       const salt = registering ? randomBytes(16).toString('hex') : account?.salt ?? '00000000000000000000000000000000';
       const verifier = await derive(password, salt, 64);
-      if (!registering && (!account || !timingSafeEqual(verifier,account.verifier))) deny(401, '아이디 또는 비밀번호를 확인하세요.');
+      // 12-15 (user): say which one is wrong - IDs are not secret here (sign-up already answers '이미 사용 중인 아이디').
+      if (!registering && !account) deny(401, '없는 아이디입니다. 아이디를 확인하세요.');
+      if (!registering && !timingSafeEqual(verifier,account.verifier)) deny(401, '비밀번호가 맞지 않습니다.');
       const fresh = randomBytes(32).toString('hex'), age = isMaster(name) ? year : month;
       db.exec('BEGIN IMMEDIATE');
       try {

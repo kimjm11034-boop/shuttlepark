@@ -25,7 +25,11 @@
 | | | `config.js` | 스윙 감도 등 조정값 | |
 | 조작법 그림 | `game/guide/` | `guide.js` | 조작법 창: 키보드 3키·타이밍 5단계·코스 그림, 모바일 버튼 | |
 | 타구음 | `game/audio/` | `impact-audio.js` | 타구음 재생(세기·거리·방향) | |
-| 온라인 | `game/online/` | `online.js` | 방·대회 매칭 소켓 클라이언트, 경기 중 재접속(끊김 감지·다시 붙기·`resume` 키) | `multiplayer` |
+| 온라인 | `game/online/` | `online.js` | 방·대회 매칭 소켓 클라이언트, 경기 중 재접속(끊김 감지·다시 붙기·`resume` 키), 진입 지점 기억(`learnEdge`, 12-15) | `multiplayer` |
+| | | `jitter.js` | 보간 지연·내 위치 보정(`reconcileLagged`·`trailAt`: 서버 위치를 그 입력 시각의 내 위치와 비교, 12-15) | `netcode-perf` |
+| | | `shuttle-preview.js` | 내 타구·서브 직후 셔틀 선행 궤적 예측 및 100ms 서버 궤적 블렌딩(Proposal A, 12-15) | `shuttle-preview` |
+| 방 위치·중계 | `server/src/` · `server/relay/` | `placement.js` · `Caddyfile` · `README.md` | 방 Durable Object 지역 고르기(`regionFor`: 진입 지점 기준 `apac`/`wnam`) 및 서울 중계 서버(`SEOUL_RELAY_ORIGIN` · `matchSocketBase`, Proposal B 방법 2, 12-15) | `placement`, `shuttle-preview` |
+| 온라인 측정 도구 | `tools/` | `net-probe.mjs` · `lag-proxy.mjs` · `move-speed.mjs` | 배포 서버 RTT·스냅샷 측정 · 로컬 지연 주입 · 실제 경기 화면 이동 속도/셔틀 끊김 측정(12-15) | |
 | 모델·소리 | `game/assets/` | `*.glb`, `audio/`, `clip-contacts.json` | 선수·라켓·셔틀 모델, 타구음. 제작 원본은 `player-source/`, `source/` (서버·배포 제외) | |
 | 로비 | `lobby/` | `park.js` · `park.css` · `park-season.js`(사계절 원화·날씨) · `park-avatar.js` · `park-live.js` · `park/` · `home.js` · `sync.js` · `accounts.mjs` | 강변 공원(라이브 공원 아바타·대화·대결 신청은 park-live.js, 휴대폰 전용 모양은 `html[data-device=touch]` CSS), 입장 영상과 신청서, 상점 피팅·장착, 선수증, 경기 HUD와 결과 카드. 계정·도움말 대화상자는 home.js | `lobby`, `ranks` |
 | 페이지 진입점 | `index.html` · `play/` · `m/` | | 공원 로비. PC·모바일 경기 주소는 `game/screen/entry.js`에서 공원으로 연결하고 공원 내부 프레임에서 실제 코트를 시작 | |

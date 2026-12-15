@@ -6,6 +6,7 @@
 //   After DOUBLES_WAIT_MS (20 s), 2-3 players start and AI fills the empty seats.
 import {ticket, newCode} from './tickets.js';
 import {DEFAULT_MMR} from '../../game/rules/ladder.js';
+import {placeRoom} from './placement.js';
 
 const NEED = {singles: 2, doubles: 4}, DOUBLES_WAIT_MS = 20000;
 const BASE_MMR_TOL = 120, MMR_EXPAND_STEP = 40, MMR_EXPAND_MS = 3000, MMR_UNLIMITED_MS = 30000;
@@ -112,6 +113,7 @@ export class Queue {
       rank: Number(request.headers.get('X-Player-Rank')) || 0,
       since: Date.now(),
       base: request.headers.get('X-WS-Base'),
+      edge: request.headers.get('X-Edge') || null,   // 12-15: Cloudflare edge of this player's connection (placement.js)
     };
     this.waiting[mode].push(player);
     const drop = () => { player.gone = true; this.waiting[mode] = this.waiting[mode].filter(p => p !== player); this.status(mode); };
@@ -156,7 +158,8 @@ export class Queue {
     const seatPlan = buildSeatPlan(group, mode === 'doubles');
     for (let tries = 0; ; tries++) {
       const code = newCode();
-      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(code), {locationHint: 'apac'}).fetch('https://room/init', {method: 'POST',
+      const hint = this.env.SEOUL_RELAY_ORIGIN ? {locationHint: 'apac'} : placeRoom(group.map(p => p.edge));
+      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(code), hint).fetch('https://room/init', {method: 'POST',
         body: JSON.stringify({code, target: group[0].target, doubles: mode === 'doubles', quick: true, need: group.length, seatPlan})});
       if (res.ok) {
         const tickets = new Map(await Promise.all(group.map(async p => [p, await ticket(this.env, code, p.name, p.account)])));

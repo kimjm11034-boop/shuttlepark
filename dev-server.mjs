@@ -22,7 +22,11 @@ async function proxyApi(req,res,url){
     const r=await fetch(process.env.MWG_WORKER+url.pathname+url.search,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:Buffer.concat(chunks)});
     const out={'Content-Type':r.headers.get('content-type')||'application/json','Cache-Control':'no-store'};
     const cookie=r.headers.get('set-cookie');if(cookie)out['Set-Cookie']=cookie;
-    res.writeHead(r.status,out);res.end(Buffer.from(await r.arrayBuffer()));
+    // 12-15 (netcode tests): MWG_LAG_WS=host:port sends the game's WebSockets through tools/lag-proxy.mjs, so a local
+    // Worker plays like a far one (HTTP stays direct - the proxy's delayed close upsets fetch's connection reuse).
+    let body=Buffer.from(await r.arrayBuffer());
+    if(process.env.MWG_LAG_WS)body=Buffer.from(body.toString().replaceAll('ws://'+new URL(process.env.MWG_WORKER).host+'/','ws://'+process.env.MWG_LAG_WS+'/'));
+    res.writeHead(r.status,out);res.end(body);
   }catch(e){res.writeHead(502,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'게임 서버에 연결하지 못했습니다.'}));}
 }
 const server = http.createServer(async (req, res) => {

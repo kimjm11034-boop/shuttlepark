@@ -10,6 +10,8 @@
 //   GET  /ws/queue?mode=&t=ticket    -> WebSocket into the queue; it answers {t:'matched', code, ticket, ws}
 //   POST /api/park/enter {name}      -> {ticket, ws}: the live park (park.js), web and phone together
 //   GET  /ws/park?t=ticket&device=   -> WebSocket into the one park Durable Object
+//   GET  /api/edge                   -> {colo}: the Cloudflare edge this device enters at (placement.js, 12-15). Called
+//                                       on the Worker's own address (not through Vercel), like the WebSockets.
 import {ladder, handleAccount, sessionAccount, allowedOrigin, json, deny, logError, throttle, sharedThrottle, readJson} from './accounts.js';
 import {getLeaderboard} from './leaderboard.js';
 import {rankingFeed} from './ranking-feed.js';
@@ -24,6 +26,7 @@ export {Queue} from './queue.js';
 import {Park, MAX_PEOPLE, MAX_CHANNELS, parkChannelName, parkTicketCode} from './park.js';
 export {Park};
 export {Limiter} from './limiter.js';
+import {placeRoom, matchSocketBase} from './placement.js';
 
 // QA-05: hint Cloudflare to place newly created Room/Queue/Park DOs in Asia-Pacific (near Korean players) to reduce RTT.
 const DO_APAC = {locationHint: 'apac'};
@@ -40,6 +43,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
     try {
+      if (path === '/api/edge' && request.method === 'GET') {
+        const origin = request.headers.get('Origin');
+        if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
+        return new Response(JSON.stringify({colo: request.cf?.colo ?? null}), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(origin ? {'Access-Control-Allow-Origin': origin, Vary: 'Origin'} : {})}});
+      }
       if (path === '/api/health' && request.method === 'GET') {
         const res = await checkHealth(env);
         return json(res.status, res.body);
@@ -104,7 +112,9 @@ export default {
           // 12-11: a code that is still a live room answers 409 (room.js /init); try another code.
           for (let tries = 0; ; tries++) {
             code = newCode();
-            const init = await env.ROOMS.get(env.ROOMS.idFromName(code), DO_APAC).fetch('https://room/init', {method: 'POST', body: JSON.stringify({code, target: Number(body.target) || 21, doubles: !!body.doubles})});
+            // 12-15: the room goes where the creator's WebSockets enter Cloudflare (body.edge, learned by the client from
+            // GET /api/edge on the Worker itself; this request came through Vercel, so its own cf.colo says nothing).
+            const init = await env.ROOMS.get(env.ROOMS.idFromName(code), env.SEOUL_RELAY_ORIGIN ? DO_APAC : placeRoom([body.edge])).fetch('https://room/init', {method: 'POST', body: JSON.stringify({code, target: Number(body.target) || 21, doubles: !!body.doubles})});
             if (init.ok) break;
             if (init.status !== 409 || tries >= 4) throw new Error('room init ' + init.status);
           }
@@ -116,7 +126,7 @@ export default {
           if (info.started) deny(409, '이미 경기가 시작된 방입니다.');
           if (info.players.length >= info.capacity) deny(409, '방이 가득 찼습니다.');
         }
-        return json(200, {code, name: who.name, ticket: await ticket(env, code, who.name, who.account), ws: wsBase(request.url) + '/ws/room/' + code});
+        return json(200, {code, name: who.name, ticket: await ticket(env, code, who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/room/' + code});
       }
       if (path === '/api/match/active') {
         if (request.method !== 'GET') deny(405, '지원하지 않는 요청 방식입니다.');
@@ -127,14 +137,14 @@ export default {
         if (!row) return json(200, {game: null});
         const seat = await (await env.ROOMS.get(env.ROOMS.idFromName(row.code), DO_APAC).fetch('https://room/seat?account=' + account.id)).json();
         if (!seat.found) { await env.DB.prepare('DELETE FROM active_games WHERE account = ? AND code = ?').bind(account.id, row.code).run(); return json(200, {game: null}); }
-        return json(200, {game: {code: row.code, ws: wsBase(request.url) + '/ws/room/' + row.code, key: seat.key, seat: seat.seat, away: seat.away, doubles: seat.doubles, target: seat.target, quick: seat.quick}});
+        return json(200, {game: {code: row.code, ws: matchSocketBase(request.url,env) + '/ws/room/' + row.code, key: seat.key, seat: seat.seat, away: seat.away, doubles: seat.doubles, target: seat.target, quick: seat.quick}});
       }
       if (path === '/api/match/quick') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
         const body = await request.json().catch(() => ({}));
         const who = await playerName(env, request, body), mode = body.mode === 'doubles' ? 'doubles' : 'singles';
-        return json(200, {name: who.name, mode, ticket: await ticket(env, 'QUEUE', who.name, who.account), ws: wsBase(request.url) + '/ws/queue?mode=' + mode + (body.target===15?'&target=15':'')});
+        return json(200, {name: who.name, mode, ticket: await ticket(env, 'QUEUE', who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/queue?mode=' + mode + (body.target===15?'&target=15':'')});
       }
       if (path === '/api/park/enter') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
@@ -177,7 +187,8 @@ export default {
         const t = await readTicket(env, url.searchParams.get('t'));
         if (!t || t.code !== 'QUEUE') return new Response('bad ticket', {status: 401});
         const mode = url.searchParams.get('mode') === 'doubles' ? 'doubles' : 'singles';
-        const headers = new Headers(request.headers); headers.set('X-Player-Name', encodeURIComponent(t.name)); headers.set('X-Account', t.account || ''); headers.set('X-WS-Base', wsBase(request.url));
+        const headers = new Headers(request.headers); headers.set('X-Player-Name', encodeURIComponent(t.name)); headers.set('X-Account', t.account || ''); headers.set('X-WS-Base', matchSocketBase(request.url,env));
+        headers.set('X-Edge', request.cf?.colo || '');   // 12-15: where this player enters Cloudflare (placement.js)
         if (t.account) {
           const r = await ladder(env, t.account);
           const ms = mode === 'doubles' ? r.doubles : r.singles;

@@ -351,7 +351,10 @@ export async function handleAccount(request, env, action, ctx = null) {
     if (registering && account) deny(409, '이미 사용 중인 아이디입니다.');
     const salt = registering ? random(16) : account?.salt ?? '0'.repeat(32);
     const verifier = await derive(password, salt);
-    if (!registering && (!account || !same(verifier, account.verifier))) deny(401, '아이디 또는 비밀번호를 확인하세요.');
+    // 12-15 (user): say which one is wrong - IDs are not secret here (sign-up already answers '이미 사용 중인 아이디').
+    // The failed ID goes to the Worker log so a sign-in problem can be traced (never the password).
+    if (!registering && !account) { console.log(JSON.stringify({at: 'login-fail', reason: 'no-account', name})); deny(401, '없는 아이디입니다. 아이디를 확인하세요.'); }
+    if (!registering && !same(verifier, account.verifier)) { console.log(JSON.stringify({at: 'login-fail', reason: 'password', name})); deny(401, '비밀번호가 맞지 않습니다.'); }
     if (registering) {
       // 12-11 (race): two sign-ups at once can pass the checks above together. Only an ID clash is "nothing to do"
       // (ON CONFLICT(name)); a nickname clash still raises the accounts_nickname UNIQUE error and gets its own 409

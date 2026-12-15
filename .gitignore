@@ -89,6 +89,8 @@ __pycache__/
 !/server/src/*.js
 !/server/migrations/
 !/server/migrations/*.sql
+!/server/relay/
+!/server/relay/*
 
 # 12-03 reorganisation: the game by system under game/, retired code and data under archive/ (see docs/SYSTEMS.md).
 !/game/

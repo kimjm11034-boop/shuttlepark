@@ -200,12 +200,15 @@ test('E2E: PC (1280x800) & Mobile (360x748) core lobby, mission, ranking & profi
 
     // Open PC Settings -> verify Controls Guide, Opponent Serve Delay slider & Performance Mode toggle
     await page.click('#gear-btn');
-    await page.waitForSelector('#settings:not([hidden]) .pc-guide-sec');
+    // 12-15 (user: shorter settings text): the guide is one line (.pc-tip) and dash has ONE chosen input.
+    await page.waitForSelector('#settings:not([hidden]) .pc-tip');
     const setGuideText = await page.textContent('#set-body');
-    assert.match(setGuideText, /조작법 안내/);
-    assert.match(setGuideText, /3키 상황별 샷/);
     assert.match(setGuideText, /파워 스매시/);
-    assert.match(setGuideText, /상대 서브 시작 시간/);
+    assert.match(setGuideText, /상대 서브 대기/);
+    await page.click('#set-body [data-dash-mode="tap"]');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('astra-third-settings') || '{}').dashMode), 'tap');
+    assert.equal(await page.getAttribute('#set-body [data-dash-mode="tap"]', 'aria-pressed'), 'true');
+    await page.click('#set-body [data-dash-mode="key"]');
     const serveCheck = await page.evaluate(() => {
       const inp = document.querySelector('#set-body input[data-range="serveWait"]');
       const out = inp?.closest('label')?.querySelector('output');

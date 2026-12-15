@@ -21,6 +21,22 @@ export function mirrorState(st, seat) {
 // Input and swings go to the server in court coordinates: for seats 2 and 3, "toward the net" is the server's -y.
 export const toCourt = (v, seat) => (seat >= 2 ? {...v, x: -v.x, y: -v.y} : v);
 
+// 12-15 room placement (server/src/placement.js): a friend room is placed where its creator's WebSockets enter
+// Cloudflare - for Korea Telecom that is LA, not Seoul. Only the Worker's own address shows that edge (the /api calls go
+// through Vercel's Seoul servers), so whenever a WebSocket address is known, ask it once a minute and keep the answer.
+const EDGE_KEY = 'minton-edge';
+let edgeAsked = 0;
+export function learnEdge(wsUrl) {
+  if (!wsUrl || performance.now() - edgeAsked < 60000 && edgeAsked) return;
+  edgeAsked = performance.now();
+  try {
+    const origin = new URL(String(wsUrl).replace(/^ws/, 'http')).origin;
+    fetch(origin + '/api/edge', {signal: AbortSignal.timeout?.(5000)}).then(r => r.json())
+      .then(j => { if (/^[A-Z]{3}$/.test(j?.colo)) localStorage.setItem(EDGE_KEY, j.colo); }).catch(() => {});
+  } catch {}
+}
+export function knownEdge() { try { const c = localStorage.getItem(EDGE_KEY); return /^[A-Z]{3}$/.test(c) ? c : null; } catch { return null; } }
+
 async function post(path, body) {
   let r;
   // 12-08: give up after 12 s (a stalled network otherwise kept the room / queue button waiting with no message).
@@ -28,6 +44,7 @@ async function post(path, body) {
   catch { throw Error('게임 서버에 연결하지 못했습니다.'); }
   const info = await r.json().catch(() => ({}));
   if (!r.ok) throw Error(info.error || '게임 서버에 연결하지 못했습니다.');
+  learnEdge(info.ws);
   return info;
 }
 
@@ -57,7 +74,7 @@ const RESUME_MS = 60000, SILENT_MS = 3500;
 // resume ({code, key, ws, seat}, 12-06): after a page reload, go straight back to the seat with its key; the handlers
 // hear on.resumed(hello) - with the room's players - instead of on.hello.
 export async function connectOnline({mode, code, target, doubles, name, matched, manualReady=false, resume=null}, on) {
-  const info = resume ? {code: resume.code, ws: resume.ws} : matched ?? await post(mode === 'create' ? '/api/room/create' : '/api/room/join', {code, target, doubles, name});
+  const info = resume ? {code: resume.code, ws: resume.ws} : matched ?? await post(mode === 'create' ? '/api/room/create' : '/api/room/join', {code, target, doubles, name, edge: knownEdge()});
   let lastMsg = performance.now(), lostAt = 0, attempt = 0, retryTimer = null, deadline = null, gone = false, first = !!resume, hasPong = false;
   const jitterState = { lastArrival: null, jitter: null };
   const net = {code: info.code, name: info.name, wsUrl: info.ws, seat: resume?.seat ?? null, rtt: 120, jitter: 0, pace: .72, ws: null, open: false, est: null, key: null, started: false, over: false,

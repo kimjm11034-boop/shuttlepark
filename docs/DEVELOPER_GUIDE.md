@@ -287,12 +287,14 @@ PC는 **키보드만** 쓴다. 마우스 조작은 2026-12-06 사용자 지시�
 | 동작 | PC 기본 키 | 모바일 |
 |---|---|---|
 | 이동 | 방향키 | 왼쪽 아래 고정 조이스틱 |
-| 대시 | L-Shift (또는 같은 방향키 두 번) | 조이스틱을 **같은 방향으로 두 번 빠르게** 밀기 |
+| 대시 | L-Shift **또는** 같은 방향키 두 번 — 설정에서 하나만 고른다(12-15) | 조이스틱을 **같은 방향으로 두 번 빠르게** 밀기 |
 | 점프 | Space | **점프 버튼**(놓기 오른쪽, 올리기 왼쪽 아래) |
 | 공격 · 올리기 · 놓기 | W · Q · E | 오른쪽 아래 세 버튼. 버튼 아래에 지금 나갈 기술 이름 표시 |
 | 메뉴 | Esc | Ⅱ 버튼 |
 
 - 키 바꾸기: 설정 → 키 설정 (`settings.keys`, 로그인 시 계정에도 저장).
+- 대쉬 방식 (12-15, 사용자 "쉬프트랑 방향키 2번이 같이 작동해서 컨트롤하기 어려워"): 설정 → 키 설정 아래 `대쉬 [L-SHIFT 키 | 방향키 2번]`(`settings.dashMode` = `'key'` 기본 | `'tap'`). 고른 쪽만 동작한다(`match.js` `dashByTap`). `tap`이면 대쉬 키는 아무 일도 하지 않고, 조작 안내·하단 키 표시의 대쉬 칸은 "방향키 2번"으로 바뀐다. 경기 화면 고급 설정(`keyPanel`)에도 같은 선택이 있다. 휴대폰은 원래 방식이 하나(조이스틱 두 번)라 그대로다.
+- 설정 문구 (12-15, 사용자 "설명이 너무 조잡하고 많아"): 설정 창 설명을 한 줄씩으로 줄였다. PC는 조작법 카드 3장을 한 줄 팁으로, 휴대폰은 터치 설명을 짧은 이름으로. 게임 속도 칸은 "(혼자 하기)"로 표시한다 — 온라인 경기는 서버 속도(0.72)로 고정이라 이 값이 적용되지 않는다.
 - 모바일 버튼 위치: 설정 → 터치 버튼 위치 설정 (`game/screen/touch-layout.js`). 휴대폰 설정 창에는 키 설정 대신 터치 조작 안내가 나온다(12-08).
 - 대시 곡선: 0.3초 동안 사인 곡선으로 최대 2.1배(`match.js` `dashInput`). 키보드·터치·온라인 공통.
 - 조작 안내 창: `game/guide/guide.js` `thirdGuide`. 상세 규칙: [`docs/keyboard-controls.md`](keyboard-controls.md).
@@ -415,6 +417,13 @@ sequenceDiagram
   - 위치: 예전 검사(이동 가능 거리 + 0.6m)는 그대로 두고, 받아들인 보정을 벡터로 더해 1초에 걸쳐 사라지게 한 합이 1m(`LEAD_CAP`)를 넘는 부분은 적용하지 않는다(`leadStep`). 진짜 클라이언트는 출발할 때 앞서고 멈출 때 돌려주므로 합이 작고, 위치를 앞으로만 속이면 쌓인다. **한계(12-11 시뮬레이션, 처음 적은 '약 1m/s 이하'는 틀림)**: 좌우로 방향을 바꾸며 속이면 합이 계속 되돌아가 거의 막지 못한다. 0.55m 앞 위치 위조는 7.7 → 6.6m/s(정상 3.35m/s), 위조와 상시 boost를 함께 쓰면 11.2 → 9.8~10.1m/s. 80ms 지연의 정상 클라이언트도 보정이 가끔 잘려(10초에 45회) 서버와의 위치 차이 최대값이 0.94 → 1.29m로 늘 수 있다. 개선안은 '미결 제안' E.
   - 스윙: `at`이 미래이거나 2초보다 과거면 지금 시각으로(최대 지연 보정을 공짜로 받지 못함), 같은 선수의 앞 스윙보다 이르면 그 시각으로(`swingTime`). 80ms보다 가까운 연속 스윙은 버린다.
   - 메시지: 자리마다 초당 240개를 넘으면 버린다(144Hz 화면도 약 150개).
+- **방 위치 및 서울 중계(선택)** (12-15, `server/src/placement.js`, `server/relay/`): Durable Object는 처음 만들 때 받은 `locationHint` 근처에 생긴다. 측정 결과 **KT(AS4766) 회선은 Cloudflare에 서울이 아니라 LA(LAX)로 들어간다**(무료 플랜 workers.dev 주소; `workers.cloudflare.com`처럼 다른 주소는 ICN). 그래서 `apac`(서울/오사카) 방은 한국→LA→서울→LA→한국 왕복 약 294ms, `wnam`(미국 서부) 방은 약 160ms였다. 이제 방은 **가장 느린 사람이 가장 빠른 지역**에 만든다(`regionFor`: 아시아 진입 `apac` 40/`wnam` 160, 미국 서부 진입 300/165, 모름 90/170 ms, 같으면 `apac`).
+  - 빠른 대전: Worker가 `/ws/queue` 업그레이드의 `request.cf.colo`를 `X-Edge`로 넘기고 대기열이 묶은 사람들의 진입 지점으로 방을 고른다(`queue.js` `openRoom`).
+  - 친구 대전: `/api/room/create`는 Vercel(서울)을 거쳐 오므로 그 요청의 colo는 쓸모없다. 클라이언트가 Worker 주소에 직접 `GET /api/edge`를 불러 받은 colo를 `localStorage['minton-edge']`에 두고(`online.js` `learnEdge` — 공원 입장·방/대전 요청 때, 1분에 한 번), 방을 만들 때 `body.edge`로 보낸다. 들어오는 쪽(join)은 이미 생긴 방을 옮길 수 없다.
+  - **서울 중계 서버(`SEOUL_RELAY_ORIGIN`, Proposal B 방법 2)**: 운영 환경 변수에 `https://` 중계 주소를 지정하면 경기용 WebSocket(`/ws/room/:code`, `/ws/queue`)만 서울 중계 서버를 거치도록 반환하고(`matchSocketBase`) 방은 항상 `apac`에 생성한다(계정·상점·랭킹·공원은 기존 경로 유지, `server/relay/Caddyfile`은 `Cookie`·`Authorization`을 제거하고 전달). 미설정 시 기존 직결 경로와 진입 지점별 자동 배치로 동작한다(`server/relay/README.md`).
+- **내 타구 선행 예측(Proposal A)** (12-15, `game/online/shuttle-preview.js`, `match.js` `onlineSwing`·`onlineStep`·`renderedState`): 예전에는 내가 친 직후 서버 스냅샷이 올 때까지 셔틀을 라켓에 최대 120ms 붙잡아 두어 멈칫해 보였다. 이제 서브와 내 타구 시점에 로컬에서 타구 직후 궤적을 먼저 적분해 표시하고(`startPreview`·`previewBall`, `s.ball` 원본은 보존하고 렌더 전용 `shownBall`만 교체), 새 `lastShot.seq`가 도착하거나 만료(180~420ms)되면 100ms에 걸쳐 실제 서버 궤적과 부드럽게 섞는다(바닥 `z >= 0.05` 하한 유지).
+- **내 이동 속도 보정** (12-15, 사용자 "멀티에서 이동 속도가 싱글만큼 안 나와"): 예전에는 한 번 왕복(RTT) 전의 서버 위치를 **지금** 내 위치와 비교해 달리는 동안 계속 뒤로 끌어당겼다(RTT 160ms에서 싱글의 70%, 300ms에서 56%). 이제 입력에 클라이언트 시각 `c`를 싣고, 방은 받아들인 위치를 그대로 쓰며 `ack`·`ackWall`을 적고, 스냅샷의 각 선수에 `ack`·`ackAge`(그 입력을 받은 뒤 지난 ms)를 넣는다. 클라이언트는 서버 위치를 **그 시각의 내 위치**(`ownTrail`에서 `trailAt(ack+ackAge)`)와 비교해 차이만 고친다(`jitter.js` `reconcileLagged`, 달리는 중 0.2m·멈춤 0.03m 이내는 무시). 측정: RTT 0~600ms·흔들림 30ms 모두 싱글의 97~103%(`tests/netcode-perf.test.mjs`), 실제 브라우저(지연 프록시 160/300ms)에서 3.35 m/s = 싱글과 같음. `?netsync=old`로 예전 방식을 비교할 수 있다.
+- **측정 도구** (12-15): `tools/net-probe.mjs`(배포 서버에 방을 만들어 RTT·스냅샷 간격·서버 시계 측정), `tools/lag-proxy.mjs`(로컬 WebSocket에 RTT/흔들림을 넣는 TCP 중계, `dev-server.mjs`의 `MWG_LAG_WS`와 함께), `tools/move-speed.mjs`(헤드리스 Chrome으로 실제 경기 화면을 돌려 이동 속도·셔틀 끊김 측정, `--mode single|online --task move|rally`).
 - **방 정리** (12-11): `/init`은 아직 살아 있는 방(대기·경기 중)이면 409를 돌려주고 Worker·대기열이 다른 코드로 다시 시도한다. 끝난 방을 다시 쓰면 자리·경기·결과·타이머를 모두 비운다(`reset`). Durable Object 알람: 시작 안 한 방은 10분 뒤(사람이 접속해 있는 친구 방 로비는 최대 30분), 끝난 방은 5분 뒤 저장소·메모리를 지운다. 경기 중인 방은 끊지 않는다. 경기가 끝나면 끊긴 자리의 재접속 타이머도 바로 해제한다(끝난 뒤 60초 동안 `leave`가 끝난 방에 들어오던 문제).
 - **경기 중 코트 수** (12-11): 방이 시작·종료 때와 120초마다(예전 20초) 대기열 `global`에 알린다. 대기열은 300초 동안 소식이 없는 코트를 뺀다. 방마다 집중되던 보고 요청이 6분의 1이 된다.
 - **빠른 대전 매칭** (12-11): 묶은 사람을 대기열에서 잠시 빼 두고 방 `/init`과 입장권이 모두 성공해야 `matched`를 보낸다. 실패하면 같은 순서로 맨 앞에 돌려놓는다(그 사이 나간 사람은 빼고). 같은 종류의 매칭은 한 번에 하나만 돈다(같은 사람이 두 방에 묶이지 않음).
@@ -654,7 +663,8 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 | `POST /api/account/report-stencil` | `{targetAccount, targetName, roomCode, stencil, reason}` | 온라인 상대 커스텀 스텐실 신고 저장(`stencil_reports`, 10분당 10회 제한) → `{ok, id}` |
 | `GET/POST /api/account/data` | JSON(최대 32KB) | 설정·장비 저장 |
 | `POST /api/account/play` | `{match}` | 실제 시작한 경기 수 |
-| `POST /api/room/create` | `{target, doubles, name}` | `{code, ticket, ws}` |
+| `POST /api/room/create` | `{target, doubles, name, edge}` | `{code, ticket, ws}` (`edge`: 만든 사람의 진입 colo → 방 지역, 12-15) |
+| `GET /api/edge` | | `{colo}` 이 기기가 들어온 Cloudflare 지점. Vercel을 거치지 않고 Worker 주소로 직접 부른다(CORS 허용 주소만, 12-15) |
 | `POST /api/room/join` | `{code, name}` | `{code, ticket, ws}` (없음 404, 시작됨/가득 409) |
 | `GET /api/match/active` | 쿠키 | `{game}` 로그인한 계정의 진행 중 온라인 경기 `{code, ws, key, seat, away, doubles, target, quick}` 또는 `null`(다른 기기 재접속) |
 | `POST /api/match/quick` | `{mode, target, name}` | `{ticket, ws}` 대회 출전 대기열 |
@@ -719,6 +729,7 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
+| 2026-12-15 | Claude · Antigravity | 온라인 최적화 1·2차(A·B안 반영): 내 이동 속도 보정(`ack`/`ackAge`, `reconcileLagged` — 지연이 있어도 싱글과 같은 속도), 방 위치 진입 지점 기준 배치(`placement.js`, `GET /api/edge`, `X-Edge`; KT→LAX 대응), 내 타구 선행 예측(`game/online/shuttle-preview.js`, `previewBall` — 타구 직후 멈칫 제거 및 100ms 블렌딩), 서울 중계 서버 훅·템플릿(`matchSocketBase`·`SEOUL_RELAY_ORIGIN`·`server/relay/Caddyfile`·`README.md`), 측정 도구 3종. 대쉬 방식 하나만 고르기(`settings.dashMode`), 설정 문구 간소화(PC·휴대폰 따로), 로그인 실패 문구 구분(없는 아이디/비밀번호) |
 | 2026-12-14 | Codex | 솔라 파이어 글로브, 대쉬 꾸미기 5종의 상점·온라인 표시, 라켓 단독 전시와 하트 스텐실 반영 | (Claude가 이어받아 검증·문서 정리)
 | 2026-12-14 | Antigravity | 라켓 줄(거트)·줄 색상·커스텀 스텐실 & 내구도 파손 시스템(PC·모바일 공통): D1 `0015_strings_stencils.sql`(`player_strings`, `stencil_reports`), `game/rules/gear.js`(6종 줄 4스펙·12색 줄 팔레트·경량 스텐실 검증·`applyStringWear` 파손 공식), `simulation.js` 줄 스펙 미세 튜닝, `server/src/strings.js`·`accounts.js`·`room.js`·`lobby/accounts.mjs`(소모성 리거팅 `/api/account/string`, 대회·싱글 정규전 전용 내구도 차감, 온라인 상대 3D 라켓/스텐실 동기화, UGC 신고 `/api/account/report-stencil`), `racket-model.js`·`park-avatar.js`·`court.js` 3D 줄 색·스텐실 렌더링, 상점 `라켓 줄`/`줄 색`/`스텐실` 에디터 및 경기 결과 파손 원클릭 재장착·상대 스텐실 숨김/신고 UI, `tests/strings-stencils.test.mjs` 추가 |
 | 2026-12-14 | Antigravity | 대회 랭킹 시상대 프로필 메달 리본 현수형 전환(PC·모바일 공통): 고정 캐릭터(`podium-1~3.webp`) 대신 각 랭커의 선수증 메달(`pass.webp` + 상점 `.pdeco-*` 스킨)과 목걸이 리본(`ribbon.png`)·금/은/동 후광 표시 |

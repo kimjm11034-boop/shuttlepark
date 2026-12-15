@@ -16,6 +16,7 @@
 import * as T from 'three';
 import {loadMiniatures} from '/game/render/park-miniatures.js';
 import {uniformById} from '/game/rules/gear.js';
+import {learnEdge} from '/game/online/online.js';
 
 // 12-06 (user, 2nd pass): every paved path in the artwork is walkable - the walkway along the arena's left side, the
 // plaza under its steps, the riverside strip between the lawn and the railing, the lesson court, the shop front - and
@@ -431,6 +432,7 @@ export function startLive(hooks) {
       if (!res.ok) throw Error(res.status);
       const info = await res.json();
       myChannel = info.channel || 1;
+      learnEdge(info.ws);   // 12-15: which Cloudflare edge this device uses, for placing the friend rooms it makes
       const q = new URLSearchParams({t: info.ticket, device: matchMedia('(pointer:coarse)').matches ? 'touch' : 'web', rank: me.tier, points: me.points, games: me.games || 0, wins: me.wins || 0});
       ws = new WebSocket(info.ws + '?' + q);
     } catch { connecting = false; redo = false; return later(); }   // the retry reads the new identity anyway

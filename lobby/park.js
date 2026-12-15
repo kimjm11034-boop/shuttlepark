@@ -204,7 +204,7 @@ const incoming=new URLSearchParams(location.search);
 const touchCourt=document.documentElement.dataset.device==='touch';
 const STORE = touchCourt?'astra-mobile-settings':'astra-third-settings';
 if(touchCourt)document.querySelector('.stage-cap span').textContent='밀어서 돌려 보기';
-const KEY_ACTIONS = [['attack', '공격', '스매시 · 드라이브 · 푸시'], ['lift', '올리기', '클리어 · 언더'], ['place', '놓기', '드롭 · 커트 · 헤어핀'], ['dash', '대쉬', ''], ['jump', '점프', ''],
+const KEY_ACTIONS = [['attack', '공격', '스매시 · 드라이브'], ['lift', '올리기', '클리어 · 언더'], ['place', '놓기', '드롭 · 헤어핀'], ['dash', '대쉬', ''], ['jump', '점프', ''],
   ['up', '앞', '네트 쪽'], ['down', '뒤', ''], ['left', '왼쪽', ''], ['right', '오른쪽', '']];
 const DEFAULT_KEYS = {lift: 'KeyQ', attack: 'KeyW', place: 'KeyE', dash: 'ShiftLeft', jump: 'Space', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight'};
 const KEY_NAMES = {Space: 'SPACE', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L-SHIFT', ShiftRight: 'R-SHIFT', Tab: 'TAB', CapsLock: 'CAPS', Enter: 'ENTER',
@@ -1861,9 +1861,10 @@ function openSettings() {
 // 12-08 (user): the touch controls in settings are shown as small looping pictures - which control (left) and what
 // it does (right). Buttons sit where game/screen/touch-layout.js puts them: attack bottom right, lift above it, place
 // to its left, jump between. Pure SVG + CSS (park.css .touch-help), still when the phone asks for less motion.
-const TOUCH_HELP = [['move', '이동', '왼쪽 아래 원을 밀어 움직여요'], ['dash', '대쉬', '같은 방향으로 두 번 빠르게'],
-  ['attack', '공격', '스매시 · 드라이브 · 푸시'], ['lift', '올리기', '클리어 · 언더 · 롱 서브'],
-  ['place', '놓기', '드롭 · 커트 · 헤어핀 · 숏 서브'], ['jump', '점프', '높은 콕을 잡을 때']];
+// 12-15 (user: "설명이 너무 조잡하고 많아"): one short line each.
+const TOUCH_HELP = [['move', '이동', '원을 밀기'], ['dash', '대쉬', '같은 방향 2번'],
+  ['attack', '공격', '스매시 · 드라이브'], ['lift', '올리기', '클리어 · 롱 서브'],
+  ['place', '놓기', '드롭 · 숏 서브'], ['jump', '점프', '높은 콕']];
 function touchArt(k) {
   const pad = k === 'move' || k === 'dash'
     ? `<circle class="base" cx="30" cy="30" r="20"/><circle class="knob" cx="30" cy="30" r="8.5"/>${k === 'dash' ? '<path class="arrow" d="M52 30h10m-4-4 4 4-4 4"/>' : ''}`
@@ -1886,43 +1887,27 @@ function renderSettings() {
   const range = (name, label, min, max, def, fmt, step = .05) => { const v = st[name] ?? def; return `<label class="range"><span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-range="${name}" data-fmt="${fmt}"><output>${fmtVal(v, fmt)}</output></label>`; };
   // 12-08 (user): phones and the app have no keyboard - instead of the key list they get the touch controls explained
   // and the button layout editor; the storage line is said in plain words.
-  const touchSec = `<section class="set-sec touch-sec"><h3>터치 조작<small>버튼 위치는 직접 옮길 수 있어요</small></h3>
+  const touchSec = `<section class="set-sec touch-sec"><h3>터치 조작</h3>
       <ul class="touch-help">${TOUCH_HELP.map(([k, name, text]) => `<li class="tc-${k}">${touchArt(k)}<b>${name}</b><span>${text}</span></li>`).join('')}</ul>
-      <p class="touch-tip"><b>타이밍 원 & 파워 스매시:</b> 셔틀에 맞춰 줄어드는 원이 타점에 맞을 때 치면 <b>Perfect</b> 판정과 함께 파워 게이지가 차오르며, 가득 차면 강력한 파워 스매시가 나갑니다.</p>
-      <button type="button" class="touch-edit" data-touch-edit>터치 버튼 위치 설정</button></section>`;
-  const pcGuideSec = `<section class="set-sec pc-guide-sec"><h3>조작법 안내<small>셔틀 높이·위치에 따라 샷이 자동 결정됩니다</small></h3>
-      <div class="pc-guide-grid">
-        <div class="pc-guide-card"><b>이동 · 대쉬 · 점프</b>
-          <ul class="pc-guide-list">
-            <li><kbd>${esc(keyLabel(k.up))}${esc(keyLabel(k.down))}${esc(keyLabel(k.left))}${esc(keyLabel(k.right))}</kbd><span>코트 8방향 이동 및 코스 조준</span></li>
-            <li><kbd>${esc(keyLabel(k.dash))}</kbd><span>순간 대쉬 (같은 방향키 두 번 가능 · 앞 런지 / 좌우 사이드 스텝)</span></li>
-            <li><kbd>${esc(keyLabel(k.jump))}</kbd><span>점프 · 높은 셔틀을 점프 스매시로 타격</span></li>
-          </ul>
-        </div>
-        <div class="pc-guide-card"><b>3키 상황별 샷</b>
-          <ul class="pc-guide-list">
-            <li><kbd class="shot">${esc(keyLabel(k.attack))}</kbd><span><em>공격</em> — 머리 위 스매시 · 가슴 드라이브 · 네트 앞 푸시 · 롱 서브</span></li>
-            <li><kbd class="shot">${esc(keyLabel(k.lift))}</kbd><span><em>올리기</em> — 머리 위 클리어 · 낮은 공 언더 · 롱 서브</span></li>
-            <li><kbd class="shot">${esc(keyLabel(k.place))}</kbd><span><em>놓기</em> — 뒤 드롭 · 중간 커트 · 네트 앞 헤어핀(←/→ 크로스) · 쇼트 서브</span></li>
-          </ul>
-        </div>
-        <div class="pc-guide-card full"><b>타구 타이밍 & 파워 스매시</b>
-          <ul class="pc-guide-list">
-            <li><kbd>TIP</kbd><span>셔틀에 맞춰 줄어드는 <em>타이밍 원</em>이 타점에 겹칠 때 치면 <em>Perfect</em> 판정과 함께 파워 게이지가 쌓입니다. 게이지가 가득 찼을 때 스매시하면 <em>파워 스매시</em>가 발동합니다.</span></li>
-          </ul>
-        </div>
-      </div></section>`;
-  const serveRow = range('serveWait', '상대 서브 시작 시간', 1, 6, 3.5, 's', .5);
-  const perfRow = `<label class="perf-toggle"><span>성능 모드 (애니메이션 간소화)<small>멀티탭 PC·저사양 폰에서 문 열림 영상·날씨·블러를 줄여 부드럽게 실행합니다</small></span><input type="checkbox" data-perf-mode ${st.perfMode ? 'checked' : ''}></label>`;
+      <p class="touch-tip">원이 줄어 셔틀과 겹칠 때 치면 <b>Perfect</b> · 게이지가 차면 <b>파워 스매시</b></p>
+      <button type="button" class="touch-edit" data-touch-edit>버튼 위치 바꾸기</button></section>`;
+  // 12-15 (user): the three guide cards became one line - the key list above already names every shot.
+  const pcGuideSec = `<p class="touch-tip pc-tip">샷은 셔틀 높이·위치로 자동 결정 · 원이 셔틀과 겹칠 때 치면 <b>Perfect</b> · 게이지가 차면 <b>파워 스매시</b></p>`;
+  const dashMode = st.dashMode === 'tap' ? 'tap' : 'key';
+  const dashRow = `<div class="dash-mode"><span>대쉬</span><div class="seg" role="group" aria-label="대쉬 방식">${[['key', `${esc(keyLabel(k.dash))} 키`], ['tap', '방향키 2번']].map(([v, t]) => `<button type="button" data-dash-mode="${v}" aria-pressed="${dashMode === v}">${t}</button>`).join('')}</div></div>`;
+  const serveRow = range('serveWait', '상대 서브 대기', 1, 6, 3.5, 's', .5);
+  const perfRow = `<label class="perf-toggle"><span>성능 모드<small>효과를 줄여 느린 기기에서 부드럽게</small></span><input type="checkbox" data-perf-mode ${st.perfMode ? 'checked' : ''}></label>`;
+  // 12-15: online matches always run at the server's own speed, so the speed slider says it is for solo play.
+  const gameSec = `<section class="set-sec"><h3>게임</h3>${range('volume', '타구 음량', 0, 1, .8, '%')}${range('pace', '게임 속도 (혼자 하기)', .6, 1, .75, '%')}${serveRow}${perfRow}</section>`;
   $('set-body').innerHTML = touchCourt ? `${touchSec}
-    <section class="set-sec"><h3>게임</h3>${range('volume', '타구 음량', 0, 1, .8, '%')}${range('pace', '게임 속도', .6, 1, .75, '%')}${serveRow}${perfRow}</section>
-    <div class="set-foot"><span>설정은 이 기기에 저장되고, 로그인하면 계정에도 함께 저장됩니다.</span></div>` : `
-    <section class="set-sec"><h3>키 설정<small>칸을 누르고 바꿀 키를 누르세요 · 겹치면 서로 바뀜</small></h3>
-      <div class="keymap">${acts.map(([a, n, sub]) => `<div class="kb${['attack', 'lift', 'place'].includes(a) ? ' shot' : ''}"><span>${n}${sub ? `<small>${sub}</small>` : ''}</span><button data-bind-key="${a}" class="${rebinding === a ? 'listening' : ''}">${rebinding === a ? '키 입력…' : esc(keyLabel(k[a]))}</button></div>`).join('')}</div>
-      <p class="key-note${keyNote ? ' warn' : ''}">${keyNote || '경기 화면의 설정과 같은 곳에 저장됩니다. 로비에서 바꾸면 경기에도 바로 적용됩니다.'}</p></section>
-    ${pcGuideSec}
-    <section class="set-sec"><h3>게임</h3>${range('volume', '타구 음량', 0, 1, .8, '%')}${range('pace', '게임 속도', .6, 1, .75, '%')}${serveRow}${perfRow}</section>
-    <div class="set-foot"><span>저장 위치: <code>${STORE}</code> (계정 동기화 대상)</span><button data-reset>기본 키로 되돌리기</button></div>`;
+    ${gameSec}
+    <div class="set-foot"><span>로그인하면 계정에도 저장돼요</span></div>` : `
+    <section class="set-sec"><h3>키 설정<small>칸을 누르고 새 키 입력</small></h3>
+      <div class="keymap">${acts.map(([a, n, sub]) => `<div class="kb${['attack', 'lift', 'place'].includes(a) ? ' shot' : ''}${a === 'dash' && dashMode === 'tap' ? ' off' : ''}"><span>${n}${sub ? `<small>${sub}</small>` : ''}</span><button data-bind-key="${a}" class="${rebinding === a ? 'listening' : ''}">${rebinding === a ? '키 입력…' : esc(keyLabel(k[a]))}</button></div>`).join('')}</div>
+      ${dashRow}
+      ${keyNote ? `<p class="key-note warn">${keyNote}</p>` : ''}${pcGuideSec}</section>
+    ${gameSec}
+    <div class="set-foot"><span>로그인하면 계정에도 저장돼요</span><button data-reset>기본 키로</button></div>`;
   const links=document.createElement('nav');links.id='account-links';links.setAttribute('aria-label','계정 및 게임 정보');
   const sc = getSocialCounts?.() || { incoming: 0, alerts: 0 };
   const linkList = [...(touchCourt && user ? [['profile','계정 관리']] : []), ['achievements','도전과제'],
@@ -1957,6 +1942,7 @@ function renderSettings() {
     writeSettings({perfMode: perfToggle.checked});
     toast(perfToggle.checked ? '성능 모드를 켰습니다 (애니메이션 간소화)' : '성능 모드를 껐습니다', 2000);
   };
+  for (const b of $('set-body').querySelectorAll('[data-dash-mode]')) b.onclick = () => { writeSettings({dashMode: b.dataset.dashMode}); renderSettings(); };
   const reset = $('set-body').querySelector('[data-reset]');
   if (reset) reset.onclick = () => { writeSettings({keys: {}}); rebinding = null; keyNote = '기본 키로 되돌렸습니다.'; renderSettings(); };
 }
@@ -2002,7 +1988,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { rebinding = null; renderSettings(); return; }
   const store = 'keys', k = keymap(), next = {...(readSettings()[store] || {})};
   const clash = Object.entries(k).find(([a, c]) => c === e.code && a !== rebinding)?.[0];
-  if (clash) { next[clash] = k[rebinding]; keyNote = `${keyLabel(e.code)} 키는 '${(KEY_ACTIONS.find(x => x[0] === clash))[1]}'에서 쓰던 키라 서로 바꿨습니다.`; } else keyNote = '';
+  if (clash) { next[clash] = k[rebinding]; keyNote = `'${(KEY_ACTIONS.find(x => x[0] === clash))[1]}' 키와 서로 바꿨어요.`; } else keyNote = '';
   next[rebinding] = e.code; writeSettings({[store]: next}); rebinding = null; renderSettings();
 }, true);
 

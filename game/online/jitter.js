@@ -45,3 +45,24 @@ export function reconcilePosition(local, auth, dt, moving) {
   const k = 1 - Math.exp(-dt * 2.5);
   return { x: local.x + dx * k, y: local.y + dy * k };
 }
+
+// Lag-aware reconciliation (12-15, user: "멀티에서 선수 이동 속도가 싱글만큼 안 나옴"). The room's position for me is
+// my own position from about one round trip ago, so comparing it with where I am NOW reads as "I am ahead" whenever I
+// run, and pulling me back cost 21% of the speed at 160 ms and 35% at 300 ms (tests/netcode-perf.test.mjs). Compare it
+// with where I was then (`past`, from my own trail) instead: the error is only real disagreement (a rejected move, a
+// collision), and that is what gets corrected - slowly while moving, faster once stopped. A correction is spread over
+// time (exponential), so with the error repeating until the next snapshot it never overshoots.
+export const LAG_DEADZONE_MOVING = 0.2, LAG_DEADZONE_STOPPED = 0.03;
+export function reconcileLagged(local, auth, past, dt, moving) {
+  const ex = auth.x - past.x, ey = auth.y - past.y, err = Math.hypot(ex, ey);
+  if (!Number.isFinite(err) || err <= (moving ? LAG_DEADZONE_MOVING : LAG_DEADZONE_STOPPED)) return local;
+  const k = 1 - Math.exp(-dt * (moving ? 2.5 : 6));
+  return {x: local.x + ex * k, y: local.y + ey * k};
+}
+// The local position at `when` (performance.now ms) from a trail of {t, x, y}, oldest first.
+export function trailAt(trail, when) {
+  if (!trail.length) return null;
+  let i = trail.length - 1;
+  while (i > 0 && trail[i].t > when) i--;
+  return trail[i];
+}

@@ -293,9 +293,13 @@ export class Room {
         const tx = Math.max(-edge, Math.min(edge, m.px));
         const ty = sd * Math.max(.35, Math.min(this.settings.length * .5 + .43, sd * m.py));
         if (Math.hypot(m.px - q.x, m.py - q.y) <= limit && this.pathOk(p, q, tx, ty, s.time, boost)) {
-          const blend = 1 - Math.exp(-Math.min(since, .1) * 9);
-          q.x += (tx - q.x) * blend;
-          q.y += (ty - q.y) * blend;
+          // 12-15 (lag-aware reconciliation): a plausible position is taken whole (was a 59% blend per message, which
+          // kept the room's copy of a running player behind it) and acknowledged: `ack` = the client's clock when it
+          // sent this position, `ackAge` (in the snapshot) = how long the room has moved the player on since. The
+          // client compares the room's position with its own position at ack + ackAge - the same moment - so only real
+          // disagreement is corrected, whatever the round trip (game/online/jitter.js reconcileLagged).
+          q.x = tx; q.y = ty;
+          if (Number.isFinite(m.c)) { q.ack = Math.round(m.c); q.ackWall = wall; }
         }
       }
       p.posAt = wall;
@@ -489,7 +493,12 @@ export class Room {
     let humans = null;
     if (s.plan) { humans = {}; if (s.plan.humans) for (const k of Object.keys(s.plan.humans)) humans[k] = pick(s.plan.humans[k], PLAN_KEYS); }
     const players = new Array(s.players.length);
-    for (let i = 0; i < players.length; i++) players[i] = pick(s.players[i], PLAYER_KEYS);
+    const wallNow = Date.now();
+    for (let i = 0; i < players.length; i++) {
+      players[i] = pick(s.players[i], PLAYER_KEYS);
+      const q = s.players[i];
+      if (q && q.ackWall) { players[i].ack = q.ack; players[i].ackAge = wallNow - q.ackWall; }
+    }
     return {phase: s.phase, time: r4(s.time), score: r4(s.score), server: s.server, receiver: s.receiver, last: r4(s.last), rally: r4(s.rally),
       serviceFlight: r4(s.serviceFlight), deadline: r4(s.deadline), event: r4(s.event),
       ball: s.ball ? pick(s.ball, BALL_KEYS) : null,

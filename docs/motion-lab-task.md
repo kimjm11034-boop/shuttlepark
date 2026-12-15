@@ -2738,3 +2738,17 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - PC·모바일 기능 점검(사용자 요청): 상점·로비·설정의 게임 항목은 양쪽 동일, 설정 조작 항목은 기기별 디자인. 차이 1건 - 모바일 비로그인은 랭킹 진입 버튼이 없음(#ranking-open이 pc-only). 사용자 결정 2026-12-14: B안 "그냥 둔다"(변경 없음).
 - 표기 통일(사용자 결정 2026-12-14 "대쉬로 통일"): 화면 문구의 "대시"를 모두 "대쉬"로 - game/guide/guide.js, game/screen/match.js(키 설정 이름·하단 안내), lobby/park.js(키 설정·터치 도움말·PC 조작법). npm run check 223/223 통과.
 - 배포(사용자 "B안으로 그냥 냅두고 대쉬로 통일하고 배포해"): Worker mwg-server 먼저 배포(버전 432436aa-47ff-4a1d-8b19-ac53f0f64ab6), `cb38a8b`를 main과 staging에 push(둘 다 fast-forward, staging도 main과 같아져 테스트 앱 밀림 해소). main 작업 사본의 미커밋 Codex 메모 3줄은 커밋에 옮겨진 것을 확인 후 되돌림. Vercel 반영 - shuttlepark·badminton-web-game 즉시, staging 약 30 s. 세 주소 모두 park.js에 "대쉬" 8곳·"대시" 0곳, gear.js note "기본 대쉬". 운영 모바일(360×748 터치) 비로그인 상점 기타 → 대쉬 효과 탭 미리보기 재생 확인. 운영에서 실제 대쉬 효과 장착 경기·온라인 2인 확인은 안 함(테스트 계정으로 운영 구매 안 함). writer: Claude.
+
+### 2026-12-15 · 캐릭터 연출 배포 복구 확인 (Codex)
+- 기준선은 캐릭터 연출 cb38a8b와 Claude의 배포 인계 fb13a35. 운영 /api/health의 ok, 솔라·대쉬 모듈 응답, origin/main·staging의 fb13a35 일치를 확인했다.
+- 로컬로 격리한 Wrangler/D1에 마이그레이션을 적용하고 일반 QA 계정으로 에어로 윈드 컷을 구매했다. 두 클라이언트가 복식 친구 방에 접속해 AI로 빈 좌석을 채우고, 서브 후 랠리에서 장착자가 대쉬했다. 상대편 Chromium의 경기 iframe이 dashFx 1건을 받고 실제 효과 캔버스에서 4회 stroke한 것을 확인했다. 명령 node .cache/check-two-dash.mjs (gurnard), 종료 0.
+- 이전 시험은 독립 경기 페이지로 접근해 접수 버튼을 찾지 못했고, 다음 시험은 테스트 소켓의 연결 유지 입력이 없어 대기 시간이 초과됐다. 실제 로비 접수 경로와 주기적 ping을 쓰는 최종 시험이 통과했다. 이번 작업의 writer는 Codex. 변경 파일은 이 인계 기록뿐이며 게임 코드 수정이나 재배포는 필요하지 않았다. 운영 계정 금화 결제 및 실제 휴대폰 2대 시험은 수행하지 않았다. 승인 범위 완료.
+
+### 2026-12-16 · 온라인 최적화(이동 속도 보정·방 위치 배치·A안 셔틀 선행 예측·B안 서울 중계 훅), 대쉬 단일화·설정 간소화·로그인 문구 분리 및 배포 (Claude → Antigravity 이어받기)
+- 기준선: `fb13a35` + Claude 로컬 미커밋 작업(지연 인식 이동 보정 `ack`/`ackAge`·`reconcileLagged`, 엣지 기준 방 배치 `placement.js`·`GET /api/edge`, 대쉬 단일 방식 선택 `settings.dashMode`, PC/모바일 설정 간소화, 로그인 실패 문구 분리) + 23:54~23:55 A안(`game/online/shuttle-preview.js`)·B안 중계 훅(`matchSocketBase`·`SEOUL_RELAY_ORIGIN`·`server/relay/Caddyfile`).
+- 보강: `shuttle-preview.js` 바닥 하한(`z >= 0.05`) 추가, `queue.js`에서 `SEOUL_RELAY_ORIGIN` 설정 시 `apac` 고정 일치, `.gitignore`에 `server/relay/` 추적 허용 및 `server/relay/README.md` 작성, `docs/DEVELOPER_GUIDE.md`·`docs/SYSTEMS.md` 갱신.
+- 검증:
+  - `npm run check`: 마이그레이션 15건 OK, 단위 테스트 230/230 통과, `tools/build-playtest.mjs` 빌드 및 `shuttle-preview.js` 포함 확인.
+  - 로컬 Worker(8797) + 지연 프록시(8798) + 실제 헤드리스 Chrome(`tools/move-speed.mjs --mode online --task rally`): RTT 300ms(±20ms) `jumpFrames=0`, `jumpsAfterMyHit=0`, `myShots=6`; RTT 160ms(±15ms) `jumpPer100=0.41%`, `frozenPer100=0.9%`(초기 일시정지 프레임 포함), `myShots=5`.
+  - Worker `mwg-server` 배포 완료: Version ID `ab9f64bc-bb9e-42ad-b011-95ea45976faa`.
+- 제한·다음 단계(B안 방법 2): 로컬 PC에 서울 리전 클라우드 VM CLI/SSH 키/별도 통신사 기기가 없어 VM 프로비저닝과 통신사별(SKT·LG U+) 실측은 미수행. 사용자 승인·VM 준비 후 `server/relay/Caddyfile` 배치 및 `SEOUL_RELAY_ORIGIN` 설정으로 전환 가능. writer: Antigravity.

@@ -7,8 +7,9 @@ import {createCourt} from '../render/court.js';
 import {career,recordResult,tiers,PROMOTE_POINTS,promotionMatch,selectable} from '../rules/ranks.js';
 import {applyLadder} from '../rules/ladder.js';
 import {clamp,integrate} from '../rules/physics.js';
+import {startPreview,previewBall} from '../online/shuttle-preview.js';
 import {connectOnline,findMatch,toCourt} from '../online/online.js';
-import {interpDelay,reconcilePosition} from '../online/jitter.js';
+import {interpDelay,reconcilePosition,reconcileLagged,trailAt} from '../online/jitter.js';
 import {queueSync} from '../../lobby/sync.js';
 import {gearStats,smashEffectById,DASH_EFFECTS} from '../rules/gear.js';
 import {gearEffect} from '../rules/simulation.js';
@@ -66,7 +67,10 @@ function keyLabel(code){
  const m=/^(?:Key|Digit)(.)$/.exec(code);if(m)return m[1];
  const n=/^Numpad(.+)$/.exec(code);return n?'NUM '+n[1]:code;
 }
-const keyLabels=()=>Object.fromEntries(Object.entries(keymap()).map(([a,c])=>[a,keyLabel(c)]));
+// 12-15 (user): dash comes from ONE input, chosen in settings - the dash key ('key', default) or the same arrow twice
+// ('tap'). Both at once made careful footwork dash by accident. Phones keep their one way (stick pushed twice).
+const dashByTap=()=>settings.dashMode==='tap';
+const keyLabels=()=>{const L=Object.fromEntries(Object.entries(keymap()).map(([a,c])=>[a,keyLabel(c)]));if(dashByTap())L.dash='방향키 2번';return L;};
 const shotFor=code=>{const k=keymap();return SHOT_ACTIONS.find(a=>k[a]===code)??null;};
 function moveKeys(){const k=keymap();return {up:[k.up],down:[k.down],left:[k.left],right:[k.right]};}
 const jumpKey=()=>keymap().jump,dashKey=()=>keymap().dash;
@@ -130,7 +134,7 @@ if(embeddedPark){
    try{
     const saved=JSON.parse(localStorage.getItem(STORE)||'{}');
     settings.touchLayout=saved.touchLayout||{};if(mobile)layoutTouch();
-    for(const k of ['control','keys','mouseKeys'])if(saved[k]!=null)settings[k]=saved[k];
+    for(const k of ['control','keys','mouseKeys','dashMode'])if(saved[k]!=null)settings[k]=saved[k];
     for(const [k,,lo,hi] of controls)if(Number.isFinite(saved[k])&&['volume','pace','serveWait','sensitivity','swingLook'].includes(k))updateSettings(k,clamp(saved[k],lo,hi));
     if($('control'))$('control').value=settings.control;controlLabels();keyPanel();$('guides').innerHTML=thirdGuide({mobile,keyboard:keyboardMode(),keys:keyLabels()});
    }catch{}
@@ -178,6 +182,10 @@ function clearResume(){releaseMatchLock?.();releaseMatchLock=null;if(replacedEls
 addEventListener('pagehide',()=>saveResume());
 // Leaving on purpose (the park closes the match): give the seat up at once instead of leaving it to the AI for 60 s.
 window.mintonLeave=()=>{clearResume();if(net&&!net.ended){net.ended=true;net.close();}};
+// 12-15 (netcode measurements, tools/net-probe.mjs and the lag tests): ?probe=1 lets a test read my player as drawn;
+// ?netsync=old keeps the pre-12-15 reconciliation for A/B runs. Off for everyone else.
+if(query.get('probe')==='1')window.__mintonProbe=()=>({x:s.players[0].x,y:s.players[0].y,phase:s.phase,time:s.time,paused,menu:menu.open,pace:settings.pace,speed:Math.hypot(s.players[0].vx||0,s.players[0].vy||0),ball:(online?shownBall:s.ball),shot:s.lastShot?.seq??null,shooter:s.lastShot?.id??null,rtt:net?.rtt??null,online:!!net});
+const oldNetSync=query.get('netsync')==='old';
 const netHistory=[];
 // 12-06 (user): in an online match the score plate names the players - my nickname / my partner's on the first
 // line, the opponents' on the second (one name each in singles). Seats nobody holds are played by the AI.
@@ -210,6 +218,7 @@ settings.crowd??='on';$('crowd').value=settings.crowd;$('crowd').onchange=()=>{s
 settings.control='keyboard';   // 12-06: keyboard only (any saved 'mouse' choice is ignored)
 // Saved bindings per scheme; bindings of actions that no longer exist (the six shot keys before 12-03) are dropped.
 try{const saved=JSON.parse(localStorage.getItem(STORE)||'{}');for(const [store,defaults] of [['keys',DEFAULT_KEYS]])if(saved[store]&&typeof saved[store]==='object')settings[store]=Object.fromEntries(Object.entries(saved[store]).filter(([a,c])=>a in defaults&&typeof c==='string'&&c&&c!=='Escape'&&c.length<24));}catch{}
+try{const saved=JSON.parse(localStorage.getItem(STORE)||'{}');if(['key','tap'].includes(saved.dashMode))settings.dashMode=saved.dashMode;}catch{}
 // Key settings (설정 → 키 설정), for both control schemes (mouse: movement, dash and jump).
 let rebinding=null;
 function keyPanel(){
@@ -217,7 +226,8 @@ function keyPanel(){
  if(!box){const anchor=$('control')?.closest('label');if(!anchor)return;box=document.createElement('div');box.id='keybinds';anchor.after(box);}
  box.hidden=mobile;if(box.hidden){rebinding=null;return;}
  const k=keymap();
- box.innerHTML='<h3>키 설정 <small>칸을 누른 뒤 바꿀 키를 누르세요</small></h3><div class="kb-grid">'+KEY_ACTIONS.map(([a,n])=>`<span>${n}</span><button type="button" data-action="${a}" class="${rebinding===a?'listening':''}">${rebinding===a?'키를 누르세요…':escHtml(keyLabel(k[a]))}</button>`).join('')+'</div><button type="button" class="kb-reset">기본 키로 되돌리기</button>';
+ box.innerHTML='<h3>키 설정 <small>칸을 누른 뒤 바꿀 키를 누르세요</small></h3><div class="kb-grid">'+KEY_ACTIONS.map(([a,n])=>`<span>${n}</span><button type="button" data-action="${a}" class="${rebinding===a?'listening':''}">${rebinding===a?'키를 누르세요…':escHtml(keyLabel(k[a]))}</button>`).join('')+'</div><label class="kb-dash">대쉬 방식 <select data-dash-mode><option value="key">대쉬 키</option><option value="tap">방향키 2번</option></select></label><button type="button" class="kb-reset">기본 키로 되돌리기</button>';
+ const dm=box.querySelector('[data-dash-mode]');dm.value=dashByTap()?'tap':'key';dm.onchange=()=>{settings.dashMode=dm.value;lastTap.t=-Infinity;afterKeys();};
  for(const b of box.querySelectorAll('[data-action]'))b.onclick=()=>{rebinding=rebinding===b.dataset.action?null:b.dataset.action;keyPanel();box.querySelector('.listening')?.focus();};
  box.querySelector('.kb-reset').onclick=()=>{settings[keyStore()]={};rebinding=null;afterKeys();};
 }
@@ -402,7 +412,10 @@ if(online){
    status('');saveResume();if(court){notifyPark('ready');if(!embeddedPark&&!matchId)begin(true);}
   },
   state(st){
-   if(netState&&(st.phase!==netState.phase||st.time<=netState.time||st.server!==netState.server))netHistory.length=0;
+   if(netState&&(st.phase!==netState.phase||st.time<=netState.time||st.server!==netState.server)){
+    netHistory.length=0;
+    if(st.phase==='point'||st.phase==='serve'||st.time<netState.time){ownHit=null;shownBall=null;ownTrail.length=0;}
+   }
    netHistory.push(st);if(netHistory.length>20)netHistory.shift();
    netState=st;netAt=performance.now();
    // Clock offset seen by this packet (match time minus my clock); late packets give smaller values. See onlineStep.
@@ -935,17 +948,17 @@ window.addEventListener('keydown',e=>{
  const shot=keyboardMode()?shotFor(e.code):null;
  if(shot){e.preventDefault();if(!e.repeat)keyboardShot(shot);return;}
  const mk=moveKeys(),moveCodes=Object.values(mk).flat();
- if(e.code===dashKey()){e.preventDefault();if(!e.repeat)dashNow();return;}
+ if(e.code===dashKey()&&!dashByTap()){e.preventDefault();if(!e.repeat)dashNow();return;}
  if(!moveCodes.includes(e.code)&&e.code!==jumpKey())return;
  e.preventDefault();if(e.code===jumpKey()){if(!e.repeat){if(online)net?.send({t:'jump'});else game.jump();}}else{
-  // Dash (12-01): the same direction key twice within 0.26 s.
-  if(!e.repeat){const now=performance.now();if(lastTap.code===e.code&&now-lastTap.t<260)startDash({up:{x:0,y:1},down:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[Object.keys(mk).find(a=>mk[a].includes(e.code))]);lastTap={code:e.code,t:now};}
+  // Dash (12-01): the same direction key twice within 0.26 s - only when that is the chosen dash input (12-15).
+  if(!e.repeat&&dashByTap()){const now=performance.now();if(lastTap.code===e.code&&now-lastTap.t<260)startDash({up:{x:0,y:1},down:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[Object.keys(mk).find(a=>mk[a].includes(e.code))]);lastTap={code:e.code,t:now};}
   keys.add(e.code);if(!e.repeat)arrowDown.set(e.code,performance.now());
   // Arrow just after the shot key: re-aim the stroke that is about to land (simulation aimShot). That arrow is an aim
   // only - it does not move the player until it is released.
   if(keyboardMode()&&!e.repeat){const km=keymap(),lane=e.code===km.left?-1:e.code===km.right?1:e.code===km.up?0:null;
    if(lane!==null){lastArrow={lane,t:performance.now()};if(performance.now()-shotPressedAt<AIM_MS){aimKeys.add(e.code);
-    if(online){if(netSwing){netSwing.body.force.aim=lane;sendNetSwing();}else net?.send({t:'aim',lane});}else game.aimShot(0,lane);}}}
+    if(online){if(netSwing){netSwing.body.force.aim=lane;if(ownHit&&!ownHit.flight)ownHit.aim=lane;sendNetSwing();}else net?.send({t:'aim',lane});}else game.aimShot(0,lane);}}}
  }
 });
 window.addEventListener('keyup',e=>{keys.delete(e.code);aimKeys.delete(e.code);arrowDown.delete(e.code);});
@@ -1228,11 +1241,14 @@ function onlineSwing(hand,body,type,waitForAim=false){
  if(!net||!['serve','rally'].includes(s.phase))return;
  if(netSwing)sendNetSwing();
  netSwing={hand,body,at:s.time,timer:null};
- // My stroke is about to meet the shuttle: hold the shown shuttle on the strings from the contact until the room's
- // stroke comes back (about one round trip), then ease it onto the real path - instead of letting it fly on past
- // the racket and jump (12-07, users: online felt delayed).
- const c=s.plan?.actor===0&&s.phase==='rally'?s.plan.human:null;
- if(c&&Math.abs(c.at-s.time)<.2)ownHit={seq:s.lastShot?.seq,contact:Math.max(s.time,c.at),pos:null,until:performance.now()+Math.min(320,(net.rtt??120)+90),from:null,fromAt:0};
+ const serving=s.phase==='serve' && s.server===0;
+ const c=s.phase==='rally' && s.plan?.human;
+ const me=s.players[0];
+ if(!ownHit && (serving || (c && Math.abs(c.at-s.time)<.2 && Math.hypot(me.x-c.x,me.y-c.y)<1.55))){
+  const aim=body.force?.aim??0;
+  const stroke=body.force?.auto?keyStroke(type,aim):type;
+  ownHit=startPreview(s.lastShot?.seq,serving?s.time:Math.max(s.time,c.at),stroke,aim,performance.now(),net.rtt??120);
+ }
  if(waitForAim&&body.force)netSwing.timer=setTimeout(sendNetSwing,NET_AIM_HOLD);else sendNetSwing();
  // Show the swing at once; my own racket keeps this local timing (the server's copy is not applied to it).
  const p=s.players[0],h=s.plan?.human;Object.assign(p,{swing:s.time,strikeAt:s.time+.065,hand,shot:type??p.shot,hit:h?{x:h.x,y:h.y,z:h.z}:null});
@@ -1242,7 +1258,9 @@ function sendNetSwing(){
  const m=netSwing;if(!m)return;netSwing=null;clearTimeout(m.timer);
  net?.send({t:'swing',hand:m.hand,...m.body,at:m.at});
 }
-let ownHit=null;const netOffsets=[];
+let ownHit=null,shownBall=null;const netOffsets=[];
+// 12-15: where my player was on this screen over the last 2 s ({t: performance.now(), x, y}), for reconcileLagged.
+const ownTrail=[];
 const OWN_LOCAL=['x','y','vx','vy','swing','strikeAt','hand','shot','hit'];
 function onlineStep(dt){
  if(!onlineStarted||!netState)return;
@@ -1299,21 +1317,11 @@ function onlineStep(dt){
    // 12-07 (bad Wi-Fi tests): the shuttle keeps flying on its own physics for up to 0.45 s without news (was 0.25 s,
    // after which it stopped in the air and jumped when the late snapshots arrived).
    let left=clamp(netClock-sampleTime,0,.45);while(left>1e-6){const h=Math.min(1/120,left);integrate(b,h);left-=h;}}
-  if(ownHit){
-   // Held on the strings from the contact until the room's stroke arrives (at most HOLD_MS); then - hit or miss - the
-   // shown shuttle eases from where it was held onto the real path over BLEND_MS instead of jumping.
-   const now=performance.now(),HOLD_MS=120,BLEND_MS=110,mine=st.lastShot&&st.lastShot.seq!==ownHit.seq&&st.lastShot.id===0;
-   if(!ownHit.from&&s.time>=ownHit.contact){
-    // Held where it is shown at the contact moment (the plan's contact point can be off from the drawn path).
-    if(ownHit.heldAt==null){ownHit.heldAt=now;ownHit.pos={x:b.x,y:b.y,z:b.z};}
-    if(mine||now-ownHit.heldAt>HOLD_MS||s.phase!=='rally'){ownHit.from={...ownHit.pos};ownHit.fromAt=now;}
-    else Object.assign(b,ownHit.pos);
-   }else if(!ownHit.from&&(mine||now>ownHit.until))ownHit=null;
-   if(ownHit?.from){const k=Math.min(1,(now-ownHit.fromAt)/BLEND_MS),e=k*k*(3-2*k);
-    for(const a of ['x','y','z'])b[a]=ownHit.from[a]+(b[a]-ownHit.from[a])*e;if(k>=1)ownHit=null;}
-  }
+  if(!['rally','serve'].includes(s.phase))ownHit=null;
+  shownBall=previewBall(ownHit,b,st.lastShot?.seq,s.time,performance.now());
+  if(ownHit?.done)ownHit=null;
   s.ball=b;
- }else s.ball=null;
+ }else {s.ball=null;shownBall=null;ownHit=null;}
  // E-3 (12-12): Adaptive interpolation buffer driven by measured snapshot jitter (32ms on clean links -> up to 110ms on jittery links).
  const targetInterp=interpDelay(net?.jitter??0);
  netInterp+=(targetInterp-netInterp)*Math.min(1,dt*3);
@@ -1340,7 +1348,11 @@ function onlineStep(dt){
   // E-3: smooth reconciliation both when stopped (fast settle) and while moving with moderate drift (0.25..1.6m).
   const authoritative=st.players[0];
   const moving=Boolean(inp.x||inp.y||Math.hypot(authoritative.vx||0,authoritative.vy||0)>=.05);
-  const rec=reconcilePosition(me,authoritative,dt,moving);
+  // 12-15: the room tells which of my positions it last took (ack, my clock) and how long it has moved me on since
+  // (ackAge): compare with where I was at that same moment, not where I am now (that cost 21-35% of the running
+  // speed at 160-300 ms). Rooms from before this change send no ack: the old comparison.
+  const past=!oldNetSync&&Number.isFinite(authoritative.ack)?trailAt(ownTrail,authoritative.ack+(authoritative.ackAge||0)):null;
+  const rec=past?reconcileLagged(me,authoritative,past,dt,moving):reconcilePosition(me,authoritative,dt,moving);
   me.x=rec.x;me.y=rec.y;
   const elapsed=Math.max(.0001,dt*pace);
   me.vx=(me.x-beforeX)/elapsed;me.vy=(me.y-beforeY)/elapsed;
@@ -1351,7 +1363,8 @@ function onlineStep(dt){
  // this is about a third of the requests per game; the room moves me with the last input in between, as before.
  const mv=paused?{x:0,y:0,boost:1}:inp,key=Math.round(mv.x*20)+','+Math.round(mv.y*20)+','+Math.round((mv.boost??1)*10);
  // A key change goes out at once; a phone's stick, which moves a little every frame, at most every 33 ms.
- if((key!==lastInputKey&&now-lastInputSent>(mobile?33:0))||now-lastInputSent>100){lastInputSent=now;lastInputKey=key;const at=toCourt({x:me.x,y:me.y},net.seat);net?.send({t:'input',...toCourt(mv,net.seat),px:at.x,py:at.y});}
+ ownTrail.push({t:now,x:me.x,y:me.y});while(ownTrail.length>2&&now-ownTrail[0].t>2000)ownTrail.shift();
+ if((key!==lastInputKey&&now-lastInputSent>(mobile?33:0))||now-lastInputSent>100){lastInputSent=now;lastInputKey=key;const at=toCourt({x:me.x,y:me.y},net.seat);net?.send({t:'input',...toCourt(mv,net.seat),px:at.x,py:at.y,c:Math.round(now)});}
 }
 // Draw between the two fixed simulation ticks, including on a high-refresh screen at slow match pace.
 // E-2 (12-12): reuse pre-allocated pose/player/ball objects instead of allocating 6+ objects per frame.
@@ -1368,7 +1381,8 @@ function captureTick(){
  if(s.ball){prevBallBuf.x=s.ball.x;prevBallBuf.y=s.ball.y;prevBallBuf.z=s.ball.z;hasPrevBall=true;}else hasPrevBall=false;
 }
 function renderedState(){
- if(online||paused||previousTick==null||previousPhase!==s.phase||Math.abs(s.time-previousTick-1/120)>1e-6)return s;
+ if(online)return shownBall&&s.ball?Object.assign(renderPose,s,{ball:shownBall}):s;
+ if(paused||previousTick==null||previousPhase!==s.phase||Math.abs(s.time-previousTick-1/120)>1e-6)return s;
  const fraction=clamp(acc*120,0,1);
  for(let i=0;i<s.players.length;i++){
   const p=s.players[i],old=previousFeet[i],dst=renderPlayers[i];
