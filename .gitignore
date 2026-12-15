@@ -157,3 +157,6 @@ __pycache__/
 /app/android/app/src/main/assets/capacitor.config.json
 /app/android/app/src/main/assets/capacitor.plugins.json
 /app/android/capacitor-cordova-android-plugins/
+!/tools/net-probe.mjs
+!/tools/lag-proxy.mjs
+!/tools/move-speed.mjs

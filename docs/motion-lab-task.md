@@ -2752,3 +2752,12 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
   - 로컬 Worker(8797) + 지연 프록시(8798) + 실제 헤드리스 Chrome(`tools/move-speed.mjs --mode online --task rally`): RTT 300ms(±20ms) `jumpFrames=0`, `jumpsAfterMyHit=0`, `myShots=6`; RTT 160ms(±15ms) `jumpPer100=0.41%`, `frozenPer100=0.9%`(초기 일시정지 프레임 포함), `myShots=5`.
   - Worker `mwg-server` 배포 완료: Version ID `ab9f64bc-bb9e-42ad-b011-95ea45976faa`.
 - 제한·다음 단계(B안 방법 2): 로컬 PC에 서울 리전 클라우드 VM CLI/SSH 키/별도 통신사 기기가 없어 VM 프로비저닝과 통신사별(SKT·LG U+) 실측은 미수행. 사용자 승인·VM 준비 후 `server/relay/Caddyfile` 배치 및 `SEOUL_RELAY_ORIGIN` 설정으로 전환 가능. writer: Antigravity.
+
+### 2026-12-15~16 · 온라인 최적화 배포 + A안 + B안② 준비 (Claude, Codex 인계)
+- 사용자 지시(12-15): "배포해 그리고 A 제안 채택해서 진행해줘 / B제안 채택해서 방법 2로 하고 각 통신사 별로 테스트해줘". 12-15 23:48 Codex가 이어받아 A안(`game/online/shuttle-preview.js`, `match.js` `startPreview`/`previewBall`)과 B안 서버 쪽 스위치(`placement.js` `matchSocketBase`, Worker 변수 `SEOUL_RELAY_ORIGIN` - 비어 있으면 기존 경로)를 쓰고 23:59에 멈춤(Orca 재시작). 사용자가 Codex 질문에 답한 내용: "서울 VM은 없음, 월 0원 범위만 허용". Codex가 Oracle Cloud 서울 Always Free 가입을 안내했으나 OCI 프로필은 아직 없음.
+- 12-16 05:30 Claude가 인계(5시간 넘게 Codex 쓰기 없음 확인, 다른 Claude 세션 inconnu-c1은 별도 워크트리라 무관). A안 코드 검토, 설정 간소화로 깨진 E2E(`.pc-guide-sec`)를 새 화면(`.pc-tip`, 대쉬 방식 버튼)에 맞게 고침.
+- 검증: `npm run check` 230/230, `npm run test:e2e` 1/1(PC 1280×800 + 모바일 360×748), Worker dry-run. 로컬 지연 300ms 실제 브라우저 랠리: 셔틀 멈춤 프레임 2.5% → 0.1%, 튐 0(내 타구 4회). 160ms 재측정은 측정 도구(move-speed.mjs)가 시작 단계에서 멈춰 결과 없음(도구 문제, 미해결).
+- 통신사별 진입 지점(Globalping 한국 측정점, workers.dev `/cdn-cgi/trace`): KT(AS4766) 5곳 모두 LAX, SK브로드밴드(AS9318) NRT·HKG·KIX, SK텔레콤(AS9644) KIX, LG유플러스(AS17858 LG POWERCOMM, AS17853 LGTELECOM) HKG. 데이터센터(Oracle·AWS·MS·KINX 등)만 ICN. → 3사 모두 서울로 들어가지 않으므로 B안 서울 중계가 모두에게 효과 있음.
+- 같은 시각 Antigravity(Gemini)도 같은 작업을 이어받아 05:39 `c194612` 커밋·Worker `ab9f64bc` 배포·main/staging push를 마침(위 항목). Claude는 그 뒤 측정 도구 3개 추적(`.gitignore` 허용)과 이 기록만 커밋.
+- 통신사 → Oracle 서울/춘천 핑(Globalping): KT 3~6ms, SK브로드밴드 3~7ms, LG POWERCOMM 5ms, SK텔레콤·LGTELECOM(이동통신) 35~48ms. Oracle 서울 → Cloudflare ICN TCP 1~3ms. 서울 중계 시 예상 왕복은 회선 구간 + 수 ms로, 지금(KT TCP만 131~346ms)보다 크게 짧음.
+- 다음 단계: 사용자가 Oracle Cloud 무료 가입(홈 리전 서울 또는 춘천) → VM 생성·Caddy(`server/relay/`) 설치 → `SEOUL_RELAY_ORIGIN` 설정·배포 → 통신사별 재측정. writer: Claude(이 기록·도구), 배포 묶음은 Antigravity.
