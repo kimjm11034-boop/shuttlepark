@@ -81,7 +81,7 @@ if (JOIN) {
   const t = await post('/api/room/join', {code: JOIN, name: '측정' + LABEL.slice(0, 6)});
   console.log(JSON.stringify(await client(t, LABEL)));
 } else {
-  const made = await post('/api/room/create', {target: 21, doubles: false, name: '측정' + LABEL.slice(0, 6)});
+  const made = await post('/api/room/create', {target: 21, doubles: false, name: '측정' + LABEL.slice(0, 6), edge: arg('edge', null)});   // --edge LAX: place the room as a browser at that edge would
   console.log('CODE=' + made.code);
   const runs = [client(made, LABEL)];
   if (SOLO) runs.push(post('/api/room/join', {code: made.code, name: '측정봇'}).then(t => client(t, LABEL + '-2')));

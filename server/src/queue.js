@@ -113,6 +113,7 @@ export class Queue {
       rank: Number(request.headers.get('X-Player-Rank')) || 0,
       since: Date.now(),
       base: request.headers.get('X-WS-Base'),
+      direct: request.headers.get('X-WS-Direct') || null,   // 12-16: the Worker's own address when the relay is on
       edge: request.headers.get('X-Edge') || null,   // 12-15: Cloudflare edge of this player's connection (placement.js)
     };
     this.waiting[mode].push(player);
@@ -143,7 +144,7 @@ export class Queue {
         if (ready.length) this.waiting[mode] = [...ready, ...this.waiting[mode]];
       } else {
         for (const p of ready) {
-          try { p.ws.send(JSON.stringify({t: 'matched', code, name: p.name, ticket: tickets.get(p), ws: p.base + '/ws/room/' + code, players: ready.length})); p.ws.close(1000, 'matched'); } catch {}
+          try { p.ws.send(JSON.stringify({t: 'matched', code, name: p.name, ticket: tickets.get(p), ws: p.base + '/ws/room/' + code, ...(p.direct ? {wsDirect: p.direct + '/ws/room/' + code} : {}), players: ready.length})); p.ws.close(1000, 'matched'); } catch {}
         }
       }
     } catch (e) {

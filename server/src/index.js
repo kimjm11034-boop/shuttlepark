@@ -26,7 +26,7 @@ export {Queue} from './queue.js';
 import {Park, MAX_PEOPLE, MAX_CHANNELS, parkChannelName, parkTicketCode} from './park.js';
 export {Park};
 export {Limiter} from './limiter.js';
-import {placeRoom, matchSocketBase} from './placement.js';
+import {placeRoom, matchSocketBase, directSocket} from './placement.js';
 
 // QA-05: hint Cloudflare to place newly created Room/Queue/Park DOs in Asia-Pacific (near Korean players) to reduce RTT.
 const DO_APAC = {locationHint: 'apac'};
@@ -126,7 +126,7 @@ export default {
           if (info.started) deny(409, '이미 경기가 시작된 방입니다.');
           if (info.players.length >= info.capacity) deny(409, '방이 가득 찼습니다.');
         }
-        return json(200, {code, name: who.name, ticket: await ticket(env, code, who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/room/' + code});
+        return json(200, {code, name: who.name, ticket: await ticket(env, code, who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/room/' + code, ...directSocket(request.url, env, '/ws/room/' + code)});
       }
       if (path === '/api/match/active') {
         if (request.method !== 'GET') deny(405, '지원하지 않는 요청 방식입니다.');
@@ -137,14 +137,14 @@ export default {
         if (!row) return json(200, {game: null});
         const seat = await (await env.ROOMS.get(env.ROOMS.idFromName(row.code), DO_APAC).fetch('https://room/seat?account=' + account.id)).json();
         if (!seat.found) { await env.DB.prepare('DELETE FROM active_games WHERE account = ? AND code = ?').bind(account.id, row.code).run(); return json(200, {game: null}); }
-        return json(200, {game: {code: row.code, ws: matchSocketBase(request.url,env) + '/ws/room/' + row.code, key: seat.key, seat: seat.seat, away: seat.away, doubles: seat.doubles, target: seat.target, quick: seat.quick}});
+        return json(200, {game: {code: row.code, ws: matchSocketBase(request.url,env) + '/ws/room/' + row.code, ...directSocket(request.url, env, '/ws/room/' + row.code), key: seat.key, seat: seat.seat, away: seat.away, doubles: seat.doubles, target: seat.target, quick: seat.quick}});
       }
       if (path === '/api/match/quick') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
         const body = await request.json().catch(() => ({}));
         const who = await playerName(env, request, body), mode = body.mode === 'doubles' ? 'doubles' : 'singles';
-        return json(200, {name: who.name, mode, ticket: await ticket(env, 'QUEUE', who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/queue?mode=' + mode + (body.target===15?'&target=15':'')});
+        return json(200, {name: who.name, mode, ticket: await ticket(env, 'QUEUE', who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/queue?mode=' + mode + (body.target===15?'&target=15':''), ...directSocket(request.url, env, '/ws/queue?mode=' + mode + (body.target===15?'&target=15':''))});
       }
       if (path === '/api/park/enter') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
@@ -187,7 +187,7 @@ export default {
         const t = await readTicket(env, url.searchParams.get('t'));
         if (!t || t.code !== 'QUEUE') return new Response('bad ticket', {status: 401});
         const mode = url.searchParams.get('mode') === 'doubles' ? 'doubles' : 'singles';
-        const headers = new Headers(request.headers); headers.set('X-Player-Name', encodeURIComponent(t.name)); headers.set('X-Account', t.account || ''); headers.set('X-WS-Base', matchSocketBase(request.url,env));
+        const headers = new Headers(request.headers); headers.set('X-Player-Name', encodeURIComponent(t.name)); headers.set('X-Account', t.account || ''); headers.set('X-WS-Base', matchSocketBase(request.url,env)); if (env.SEOUL_RELAY_ORIGIN) headers.set('X-WS-Direct', wsBase(request.url));
         headers.set('X-Edge', request.cf?.colo || '');   // 12-15: where this player enters Cloudflare (placement.js)
         if (t.account) {
           const r = await ladder(env, t.account);

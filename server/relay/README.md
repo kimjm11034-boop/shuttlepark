@@ -8,6 +8,7 @@ KT 등 일부 국내 회선이 무료 `*.workers.dev` 주소에 접속할 때 �
 - 경기용 WebSocket(`/ws/room/:code`, `/ws/queue`)과 진입 지점 조회(`/api/edge`)만 서울 중계 서버(`SEOUL_RELAY_ORIGIN`)를 거칩니다.
 - 중계 서버는 `Cookie`·`Authorization` 헤더를 제거한 뒤 `mwg-server.mwg-server.workers.dev`로 넘기며(경기 소켓은 서명된 `?t=` 티켓만 사용), 서울 리전 VM에서 Cloudflare 서울(ICN)으로 직접 연결됩니다.
 - Worker에 `SEOUL_RELAY_ORIGIN`이 설정되면 방 Durable Object는 항상 `apac`(서울/아시아)에 생성됩니다(`server/src/placement.js` `matchSocketBase`, `server/src/index.js`, `server/src/queue.js`).
+- 중계가 응답하지 않으면 클라이언트가 4초 안에 Worker 직결 주소(`wsDirect`)로 자동 전환하고 10분 동안 중계를 건너뜁니다(`game/online/online.js` `openWithFallback`). VM이 꺼져도 경기 접속은 끊기지 않습니다.
 - `SEOUL_RELAY_ORIGIN`을 비워 두면 즉시 기존 직결 경로(`*.workers.dev` + 진입 지점별 `apac`/`wnam` 자동 배치)로 되돌아갑니다.
 
 ## 설치 순서 (서울 리전 VM)

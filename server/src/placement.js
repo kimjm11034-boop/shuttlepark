@@ -36,3 +36,6 @@ export function matchSocketBase(requestUrl, env) {
     throw new Error('Invalid SEOUL_RELAY_ORIGIN');
   return wsBase(origin);
 }
+// 12-16: with the relay on, every match address also comes with the Worker's own address (wsDirect). A client whose
+// relay connection does not open (VM down, blocked network) goes straight to the Worker instead (online.js).
+export const directSocket = (requestUrl, env, path) => (env.SEOUL_RELAY_ORIGIN ? {wsDirect: wsBase(requestUrl) + path} : {});

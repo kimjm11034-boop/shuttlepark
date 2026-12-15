@@ -37,6 +37,27 @@ export function learnEdge(wsUrl) {
 }
 export function knownEdge() { try { const c = localStorage.getItem(EDGE_KEY); return /^[A-Z]{3}$/.test(c) ? c : null; } catch { return null; } }
 
+// 12-16 Seoul relay (server/relay/): with it on, match addresses go through a Seoul VM and also come with the Worker's
+// own address (wsDirect). A relay socket that has not opened within RELAY_WAIT_MS is dropped and the direct address is
+// used; the failure is remembered for RELAY_SKIP_MS so the next match goes direct at once.
+const RELAY_KEY = 'minton-relay-bad', RELAY_WAIT_MS = 4000, RELAY_SKIP_MS = 10 * 60000;
+const relayBad = () => { try { return Date.now() - Number(sessionStorage.getItem(RELAY_KEY) || 0) < RELAY_SKIP_MS; } catch { return false; } };
+const markRelayBad = () => { try { sessionStorage.setItem(RELAY_KEY, String(Date.now())); } catch {} };
+export const socketBase = info => (info.wsDirect && relayBad() ? info.wsDirect : info.ws);
+// Opens url (which starts with base); if base is the relay and the socket is not open in time, calls direct(url on the
+// Worker's own address) once instead. Returns the WebSocket in use through use(ws). While ws.pendingRelay is set, the
+// caller's own onclose must ignore a close: the fallback handles it (listeners run in any order).
+function openWithFallback(info, base, url, use) {
+  const ws = new WebSocket(url); use(ws);
+  if (!info.wsDirect || base === info.wsDirect) return ws;
+  let opened = false; ws.pendingRelay = true;
+  const fallback = () => { if (opened) return; opened = true; markRelayBad(); ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} use(null, info.wsDirect + url.slice(base.length)); };
+  const timer = setTimeout(fallback, RELAY_WAIT_MS);
+  ws.addEventListener('open', () => { opened = true; ws.pendingRelay = false; clearTimeout(timer); });
+  ws.addEventListener('close', () => { clearTimeout(timer); if (!opened) fallback(); });
+  return ws;
+}
+
 async function post(path, body) {
   let r;
   // 12-08: give up after 12 s (a stalled network otherwise kept the room / queue button waiting with no message).
@@ -52,17 +73,22 @@ async function post(path, body) {
 export async function findMatch({mode, name, target}, on) {
   const info = await post('/api/match/quick', {mode, name, target});
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(info.ws + '&t=' + encodeURIComponent(info.ticket));
-    let done = false;
-    const ping = setInterval(() => { try { ws.send('"ping"'); } catch {} }, 20000);
-    const cancel = () => { done = true; clearInterval(ping); try { ws.close(); } catch {} };
+    let done = false, ws = null;
+    const ping = setInterval(() => { try { ws?.send('"ping"'); } catch {} }, 20000);
+    const cancel = () => { done = true; clearInterval(ping); try { ws?.close(); } catch {} };
     on.cancel?.(cancel);
-    ws.onmessage = e => {
-      let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m?.t === 'queue') on.queue?.(m);
-      if (m?.t === 'matched') { done = true; clearInterval(ping); resolve(m); }
+    const wire = (socket, retryUrl) => {
+      if (!socket) { if (!done) wire(new WebSocket(retryUrl)); return; }   // relay did not open: the Worker directly
+      ws = socket;
+      ws.onmessage = e => {
+        let m; try { m = JSON.parse(e.data); } catch { return; }
+        if (m?.t === 'queue') on.queue?.(m);
+        if (m?.t === 'matched') { done = true; clearInterval(ping); resolve(m); }
+      };
+      ws.onclose = () => { if (ws !== socket || socket.pendingRelay) return; clearInterval(ping); if (!done) reject(Error('매칭 서버와 연결이 끊겼습니다.')); };
     };
-    ws.onclose = () => { clearInterval(ping); if (!done) reject(Error('매칭 서버와 연결이 끊겼습니다.')); };
+    const base = socketBase(info);
+    openWithFallback(info, base, base + '&t=' + encodeURIComponent(info.ticket), wire);
   });
 }
 
@@ -77,7 +103,8 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
   const info = resume ? {code: resume.code, ws: resume.ws} : matched ?? await post(mode === 'create' ? '/api/room/create' : '/api/room/join', {code, target, doubles, name, edge: knownEdge()});
   let lastMsg = performance.now(), lostAt = 0, attempt = 0, retryTimer = null, deadline = null, gone = false, first = !!resume, hasPong = false;
   const jitterState = { lastArrival: null, jitter: null };
-  const net = {code: info.code, name: info.name, wsUrl: info.ws, seat: resume?.seat ?? null, rtt: 120, jitter: 0, pace: .72, ws: null, open: false, est: null, key: null, started: false, over: false,
+  let base = socketBase(info);
+  const net = {code: info.code, name: info.name, wsUrl: base, seat: resume?.seat ?? null, rtt: 120, jitter: 0, pace: .72, ws: null, open: false, est: null, key: null, started: false, over: false,
     get reconnecting() { return !!lostAt; },
     send(m) { if (net.ws?.readyState === 1) net.ws.send(JSON.stringify(m)); },
     // Estimated match time on the server now (for swing timing): last snapshot time + half the round trip + time since.
@@ -99,13 +126,15 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
   }
   function retry() {
     clearTimeout(retryTimer); if (gone || !lostAt) return; if (net.ws) drop(net.ws);
-    const ws = open(info.ws + '?resume=' + encodeURIComponent(net.key));
+    const ws = open(base + '?resume=' + encodeURIComponent(net.key));
     // A try that has not got the seat back within 4 s (a half-dead network) is given up and tried again.
     retryTimer = setTimeout(() => { if (net.ws === ws && lostAt) { drop(ws); lost({code: 1006}); } }, 4000);
   }
   function open(url) {
     let rawState = null;
-    const ws = new WebSocket(url); net.ws = ws; lastMsg = performance.now();
+    // 12-16: through the Seoul relay when it is on; if that does not open, the same request on the Worker directly.
+    const ws = openWithFallback(info, base, url, (socket, retryUrl) => { if (socket) return; base = info.wsDirect; net.wsUrl = base; if (net.ws === ws && !gone) open(retryUrl); });
+    net.ws = ws; lastMsg = performance.now();
     ws.onopen = () => { net.open = true; lastMsg = performance.now(); net.send({t: 'caps', delta: 1}); net.send({t: 'ping', c: performance.now()}); };
     ws.onmessage = e => {
       lastMsg = performance.now();
@@ -124,7 +153,7 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
       if (m.t === 'over') { net.over = true; lostAt = 0; clearTimeout(deadline); const mine = net.seat >> 1; on.over?.({...m, won: (m.winnerTeam ?? (m.winnerSeat >> 1)) === mine, score: mine ? [m.score[1], m.score[0]] : m.score}); return; }
       on[m.t]?.(m);
     };
-    ws.onclose = e => { if (net.ws === ws) lost(e); };
+    ws.onclose = e => { if (net.ws === ws && !ws.pendingRelay) lost(e); };
     ws.onerror = () => {};
     return ws;
   }
@@ -141,7 +170,7 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
   const hurry = () => { if (lostAt && !gone && document.visibilityState !== 'hidden') { attempt = 0; retry(); } };
   addEventListener('online', hurry); document.addEventListener('visibilitychange', hurry);
   // No 'bye' on pagehide: a reload must keep the seat (match.js saves the key then). Leaving on purpose calls close().
-  if (resume) { net.key = resume.key; net.started = true; open(info.ws + '?resume=' + encodeURIComponent(resume.key)); }
-  else open(info.ws + '?t=' + encodeURIComponent(info.ticket) + (manualReady ? '&ready=manual' : ''));
+  if (resume) { net.key = resume.key; net.started = true; open(base + '?resume=' + encodeURIComponent(resume.key)); }
+  else open(base + '?t=' + encodeURIComponent(info.ticket) + (manualReady ? '&ready=manual' : ''));
   return net;
 }
