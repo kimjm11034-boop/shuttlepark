@@ -184,7 +184,7 @@ addEventListener('pagehide',()=>saveResume());
 window.mintonLeave=()=>{clearResume();if(net&&!net.ended){net.ended=true;net.close();}};
 // 12-15 (netcode measurements, tools/net-probe.mjs and the lag tests): ?probe=1 lets a test read my player as drawn;
 // ?netsync=old keeps the pre-12-15 reconciliation for A/B runs. Off for everyone else.
-if(query.get('probe')==='1')window.__mintonProbe=()=>({x:s.players[0].x,y:s.players[0].y,phase:s.phase,time:s.time,paused,menu:menu.open,pace:settings.pace,speed:Math.hypot(s.players[0].vx||0,s.players[0].vy||0),ball:(online?shownBall:s.ball),shot:s.lastShot?.seq??null,shooter:s.lastShot?.id??null,rtt:net?.rtt??null,online:!!net});
+if(query.get('probe')==='1')window.__mintonProbe=()=>({x:s.players[0].x,y:s.players[0].y,phase:s.phase,time:s.time,paused,menu:menu.open,pace:settings.pace,speed:Math.hypot(s.players[0].vx||0,s.players[0].vy||0),ball:(b=>b?{x:b.x,y:b.y,z:b.z}:null)(online?shownBall:s.ball),shot:s.lastShot?.seq??null,shooter:s.lastShot?.id??null,rtt:net?.rtt??null,online:!!net,opp:(q=>q?{x:q.x,y:q.y}:null)(s.players.find((q,i)=>q&&i>1)),pv:ownHit?.offset?Math.hypot(ownHit.offset.x,ownHit.offset.y,ownHit.offset.z):null,pvType:ownHit?.type??null,pvs:ownHit?(ownHit.offset?'blend':ownHit.flight?'fly':'wait'):'-',seq:netState?.lastShot?.seq??null});
 const oldNetSync=query.get('netsync')==='old';
 const netHistory=[];
 // 12-06 (user): in an online match the score plate names the players - my nickname / my partner's on the first
@@ -414,7 +414,7 @@ if(online){
   state(st){
    if(netState&&(st.phase!==netState.phase||st.time<=netState.time||st.server!==netState.server)){
     netHistory.length=0;
-    if(st.phase==='point'||st.phase==='serve'||st.time<netState.time){ownHit=null;shownBall=null;ownTrail.length=0;}
+    if(st.phase==='point'||st.phase==='serve'||st.time<netState.time){ownHit=null;shownBall=null;ownTrail.length=0;lastDrawn=null;lastReal=null;ballEase=null;}
    }
    netHistory.push(st);if(netHistory.length>20)netHistory.shift();
    netState=st;netAt=performance.now();
@@ -1258,7 +1258,7 @@ function sendNetSwing(){
  const m=netSwing;if(!m)return;netSwing=null;clearTimeout(m.timer);
  net?.send({t:'swing',hand:m.hand,...m.body,at:m.at});
 }
-let ownHit=null,shownBall=null;const netOffsets=[];
+let ownHit=null,shownBall=null,ballSeq=null,lastDrawn=null,lastReal=null,ballEase=null;const BALL_EASE_MS=190;const netOffsets=[];
 // 12-15: where my player was on this screen over the last 2 s ({t: performance.now(), x, y}), for reconcileLagged.
 const ownTrail=[];
 const OWN_LOCAL=['x','y','vx','vy','swing','strikeAt','hand','shot','hit'];
@@ -1318,10 +1318,30 @@ function onlineStep(dt){
    // after which it stopped in the air and jumped when the late snapshots arrived).
    let left=clamp(netClock-sampleTime,0,.45);while(left>1e-6){const h=Math.min(1/120,left);integrate(b,h);left-=h;}}
   if(!['rally','serve'].includes(s.phase))ownHit=null;
-  shownBall=previewBall(ownHit,b,st.lastShot?.seq,s.time,performance.now());
+  const nowMs=performance.now();
+  shownBall=previewBall(ownHit,b,st.lastShot?.seq,s.time,nowMs);
   if(ownHit?.done)ownHit=null;
+  const previewing=!!ownHit;   // a preview that ended this frame leaves the jump to the ease below
+  // 12-16 (measured: the shuttle jumped 1.2-2.3 m at most strokes): the room meets a swing that arrived late over the
+  // network where that player saw the shuttle (simulation rewind), so a new stroke starts up to ~2 m behind where the
+  // incoming shuttle was drawn here. The drawn shuttle eases from where it was onto the new flight over BALL_EASE_MS
+  // (my own strokes are already eased by the preview).
+  // The same goes for a step no flight could make in one frame: a late swing pulls the shuttle back to where that
+  // player saw it, a moment before the stroke itself is announced.
+  const seq=st.lastShot?.seq??null;
+  // A jump is judged on the flight itself (lastReal, before easing), the ease starts from where it was drawn.
+  if(lastDrawn&&lastReal&&!previewing&&s.phase==='rally'){
+   const step=Math.hypot(shownBall.x-lastReal.x,shownBall.y-lastReal.y,shownBall.z-lastReal.z);
+   const possible=Math.hypot(b.vx||0,b.vy||0,b.vz||0)*dt*pace*2+.15;
+   const off={x:lastDrawn.x-shownBall.x,y:lastDrawn.y-shownBall.y,z:lastDrawn.z-shownBall.z},gap=Math.hypot(off.x,off.y,off.z);
+   if((seq!==ballSeq||step>possible)&&gap>.05&&gap<4)ballEase={off,at:nowMs-1000/60};   // one frame in: the shuttle keeps moving on the first frame
+  }
+  ballSeq=seq;lastReal={x:shownBall.x,y:shownBall.y,z:shownBall.z};
+  if(ballEase){const k=clamp((nowMs-ballEase.at)/BALL_EASE_MS,0,1),w=1-k*k*(3-2*k);
+   shownBall={...shownBall,x:shownBall.x+w*ballEase.off.x,y:shownBall.y+w*ballEase.off.y,z:Math.max(.05,shownBall.z+w*ballEase.off.z)};if(k>=1)ballEase=null;}
+  lastDrawn={x:shownBall.x,y:shownBall.y,z:shownBall.z};
   s.ball=b;
- }else {s.ball=null;shownBall=null;ownHit=null;}
+ }else {s.ball=null;shownBall=null;ownHit=null;lastDrawn=null;lastReal=null;ballEase=null;}
  // E-3 (12-12): Adaptive interpolation buffer driven by measured snapshot jitter (32ms on clean links -> up to 110ms on jittery links).
  const targetInterp=interpDelay(net?.jitter??0);
  netInterp+=(targetInterp-netInterp)*Math.min(1,dt*3);

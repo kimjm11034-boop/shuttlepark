@@ -2761,3 +2761,10 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - 같은 시각 Antigravity(Gemini)도 같은 작업을 이어받아 05:39 `c194612` 커밋·Worker `ab9f64bc` 배포·main/staging push를 마침(위 항목). Claude는 그 뒤 측정 도구 3개 추적(`.gitignore` 허용)과 이 기록만 커밋.
 - 통신사 → Oracle 서울/춘천 핑(Globalping): KT 3~6ms, SK브로드밴드 3~7ms, LG POWERCOMM 5ms, SK텔레콤·LGTELECOM(이동통신) 35~48ms. Oracle 서울 → Cloudflare ICN TCP 1~3ms. 서울 중계 시 예상 왕복은 회선 구간 + 수 ms로, 지금(KT TCP만 131~346ms)보다 크게 짧음.
 - 다음 단계: 사용자가 Oracle Cloud 무료 가입(홈 리전 서울 또는 춘천) → VM 생성·Caddy(`server/relay/`) 설치 → `SEOUL_RELAY_ORIGIN` 설정·배포 → 통신사별 재측정. writer: Claude(이 기록·도구), 배포 묶음은 Antigravity.
+
+### 2026-12-16 · 중계 서버 보류, 온라인 화면 보정 (Claude)
+- 사용자 결정: Oracle은 한국 리전 없음·카드 거절, Azure는 선불카드 불가·사용 가능한 카드 없음 → "지금 상태 유지하고 화면 보정 개선, Azure 가입하면 그때 얘기". 중계 연결 코드(`SEOUL_RELAY_ORIGIN`, 실패 시 직결 `wsDirect`)는 배포돼 있고 주소는 비어 있음(동작 변화 없음). 이 PC에 OCI CLI(`~/.oci/venv`, API 키 `~/.oci/shuttlepark_api_key*.pem`)와 Azure CLI(`~/.azure-cli-venv`) 설치됨 - 비용 없음.
+- 통신사 → 클라우드 TCP 왕복(Globalping): Azure 서울 4~7ms, AWS 서울 3~6ms, Oracle 서울 4~8ms, Oracle 도쿄 36~38ms(유선). 이동통신은 +30~60ms.
+- 화면 보정: 새 타구·한 프레임에 불가능한 이동 때 셔틀 190ms 보정(`ballEase`), 내 타구 예측 보정 170ms·첫 프레임 멈춤 제거·다음 타구에 넘김. 처음 넣은 "새 타구를 과거로 되감기"는 효과가 없어 되돌림. 원인은 서버가 늦은 스윙을 본 자리에서 맞히는 것(`simulation.js` rewind).
+- 검증: `npm run check` 233/233, `npm run test:e2e` 1/1, 로컬 지연 프록시 + Chrome 랠리 50초 RTT 80/150/300: 셔틀 튐 7 → 0~2, 멈춤 0~0.1%, 꺾임 0.2~0.3/타구, 이동 속도 중앙값 3.35m/s(싱글과 같음; 평균은 싱글도 3.13~3.34로 흔들림 - 측정 경로 탓).
+- 배포 안 함(사용자 미리보기 후 "배포해" 대기). writer: Claude.

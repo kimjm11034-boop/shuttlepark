@@ -18,15 +18,21 @@ export function startPreview(seq, contact, type, aim, now, rtt) {
 // or a missed swing ends prediction. Blend a positional offset onto the moving real ball.
 export function previewBall(hit, real, seq, time, now) {
   if (!hit || hit.done) return real;
+  // 12-16: a further stroke while easing onto the acknowledged one (the opponent already hit it back) ends the preview.
+  if (hit.offset && hit.ackSeq !== undefined && seq !== hit.ackSeq) { hit.done = true; return real; }
   if (seq !== hit.seq || now >= hit.expires) {
     if (!hit.flight) { hit.done = true; return real; }
     if (!hit.offset) {
-      hit.blendAt = now;
+      // 12-16: bring the predicted flight up to now first - blending from last frame's spot froze the shuttle a frame.
+      let catchUp = clamp(time-hit.time,0,.1);
+      while (catchUp > 1e-6) { const step = Math.min(catchUp,1/120); integrate(hit.flight,step); catchUp -= step; }
+      hit.time = Math.max(hit.time,time);
+      hit.blendAt = now; hit.ackSeq = seq;
       hit.offset = {x: hit.flight.x-real.x, y: hit.flight.y-real.y, z: hit.flight.z-real.z};
     }
   }
   if (hit.offset) {
-    const t = clamp((now-hit.blendAt)/100, 0, 1);
+    const t = clamp((now-hit.blendAt)/170, 0, 1);   // 12-16: 100 ms read as a sharp turn
     if (t >= 1) { hit.done = true; return real; }
     const weight = 1-t*t*(3-2*t);
     return {...real, x: real.x+weight*hit.offset.x, y: real.y+weight*hit.offset.y, z: real.z+weight*hit.offset.z};

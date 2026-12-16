@@ -11,15 +11,17 @@ test('own shot moves forward at contact before the next snapshot and leaves the 
   const flight=previewBall(hit,incoming,4,1.05,80);
   assert.ok(flight.y>incoming.y && flight.z<incoming.z);
   const acknowledged={...incoming,y:-1};
-  assert.ok(Math.abs(previewBall(hit,acknowledged,5,1.06,90).y-flight.y)<1e-8);
-  assert.equal(previewBall(hit,acknowledged,5,1.2,195),acknowledged);
+  // 12-16: the first corrected frame carries on from the predicted flight (no frozen frame): a small step forward.
+  const first=previewBall(hit,acknowledged,5,1.06,90).y-flight.y;
+  assert.ok(first>0 && first<.5, String(first));
+  assert.equal(previewBall(hit,acknowledged,5,1.2,265),acknowledged);   // eased over 170 ms (12-16)
 });
 test('a missed swing converges on the moving authority and pre-contact acknowledgements skip prediction',()=>{
   const hit=startPreview(2,1,'clear',1,0,300);
   previewBall(hit,incoming,2,1,0);
   previewBall(hit,incoming,2,1.05,50);
   previewBall(hit,incoming,2,1.3,425);
-  assert.equal(previewBall(hit,incoming,2,1.4,525),incoming);
+  assert.equal(previewBall(hit,incoming,2,1.4,600),incoming);
   const early=startPreview(2,1,'clear',0,0,200);
   assert.equal(previewBall(early,incoming,3,.9,40),incoming);
   assert.ok(early.done);
