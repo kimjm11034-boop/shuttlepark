@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>셔틀파크 · 롱 리치(팔 2/3) 스윙 시안</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--background,#f4f6f1);color:var(--foreground,#162d29);font-family:var(--font-sans,system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif);word-break:keep-all}
+main{max-width:1240px;margin:auto;padding:clamp(12px,2.4vw,30px)}
+header{display:flex;align-items:end;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{font:700 11px ui-monospace,monospace;letter-spacing:.14em;color:var(--muted-foreground,#51645b);margin:0 0 6px}
+h1{font-size:clamp(22px,3vw,34px);line-height:1.1;letter-spacing:-.04em;margin:0}
+header small{font-size:12px;color:var(--muted-foreground,#51645b)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:12px;border-bottom:1px solid var(--border,#cbd6cb)}
+button,select{font:inherit;cursor:pointer}
+nav button,.tools button,.transport button,select{border:1px solid var(--border,#ccd7cd);background:var(--card,#fff);color:var(--card-foreground,#19362e);border-radius:var(--radius,8px);padding:7px 11px;font-size:13px;font-weight:600}
+nav button[aria-pressed=true]{background:var(--primary,#183c35);color:var(--primary-foreground,#ecffc7);border-color:var(--primary,#183c35)}
+nav button:hover:not([aria-pressed=true]),.tools button:hover,.transport button:hover{background:var(--accent,#eef2ec);color:var(--accent-foreground,#19362e)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ring,#5b8f3a);outline-offset:2px}
+.intro{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:14px 0 10px}
+h2{font-size:19px;margin:0;letter-spacing:-.03em}
+.intro p{font-size:13px;color:var(--muted-foreground,#506257);margin:4px 0;line-height:1.55;max-width:760px}
+label{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+select{padding:5px 7px;font-size:12px}
+.grid{display:grid;grid-template-columns:1.6fr 1fr 1fr;grid-auto-rows:190px;gap:8px}
+.card{all:unset;box-sizing:border-box;position:relative;cursor:pointer;background:#173f3d;border:2px solid transparent;border-radius:10px;overflow:hidden;display:block;min-width:0}
+.card:hover{border-color:#8ba99e}
+.card:focus-visible{outline:2px solid var(--ring,#5b8f3a);outline-offset:2px}
+.card[aria-pressed=true]{border-color:#bbdf68;grid-row:span 2}
+.card canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lab{position:absolute;left:0;right:0;bottom:0;padding:16px 10px 7px;background:linear-gradient(transparent,#0c2624d9);color:#fff;font-size:13px;display:flex;gap:7px;align-items:baseline;pointer-events:none}
+.lab i{font-style:normal;font:600 11px ui-monospace,monospace;color:#bbdf68}
+.info{display:flex;align-items:baseline;gap:8px;margin:12px 0 4px;font-size:14px;line-height:1.5}
+.info b{flex:none}
+.info span{color:var(--muted-foreground,#496057)}
+.fx{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.fx span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--muted,#e8ede6);color:var(--muted-foreground,#3f5a4d);font-variant-numeric:tabular-nums}
+.transport{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;padding:10px 12px;background:var(--card,#fff);color:var(--card-foreground,#19362e);border:1px solid var(--border,#cbd6cb);border-radius:10px}
+.transport input{width:100%;margin:0;accent-color:#527a33}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted-foreground,#5d6f66);margin-top:2px}
+.phase{font-size:12px;font-weight:700;min-width:58px;text-align:right}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:9px;font-size:12px}
+.tools button{font-size:12px;padding:4px 9px}
+.tools input{accent-color:#547d37}
+[hidden]{display:none!important}
+.modes{display:flex;gap:6px;margin:0 0 12px}
+.modes button{border:1px solid var(--border,#ccd7cd);background:var(--card,#fff);color:var(--card-foreground,#19362e);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700}
+.modes button[aria-pressed=true]{background:#bbdf68;border-color:#8fb23f;color:#17301f}
+.opts{display:flex;flex-wrap:wrap;gap:10px}
+.dshots{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--border,#cbd6cb)}
+.dshots button{border:1px solid var(--border,#ccd7cd);background:var(--card,#fff);color:var(--card-foreground,#19362e);border-radius:var(--radius,8px);padding:7px 11px;font-size:13px;font-weight:600}
+.dshots button[aria-pressed=true]{background:var(--primary,#183c35);color:var(--primary-foreground,#ecffc7);border-color:var(--primary,#183c35)}
+.dlead{font-size:13px;color:var(--muted-foreground,#506257);line-height:1.55;margin:10px 0}
+.dgrid{display:grid;grid-template-columns:1.55fr 1fr;gap:10px;align-items:start}
+.dstage{position:relative;height:470px;background:#173f3d;border-radius:10px;overflow:hidden}
+.dstage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dside{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pad{width:100%;max-width:300px;aspect-ratio:1;display:block;margin:auto;background:var(--card,#fff);border:1px solid var(--border,#cbd6cb);border-radius:10px;touch-action:none;cursor:crosshair}
+.pad .z3{fill:#e9f0e4}.pad .z2{fill:#dbe8cf}.pad .z1{fill:#c9e0ae}
+.pad .ax{stroke:#b3c2b5;stroke-width:.01}.pad .lb{font-size:.13px;fill:#5d6f66}.pad .zl{font-size:.1px;fill:#4f6a52}
+.pad .sno{fill:#e0442b;opacity:.42}.pad .sout{fill:#e0442b;opacity:.16}.pad .sbh{fill:#3d6fd8;opacity:.3}
+.pad .dot.none{fill:#ff6a4d}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;margin:0;color:var(--muted-foreground,#506257)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px}.legend .lbh{background:#3d6fd880}.legend .lno{background:#e0442b88;margin-left:6px}.legend .lout{background:#e0442b33;margin-left:6px}
+.drules button.no em{color:#a2431b}.drules button.bh em{color:#2f55a8}
+.pad .me{fill:#183c35}.pad .ln{stroke:#183c35;stroke-width:.02;stroke-dasharray:.05 .04}.pad .dot{fill:#f4d23a;stroke:#183c35;stroke-width:.025}
+.drow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px}
+.drow input[type=range]{width:120px;accent-color:#547d37}
+.drow output{font-variant-numeric:tabular-nums;min-width:48px}
+.drules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.drules button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:34px 1fr auto;gap:6px;width:100%;padding:6px 8px;border:1px solid var(--border,#cbd6cb);border-radius:8px;background:var(--card,#fff);font-size:12px;cursor:pointer}
+.drules button:focus-visible{outline:2px solid var(--ring,#5b8f3a);outline-offset:2px}
+.drules button[aria-current=true]{border-color:#8fb23f;background:#eef7da;box-shadow:inset 3px 0 #8fb23f}
+.drules button:disabled{opacity:.55;cursor:default}
+.drules b{font:700 11px ui-monospace,monospace;color:#4f6a32}.drules em{font-style:normal;font-weight:700;color:#183c35}
+.dread{font-size:13px;line-height:1.6;margin:10px 0 2px;font-variant-numeric:tabular-nums}
+.dread .warn{color:#a2431b}
+.dnote{font-size:12.5px;color:var(--muted-foreground,#506257);margin:0 0 10px}
+@media(max-width:860px){.dgrid{grid-template-columns:1fr}.dstage{height:360px}}
+@media(max-width:680px){.grid{grid-template-columns:1fr 1fr;grid-auto-rows:150px}.card[aria-pressed=true]{grid-column:span 2;grid-row:span 2}nav button{font-size:12px;padding:6px 8px}.info{font-size:12.5px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><p class="brand">SHUTTLE PARK · 체형 A 롱 리치 · 팔 2/3</p><h1>샷별 스윙 시안</h1></div><small>9개 동작군 · 28개 스윙 · 팔 0.49</small></header>
+<div class="modes" id="modes" role="group" aria-label="보기 선택"><button type="button" data-m="cmp">스윙 시안 비교</button><button type="button" data-m="dist">거리별 모션</button></div>
+<div id="cmpView">
+<nav id="tabs" aria-label="샷 선택"></nav>
+<section class="intro"><div><h2 id="gName"></h2><p id="gDesc"></p></div>
+<div class="opts"><label id="spotWrap">타점 위치 <select id="spot"><option value="0" selected>오른쪽 위(기본)</option><option value="14">가운데 위</option><option value="28">왼쪽 위 · 허리 기울임</option><option value="40">왼쪽 끝 · 허리 꺾음</option></select></label>
+<label id="flightWrap">타구 <select id="flight"><option value="clear">클리어</option><option value="drop">드롭</option><option value="smash" selected>스매시</option></select></label></div></section>
+<div class="grid" id="cards" aria-label="같은 박자로 재생되는 스윙 시안"></div>
+<p class="info"><b id="vName"></b><span id="vNote"></span></p>
+<div class="fx" id="vFx"></div>
+</div>
+<section id="distView" hidden aria-label="거리별 모션">
+<div class="dshots" id="dShots" role="group" aria-label="샷 선택"></div>
+<p class="dlead">코트 판의 노란 점(콕을 맞히는 지점)을 끌어 옮기면, 선수와 콕 사이의 거리·방향·높이에 따라 스윙이 정해지고 선수가 그 지점까지 디뎌서 칩니다. 규칙 목록의 항목을 누르면 그 규칙의 예시 위치로 옮겨집니다. 거리 기준은 제안값입니다.</p>
+<div class="dgrid">
+ <div class="dstage"><canvas id="dcanvas" aria-label="선택된 거리별 모션"></canvas></div>
+ <div class="dside">
+  <div id="dPad"></div>
+  <div class="drow"><label>타점 높이 <input type="range" id="dH" aria-describedby="dHv"></label><output id="dHv"></output>
+   <label id="dCrossWrap"><input type="checkbox" id="dCross"> 크로스로 보내기</label>
+   <label id="dFlightWrap">타구 <select id="dFlight"><option value="clear">클리어</option><option value="drop">드롭</option><option value="smash" selected>스매시</option></select></label></div>
+  <p class="legend"><i class="lbh"></i>백핸드로 침 <i class="lno"></i>칠 수 없음 <i class="lout"></i>너무 멀어서 칠 수 없음 <span>(현재 높이·크로스 기준)</span></p>
+  <ol class="drules" id="dRules" aria-label="거리별 스윙 규칙"></ol>
+ </div>
+</div>
+<p class="dread" id="dRead" aria-live="polite"></p>
+<p class="dnote" id="dNote"></p>
+</section>
+<div class="transport"><button id="play" type="button"></button>
+ <div><input id="scrub" type="range" min="0" max="1000" value="500" aria-label="재생 위치"><div class="ticks"><span>준비</span><span>백스윙</span><span>임팩트</span><span>팔로스루</span><span>복귀</span></div></div>
+ <span class="phase" id="phase"></span></div>
+<div class="tools">
+ <button type="button" id="impact">타점에서 정지</button>
+ <label>속도 <select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></label>
+ <label>시점 <select id="view"><option value="rear">후방 사선(경기)</option><option value="side">측면</option><option value="front">전방 사선</option></select></label>
+ <label><input type="checkbox" id="trail" checked> 라켓 잔상</label>
+ <label><input type="checkbox" id="fxOn" checked> 타격 연출(히트스톱·충격파)</label>
+</div>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const TAU=Math.PI*2,D2R=Math.PI/180,UP=new THREE.Vector3(0,1,0);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const clamp=x=>Math.min(1,Math.max(0,x)),lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
+const between=(t,a,b)=>smooth((t-a)/(b-a));
+
+// ---------- 09 롱 리치 figure (same build as character-body-10.html) ----------
+const std=(hex,rough,double)=>new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:0,side:double?THREE.DoubleSide:THREE.FrontSide});
+const M={jersey:std('#3158b7',.62),trim:std('#fbfaf4',.57),shorts:std('#191e29',.73),skin:std('#efd0ad',.54),hair:std('#2b2420',.49,true),
+ shoe:std('#f5f4ec',.53),sole:std('#dddfd8',.68),eye:std('#261d1d',.21),frame:std('#20262f',.4),grip:std('#e8e2d2',.7),
+ rkFrame:std('#1f2a38',.35),rkGrip:std('#1f2a38',.8),rkAccent:new THREE.MeshStandardMaterial({color:'#c8f03c',roughness:.4,metalness:.15,emissive:new THREE.Color('#c8f03c'),emissiveIntensity:.25}),
+ string:new THREE.MeshBasicMaterial({color:'#e9ffd0',transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false})};
+function surfaceGeo(rings,seg,bands,capB=true,capT=true){
+ const pos=[],byMat=new Map(),R=rings.length,push=(m,...t)=>{if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(...t);};
+ for(const f of rings)for(let i=0;i<seg;i++)pos.push(...f(i/seg*TAU));
+ for(let r=0;r<R-1;r++){const m=bands?bands[Math.min(r,bands.length-1)]:0;
+  for(let i=0;i<seg;i++){const a=r*seg+i,b=r*seg+(i+1)%seg,c=(r+1)*seg+(i+1)%seg,d=(r+1)*seg+i;push(m,a,b,c,a,c,d);}}
+ const cap=(base,m,top)=>{let cx=0,cy=0,cz=0;for(let i=0;i<seg;i++){cx+=pos[(base+i)*3];cy+=pos[(base+i)*3+1];cz+=pos[(base+i)*3+2];}
+  const ci=pos.length/3;pos.push(cx/seg,cy/seg,cz/seg);for(let i=0;i<seg;i++)top?push(m,ci,base+i,base+(i+1)%seg):push(m,ci,base+(i+1)%seg,base+i);};
+ if(capB)cap(0,bands?bands[0]:0,false);if(capT)cap((R-1)*seg,bands?bands[bands.length-1]:0,true);
+ const geo=new THREE.BufferGeometry(),idx=[];let start=0;
+ for(const [m,arr] of [...byMat].sort((x,y)=>x[0]-y[0])){geo.addGroup(start,arr.length,m);for(const v of arr)idx.push(v);start+=arr.length;}
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;}
+const rowRing=([y,rx,rz,dip=0,shift=0])=>a=>{const s=Math.sin(a),c=Math.cos(a);return [rx*s,y-dip*c*c,rz*c+shift];};
+const ballPt=(R,sy,phi,a)=>[R*Math.sin(phi)*Math.sin(a),R*sy*Math.cos(phi),R*Math.sin(phi)*Math.cos(a)];
+function ballGeo(R,sy,seg=36,K=20){const rings=[];for(let k=0;k<=K;k++){const phi=Math.PI*(.985-.97*k/K);rings.push(a=>ballPt(R,sy,phi,a));}return surfaceGeo(rings,seg,null);}
+function hairGeo(R,sy){const Rh=R*1.045,rings=[],lim=a=>1.18+1.05*(1+Math.cos(a))/2;for(let k=0;k<=16;k++){const t=1-.985*k/16;rings.push(a=>ballPt(Rh,sy,lim(a)*t,a));}return surfaceGeo(rings,48,null,false,true);}
+const tubeGeo=(rows,bands)=>surfaceGeo(rows.map(([t,r])=>rowRing([t,r,r])),24,bands);
+const SHOE=[[0,.091,.135,0,-.029],[.012,.122,.159,0,-.027],[.035,.132,.172,0,-.034],[.062,.133,.173,0,-.037],[.105,.120,.158,0,-.031],[.151,.099,.111,0,-.010],[.177,.069,.073,0,0]];
+
+const LR={head:.26,sy:.98,neckK:.91,torsoH:.5,chest:.22,waist:.185,depth:.62,hipW:.2,hipDrop:.118,thigh:.27,shin:.27,legW:.1,shinW:.066,shoe:.95,hand:.072,reach:.74*2/3,armW:.045};
+// Swing keys below were first drawn for the 0.74 arm. Each hand target keeps its direction from the shoulder and its
+// distance is scaled to the chosen arm (user 12-15: 체형 A, arm 2/3); the lost reach is made up with deeper steps and crouch.
+const AUTHOR_ARM=.74;
+const TS=[0,.1,.22,.36,.5,.62,.66,.69,.73,.76,.8,.87,.94,1];
+function torsoW(t){let w=lerp(LR.waist,LR.chest,smooth(t));if(t>.8){const u=(t-.8)/.2;w*=Math.sqrt(1-u*u*.72);}return w;}
+const ANKLE=.137*LR.shoe,Y0=ANKLE+(LR.thigh+LR.shin)*.975+LR.hipDrop,SHX=torsoW(.8)*.96,SHY=-.07+.8*LR.torsoH,HIPX=LR.hipW*.567,ARM=LR.reach;
+function buildFigure(){
+ const p=LR,root=new THREE.Group(),pelvis=new THREE.Group();root.add(pelvis);
+ const add=(geo,mat,parent=root)=>{const m=new THREE.Mesh(geo,mat);parent.add(m);return m;};
+ const f={root,pelvis,hands:[],arms:[],legs:[],feet:[]};
+ add(surfaceGeo(TS.map(t=>{const w=torsoW(t);return rowRing([-.07+t*p.torsoH,w,w*p.depth]);}),40,TS.slice(1).map((_,i)=>(i===6||i===8)?1:0)),[M.jersey,M.trim],pelvis);
+ const h=p.hipW,b=-(p.hipDrop+.076),dz=.68*p.depth/.66;
+ add(surfaceGeo([[b,.8*h],[b+.017,.96*h],[b+.077,h],[-.038,.98*h],[-.02,.92*h]].map(([y,r])=>rowRing([y,r,r*dz])),36,null),M.shorts,pelvis);
+ const top=p.torsoH-.07,cw=torsoW(1);
+ const collar=add(ballGeo(1,1,24,10),M.jersey,pelvis);collar.position.set(0,top-.012,0);collar.scale.set(cw*1.05,.045,cw*1.05*p.depth*1.15);
+ const headY=top+p.head*p.sy*p.neckK,nw=p.head*.33,nl=Math.max(.02,headY-top);
+ const neck=add(new THREE.CylinderGeometry(nw,nw*1.08,nl+.04,20),M.skin,pelvis);neck.position.set(0,top+nl/2-.02,0);
+ const head=new THREE.Group();head.position.set(0,headY,-.01);head.rotation.order='YXZ';pelvis.add(head);f.head=head;
+ add(ballGeo(p.head,p.sy),M.skin,head);add(hairGeo(p.head,p.sy),M.hair,head);
+ for(const side of [-1,1]){const a=Math.PI+side*.36,e=add(ballGeo(1,1,16,8),M.eye,head);e.position.set(...ballPt(p.head*.995,p.sy,Math.PI/2+.04,a));e.rotation.y=a;e.scale.set(p.head*.092,p.head*.125,p.head*.05);}
+ const hg=ballGeo(1,1,24,12);for(let i=0;i<2;i++){const m=add(hg,M.skin);m.scale.set(p.hand,p.hand*1.03,p.hand*.95);f.hands.push(m);}
+ const sg=surfaceGeo(SHOE.map(r=>rowRing(r.map(v=>v*p.shoe))),32,[1,1,0,0,0,0]);for(let i=0;i<2;i++)f.feet.push(add(sg,[M.shoe,M.sole]));
+ const sL=Math.min(1,.19/p.thigh),w=p.legW,s=p.shinW;
+ const tg=tubeGeo([[0,1.04*w],[.12,1.08*w],[sL,1.02*w],[sL+.005,.9*w],[.85,.84*w],[1,.78*w]],[0,0,0,1,1]);
+ const shg=tubeGeo([[0,.85*s],[.12,s],[.45,.96*s],[.85,.8*s],[1,.76*s]],null);
+ for(let i=0;i<2;i++)f.legs.push([add(tg,[M.shorts,M.skin]),add(shg,M.skin)]);
+ const aw=p.armW,ug=tubeGeo([[0,.75*aw],[.07,1.15*aw],[.3,1.12*aw],[.32,.98*aw],[.6,.95*aw],[.94,.9*aw],[1,.6*aw]],[0,0,0,1,1,1]);
+ const fg=tubeGeo([[0,.8*aw],[.06,.94*aw],[.4,.95*aw],[.9,.78*aw],[1,.55*aw]],null);
+ for(let i=0;i<2;i++)f.arms.push([add(ug,[M.jersey,M.skin]),add(fg,M.skin)]);
+ // Racket (user 12-15): the match's own racket (game/render/racket-model.js) at the match size, held as in the
+ // deployed game: the hand grips the racket at its origin, the string-bed centre is RACKET_M (1.9 x 0.455 m) away.
+ const r=new THREE.Group(),rk=racketModel();rk.scale.setScalar(RACKET_SCALE/GAME0);r.add(rk);root.add(r);f.racket=r;
+ const shade=new THREE.Mesh(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:'#061a18',transparent:true,opacity:.35,depthWrite:false}));
+ shade.rotation.x=-Math.PI/2;shade.position.y=.004;root.add(shade);f.shade=shade;
+ return f;
+}
+// Port of createRacketModel (game/render/racket-model.js, default colours): +y along the shaft from the hand (origin),
+// string bed centred at RACKET_BED on +y, strings in local XY (face normal +z). Built at the model's own size.
+function racketModel(){
+ const L=RACKET_BED,a=.26*L,b=.205*L,tube=.012*L*1.6,g=new THREE.Group();
+ const hp=(t,A,B)=>{const y=Math.sin(t),w=1+.1*y;return V(Math.cos(t)*B*w,y*A,0);};
+ const head=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({length:48},(_,i)=>hp(i/48*TAU,a,b)),true),96,tube,8,true),M.rkFrame);
+ head.position.y=L;g.add(head);
+ for(const side of [1,-1]){const pts=[];for(let i=0;i<=16;i++){const t=side>0?-.95+i/16*1.55:Math.PI+.95-i/16*1.55;pts.push(hp(t,a*.965,b*.94));}
+  const band=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),32,tube*.55,6,false),M.rkAccent);band.position.y=L;g.add(band);}
+ const lines=[],step=.022*L/.455,inside=(x,y)=>{const yy=y/a,wd=1+.1*yy;return (x/(b*wd))**2+yy*yy<.93;};
+ for(let x=-b;x<=b;x+=step){let y0=null;for(let y=-a;y<=a+1e-6;y+=step/4){const ok=inside(x,y);if(ok&&y0===null)y0=y;if((!ok||y+step/4>a)&&y0!==null){lines.push(x,y0,0,x,y,0);y0=null;}}}
+ for(let y=-a;y<=a;y+=step){let x0=null;for(let x=-b*1.12;x<=b*1.12+1e-6;x+=step/4){const ok=inside(x,y);if(ok&&x0===null)x0=x;if((!ok||x+step/4>b*1.12)&&x0!==null){lines.push(x0,y,0,x,y,0);x0=null;}}}
+ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(lines,3));
+ const st=new THREE.LineSegments(sg,new THREE.LineBasicMaterial({color:'#c8f03c',transparent:true,opacity:.8}));st.position.y=L;g.add(st);
+ const throatY=L-a,shaftBottom=.2*L,shaftLen=throatY-shaftBottom,gripLen=.42*L,gripTop=shaftBottom-.02*L;
+ const add=(geo,mat,y)=>{const m=new THREE.Mesh(geo,mat);m.position.y=y;g.add(m);return m;};
+ add(new THREE.ConeGeometry(tube*2.2,.05*L,10),M.rkFrame,throatY-.02*L).rotation.x=Math.PI;
+ add(new THREE.CylinderGeometry(tube*.7,tube*.8,shaftLen,10),M.rkFrame,shaftBottom+shaftLen/2);
+ add(new THREE.CylinderGeometry(tube*1.6,tube*1.9,.05*L,14),M.rkFrame,shaftBottom);
+ add(new THREE.CylinderGeometry(tube*2.1,tube*2.3,gripLen,16),M.rkGrip,gripTop-gripLen/2);
+ add(new THREE.TorusGeometry(tube*2.2,tube*.45,8,20),M.rkAccent,gripTop-.01*L).rotation.x=Math.PI/2;
+ add(new THREE.CylinderGeometry(tube*2.5,tube*2.4,.03*L,16),M.rkFrame,gripTop-gripLen-.012*L);
+ return g;
+}
+function joint(a,b,l1,l2,hint){const ax=V().subVectors(b,a);let d=ax.length();ax.divideScalar(d||1);d=Math.min(Math.max(d,1e-3),l1+l2-1e-4);
+ const x=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-x*x)),perp=hint.clone().addScaledVector(ax,-hint.dot(ax)).normalize();
+ return a.clone().addScaledVector(ax,x).addScaledVector(perp,h);}
+function place(m,a,b){const d=V().subVectors(b,a),L=d.length()||1e-4;m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d.divideScalar(L));m.scale.set(1,L,1);}
+
+// ---------- Swing data ----------
+// Key: [t, hand x,y,z from the pelvis (court axes: +x right, +y up, -z toward the net), racket azimuth, elevation (deg), torso yaw (deg), optional face hint x,y,z].
+// Azimuth 0 = toward the net, 90 = right, -90 = left; elevation above 90 tips the head behind the player. Contact is always t = 0.5.
+const R0=[.34,.02,-.4,15,60,0],r=t=>[t,...R0];
+const LEFT={
+ over:[[0,[-.2,-.5,-.25]],[.2,[-.2,.55,-.4]],[.44,[-.15,.45,-.45]],[.56,[-.1,-.25,-.25]],[.8,[-.25,-.45,.05]],[1,[-.2,-.5,-.25]]],
+ mid:[[0,[-.2,-.5,-.25]],[.3,[-.4,-.15,-.3]],[.5,[-.5,-.05,.2]],[.75,[-.4,-.2,0]],[1,[-.2,-.5,-.25]]],
+ back:[[0,[-.2,-.5,-.25]],[.3,[.05,-.15,-.4]],[.5,[-.1,-.35,.2]],[.8,[-.15,-.45,0]],[1,[-.2,-.5,-.25]]],
+ net:[[0,[-.2,-.5,-.25]],[.35,[-.45,-.1,.35]],[.65,[-.45,-.1,.35]],[1,[-.2,-.5,-.25]]]};
+const OVER_BODY={c:[.1,0],l:[-8,10],j:0,st:[.05,.2],sc:0};
+const G=(id,name,desc,o)=>({id,name,desc,...o});
+const S=(name,note,keys,fx,extra={})=>({name,note,keys,fx,...extra});
+const GROUPS=[
+ G('over','오버헤드 · 클리어 · 드롭 · 스매시 공통','세 타구가 같은 스윙을 씁니다. 오른쪽 위에서 타구를 바꾸면 콕이 나가는 궤적만 달라집니다. 팔이 짧아진 만큼 타점에서 몸을 위로 끝까지 펴 줍니다.',
+  {face:[0,0,-1],body:OVER_BODY,left:'over',inb:[.3,1.3,-2.6],cam:{ty:1.35,d:5.0},flight:'select',items:[
+  S('풀 와인드업 채찍','트로피 자세로 크게 감았다가 라켓을 등 뒤로 떨어뜨리고, 채찍처럼 펴서 머리 위 가장 높은 점에서 칩니다. 정석 스윙이라 가장 스포츠답게 보입니다.',
+   [r(0),[.2,.45,.55,.12,0,120,-75],[.38,.28,.62,.16,0,235,-60],[.5,.26,1.0,-.12,0,82,8],[.64,-.1,.35,-.42,-40,-10,40],[.8,-.28,-.05,-.22,-100,-45,30],r(1)],{stop:.07,trail:.16,burst:1.2,punch:1}),
+  S('점프 스매시','깊게 앉았다가 뛰어올라 공중에서 몸을 활처럼 젖히고, 몸을 접으면서 내려칩니다. 가위 스텝으로 착지하며, 히트스톱이 가장 깁니다.',
+   [r(0),[.18,.45,.45,.1,0,115,-70],[.38,.3,.7,.2,0,245,-65],[.5,.3,1.05,-.2,0,72,12],[.62,-.05,.3,-.5,-20,-30,45],[.82,-.25,-.1,-.25,-90,-50,25],r(1)],{stop:.09,trail:.18,burst:1.5,punch:1.4},
+   {body:{c:[.2,0],l:[-16,22],j:.38,sc:1}})]}),
+ G('drive','드라이브','가슴에서 어깨 높이로 라켓이 수평에 가깝게 지나갑니다. 다섯 스윙은 백스윙 크기와 마무리 방향이 다릅니다.',
+  {face:[0,0,-1],body:{c:[.1,.13],l:[0,8],j:0,st:[.4,-.1],sc:0},left:'mid',inb:[.25,.05,-2.8],cam:{ty:.95,d:4.1},flight:'drive',items:[
+  S('플랫 펀치','라켓을 어깨 옆에 세워 두었다가 정면으로 찌르듯 내밉니다. 짧고 단단한 타격감입니다.',
+   [r(0),[.3,.38,.3,-.12,100,40,-25],[.5,.5,.32,-.45,50,15,10],[.62,.42,.3,-.52,20,30,12],[.8,.34,.1,-.42,15,55,0],r(1)],{stop:.03,trail:.07,burst:.8,punch:.3}),
+  S('와이드 스윕','라켓을 몸 뒤까지 크게 빼고 넓은 수평 호로 휩쓸어 칩니다. 테니스 포핸드처럼 시원합니다.',
+   [r(0),[.28,.6,.3,.3,150,10,-60],[.5,.55,.3,-.4,70,5,10],[.68,-.2,.32,-.5,-60,15,55],[.85,-.3,.25,-.2,-110,30,30],r(1)],{stop:.05,trail:.2,burst:1.1,punch:.6}),
+  S('래피드 스냅','손목만 짧게 쓰고, 맞히자마자 라켓을 다시 앞에 세웁니다. 빠른 랠리에서 연속으로 치기 좋습니다.',
+   [r(0),[.36,.45,.3,-.3,95,25,-10],[.5,.5,.32,-.42,45,15,5],[.56,.47,.32,-.47,25,18,8],[.78,.34,.08,-.4,15,55,0],r(1)],{stop:.02,trail:.06,burst:.7,punch:.2}),
+  S('크로스 바디','타점 뒤 라켓이 몸 앞을 가로질러 왼쪽 어깨까지 감깁니다. 끝까지 힘을 실은 마무리가 보입니다.',
+   [r(0),[.3,.5,.35,.1,130,30,-50],[.5,.45,.3,-.42,50,12,10],[.66,-.15,.45,-.3,-60,40,50],[.82,-.25,.5,-.05,-110,60,40],r(1)],{stop:.04,trail:.16,burst:1,punch:.5}),
+  S('점프 내려꽂기','살짝 뛰어올라 어깨 위 타점에서 평평하게 내려칩니다. 공격적인 드라이브입니다.',
+   [r(0),[.3,.45,.5,.05,110,50,-40],[.5,.5,.55,-.42,50,5,10],[.64,.3,.25,-.55,20,-25,20],[.82,.34,.05,-.42,15,50,0],r(1)],{stop:.05,trail:.12,burst:1.1,punch:.7},
+   {body:{j:.15,l:[0,10]}})]}),
+ G('block','수비 블록','빠르게 날아오는 공 앞에 라켓 면을 먼저 세웁니다. 스윙은 거의 없고, 맞는 순간의 손 움직임과 멈춤에서 차이가 납니다.',
+  {face:[0,.35,-1],body:{c:[.1,.17],l:[5,10],j:0,st:[.16,-.1],sc:0},left:'mid',inb:[.3,1.4,-2.8],cam:{ty:.8,d:4.0},flight:'block',items:[
+  S('리플렉스 캐치','끝까지 준비 자세를 유지하다가, 마지막 순간에 라켓을 옆으로 순간 이동하듯 가져갑니다. 반사신경을 보여 주는 연출입니다.',
+   [r(0),[.4,.34,.02,-.4,15,60,0],[.5,.5,-.12,-.42,80,10,10],[.66,.48,-.1,-.42,80,15,8],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.04,trail:.1,burst:.9,punch:.4}),
+  S('다이빙 사이드 블록','점프 없이 왼발을 고정하고 오른발을 옆으로 길게 뻗어 낮게 앉으며, 팔 끝에서 받아냅니다. 짧아진 팔을 큰 스텝으로 메우는 동작입니다.',
+   [r(0),[.3,.55,-.2,-.3,95,10,-15],[.5,.72,-.42,-.35,85,-5,-10],[.66,.68,-.38,-.35,85,0,-8],[.88,.34,.02,-.4,15,55,0],r(1)],{stop:.05,trail:.12,burst:1,punch:.5},
+   {lunge:1,body:{c:[.18,.38],l:[10,18],st:[.75,-.08]}}),
+  S('백면 바디 블록','몸 정면으로 날아온 공을 가슴 앞에서 백핸드 면으로 막습니다.',
+   [r(0),[.3,.05,.1,-.42,-40,40,0],[.5,-.12,.12,-.5,-70,25,-15],[.64,-.1,.12,-.45,-65,30,-12],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.06,burst:.7,punch:.2})]}),
+ G('under','언더','낮은 타점 아래로 라켓을 넣고 위로 퍼 올립니다. 백스윙 위치와 팔로스루 높이로 힘의 크기를 보여 줍니다.',
+  {face:[0,.6,-.8],body:{c:[.17,.32],l:[10,26],j:0,st:[.18,-.7],sc:0},left:'mid',inb:[.25,1.0,-2.2],cam:{ty:.7,d:4.2},flight:'lift',items:[
+  S('풀 어퍼','크게 빼고 퍼 올린 뒤 라켓이 머리 위까지 따라 올라갑니다. 높고 깊게 띄우는 느낌이 큽니다.',
+   [r(0),[.25,.55,0,.25,150,-30,-50],[.5,.38,-.2,-.55,30,-10,15],[.66,.25,.95,-.25,0,95,35],[.8,.2,.9,0,0,130,25],r(1)],{stop:.05,trail:.24,burst:1.2,punch:.7}),
+  S('슬라이딩 디그','다리를 크게 벌리고 바닥 가까이 내려가 낮게 퍼 올립니다. 어려운 공을 구해 내는 장면에 어울립니다.',
+   [r(0),[.3,.65,-.12,-.1,110,-25,-20],[.5,.55,-.18,-.45,50,-5,5],[.68,.45,.25,-.55,30,40,15],[.88,.34,.05,-.4,15,55,0],r(1)],{stop:.05,trail:.14,burst:1,punch:.6},
+   {body:{c:[.22,.4],l:[12,28],st:[.65,-.42]}}),
+  S('크로스 리프트','몸 앞을 대각선으로 퍼 올려 반대쪽 깊은 곳으로 보냅니다.',
+   [r(0),[.28,.55,-.15,.05,120,-20,-30],[.5,.35,-.2,-.55,20,-10,15],[.68,-.3,.45,-.45,-60,55,50],[.86,.34,.05,-.4,15,55,0],r(1)],{stop:.04,trail:.18,burst:1,punch:.5})]}),
+ G('back','백핸드','오른손 그립 그대로 몸 왼쪽에서 칩니다. 세 스윙은 타점 높이가 서로 다르고, 콕 궤적도 각 스윙에 맞췄습니다.',
+  {face:[0,0,-1],body:{c:[.1,.13],l:[0,8],j:0,st:[-.42,-.15],sc:0},left:'back',inb:[-.25,1.0,-2.5],cam:{ty:1.15,d:4.7},flight:'back',items:[
+  S('백핸드 드라이브','가슴 높이에서 왼쪽에서 오른쪽으로 평평하게 휘두릅니다.',
+   [r(0),[.3,-.1,.25,-.1,-150,15,45],[.5,-.25,.3,-.5,-60,10,25],[.66,.3,.35,-.5,40,25,-5],[.85,.34,.05,-.4,15,55,0],r(1)],{stop:.04,trail:.14,burst:.9,punch:.4},{flight:'drive'}),
+  S('백 플릭','몸 앞 왼쪽에서 손목만 돌려 짧게 튕깁니다.',
+   [r(0),[.36,-.15,.15,-.45,-100,30,20],[.5,-.25,.2,-.52,-45,20,20],[.6,-.22,.22,-.5,-20,50,15],[.82,.34,.05,-.4,15,55,0],r(1)],{stop:.03,trail:.07,burst:.8,punch:.2}),
+  S('로우 백 리프트','왼쪽 아래로 낮게 들어가 백핸드 면으로 퍼 올립니다.',
+   [r(0),[.3,-.15,-.1,-.3,-140,-20,50],[.5,-.3,-.22,-.55,-50,-8,30],[.68,-.2,.5,-.5,-20,60,15],[.86,.34,.05,-.4,15,55,0],r(1)],{stop:.04,trail:.16,burst:1,punch:.5},
+   {flight:'lift',body:{c:[.18,.32],l:[10,24],st:[-.45,-.55]}})]}),
+ G('cutA','공격 커트','오버헤드처럼 준비하지만 라켓 면을 비스듬히 세워 콕의 겉을 깎습니다. 마무리가 대각선으로 빠집니다.',
+  {face:[0,0,-1],body:OVER_BODY,left:'over',inb:[.3,1.3,-2.6],cam:{ty:1.35,d:5.0},flight:'slice',items:[
+  S('점프 커트','가볍게 떠서 높은 타점을 보여 준 뒤 몸 앞에서 비스듬히 내려 깎습니다.',
+   [r(0),[.18,.45,.45,.1,0,115,-70],[.38,.3,.65,.18,0,240,-60],[.5,.3,1.02,-.18,15,78,12,-.55,0,-.85],[.62,-.1,.25,-.5,-55,-25,40,-.7,.2,-.7],[.82,-.25,-.1,-.25,-100,-50,25],r(1)],{stop:.06,trail:.16,burst:1.1,punch:.8},
+   {body:{c:[.18,0],l:[-12,18],j:.3,sc:1}}),
+  S('슬로 페이크 커트','스매시처럼 크게 감았다가 맞기 직전에 감속하며 얇게 깎습니다. 속도 차이로 속이는 연출입니다.',
+   [r(0),[.2,.45,.55,.12,0,120,-75],[.4,.28,.62,.16,0,235,-60],[.47,.3,.92,-.08,5,95,5],[.5,.31,.98,-.14,12,82,8,-.5,0,-.85],[.6,.2,.6,-.45,-20,20,20,-.6,.2,-.75],[.8,.34,.05,-.4,15,55,0],r(1)],{stop:.02,trail:.1,burst:.7,punch:.2}),
+  S('사이드암 커트','어깨 옆 높이에서 가로에 가까운 사선으로 깎아, 짧고 빠르게 떨어뜨립니다.',
+   [r(0),[.3,.6,.45,.2,120,60,-60],[.5,.55,.55,-.3,60,35,10,-.5,.3,-.8],[.66,0,.05,-.5,-40,-20,40,-.6,.3,-.75],[.85,.34,.05,-.4,15,55,0],r(1)],{stop:.04,trail:.14,burst:.9,punch:.4})]}),
+ G('cutD','수비 커트','낮거나 빠른 공을 받으며 라켓 면을 옆으로 비껴 속도를 흘립니다. 블록보다 맞은 뒤 라켓이 옆으로 더 크게 움직입니다.',
+  {face:[0,.4,-1],body:{c:[.12,.24],l:[6,15],j:0,st:[.3,-.22],sc:0},left:'mid',inb:[.3,1.4,-2.8],cam:{ty:.8,d:4.0},flight:'softslice',items:[
+  S('로우 슬라이스','한쪽 무릎을 깊게 굽히고 무릎 아래에서 낮게 쓸어 깎습니다.',
+   [r(0),[.3,.55,-.2,-.1,100,-10,-20],[.5,.5,-.2,-.45,55,5,5,-.4,.6,-.7],[.66,.15,-.18,-.6,0,5,20,-.5,.6,-.6],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.04,trail:.12,burst:.8,punch:.3},
+   {body:{c:[.22,.4],l:[12,24],st:[.5,-.35]}}),
+  S('백면 크로스','왼쪽 몸 앞에서 백핸드 면으로 받아, 반대쪽으로 비껴 보냅니다.',
+   [r(0),[.3,-.05,0,-.35,-60,20,10],[.5,-.22,-.12,-.5,-75,0,20,-.4,.5,-.75],[.66,.2,-.1,-.55,-10,10,0,.3,.5,-.8],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.12,burst:.8,punch:.2},{flight:'rsoft'}),
+  S('블록 턴','블록처럼 면을 세워 기다리다가, 맞는 순간 면을 돌려 옆으로 흘립니다. 막는 척하는 속임 동작입니다.',
+   [r(0),[.3,.32,-.05,-.48,40,25,0],[.45,.32,-.06,-.5,40,22,0],[.5,.34,-.08,-.52,30,18,0,-.6,.4,-.7],[.6,.15,-.1,-.5,-20,15,10,-.7,.4,-.6],[.85,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.08,burst:.7,punch:.2})]}),
+ G('net','헤어핀','네트 바로 앞에서 라켓 면을 눕혀 콕을 살짝 넘깁니다. 손의 작은 움직임과 런지 자세가 핵심입니다.',
+  {face:[0,1,-.3],body:{c:[.14,.28],l:[10,26],j:0,st:[.15,-.8],sc:0},left:'net',inb:[.05,.6,-1.1],cam:{ty:.7,d:3.9},flight:'net',items:[
+  S('크로스 헤어핀','라켓 머리를 안쪽으로 돌려 반대쪽 네트 앞으로 보냅니다.',
+   [r(0),[.3,.45,.4,-.55,50,15,0],[.5,.35,.38,-.7,20,10,8,-.3,1,-.2],[.64,.12,.42,-.72,-30,12,15,-.5,1,-.2],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.1,burst:.6,punch:.1}),
+  S('딥 런지 터치','점프 없이 오른발을 빠르게 길게 내딛고, 왼발은 그대로 둔 채 골반을 깊게 내리고 상체를 숙여 낮은 콕까지 뻗어 넘깁니다.',
+   [r(0),[.3,.4,.25,-.65,20,5,5],[.5,.38,.12,-.78,15,0,8],[.66,.38,.14,-.76,15,8,8],[.88,.34,.02,-.4,15,55,0],r(1)],{stop:.02,trail:.05,burst:.5,punch:0},
+   {lunge:1,body:{c:[.22,.4],l:[12,30],st:[.18,-.95]}}),
+  S('홀드 페이크','라켓을 일찍 내밀고 잠깐 기다렸다가 마지막에 톡 넘깁니다. 상대의 첫발을 늦추는 연출입니다.',
+   [r(0),[.25,.35,.45,-.62,20,20,5],[.44,.36,.44,-.64,22,18,5],[.5,.35,.38,-.7,15,10,8],[.6,.33,.42,-.72,10,18,8],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.02,trail:.04,burst:.5,punch:0})]}),
+ G('push','푸시','네트 위로 뜬 공을 세운 라켓으로 짧게 밀어 냅니다. 드라이브보다 백스윙이 작고 마무리도 짧습니다.',
+  {face:[0,0,-1],body:{c:[.1,.17],l:[6,15],j:0,st:[.12,-.5],sc:0},left:'net',inb:[.05,.5,-1.3],cam:{ty:.9,d:4.0},flight:'push',items:[
+  S('체중 압박','앞발을 딛는 순간 체중을 실어 라켓 면을 앞으로 밀어붙입니다.',
+   [r(0),[.3,.4,.4,-.3,20,80,-5],[.5,.36,.4,-.66,15,50,8],[.64,.34,.3,-.74,15,25,10],[.86,.34,.02,-.4,15,55,0],r(1)],{stop:.04,trail:.08,burst:.9,punch:.4},
+   {body:{c:[.13,.23],l:[10,20],st:[.12,-.62]}}),
+  S('하이 누르기','라켓 머리를 높이 세워 네트 위의 콕을 잡고, 짧게 아래로 누릅니다.',
+   [r(0),[.3,.35,.7,-.35,10,95,0],[.5,.33,.65,-.6,10,60,5],[.6,.32,.35,-.65,10,10,6],[.85,.34,.02,-.4,15,55,0],r(1)],{stop:.04,trail:.1,burst:.9,punch:.4}),
+  S('크로스 푸시','바깥쪽을 보여 주다가 손을 몸 안쪽으로 보내 반대쪽을 찌릅니다.',
+   [r(0),[.3,.5,.4,-.35,45,70,-10],[.5,.35,.42,-.62,20,55,5],[.64,0,.35,-.68,-35,40,25],[.85,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.1,burst:.8,punch:.3},{flight:'xpush'})]}),
+];
+
+// Extra swings used by the distance view only (user 12-15): backhand cut for the attack cut's left zones, backhand hairpin.
+// The backhand hairpin keys are drawn for a shuttle straight ahead; the distance view turns them toward the shuttle and
+// turns the upper body by the drawn angle.
+const EXTRA={
+ bcutH:['back',S('하이 백 커트','등을 네트 쪽으로 돌리고 팔꿈치를 먼저 올린 뒤, 왼쪽 위에서 라켓 면을 비스듬히 세워 콕의 겉을 깎습니다. 공격 커트의 백핸드 쪽 공입니다.',
+  [r(0),[.28,-.1,.15,-.35,-30,-110,70],[.4,-.22,.4,-.2,-30,-165,88],[.5,-.25,.85,-.3,-30,-280,80,.5,0,-.85],[.62,-.15,.62,-.42,-15,-322,70,.6,.2,-.75],[.85,.34,.02,-.4,15,-300,0],[1,.34,.02,-.4,15,-300,0]],
+  {stop:.05,trail:.14,burst:1,punch:.6},{flight:'bslice',body:{st:[-.35,.3],l:[-5,5]}})],
+ bhair:['net',S('백핸드 헤어핀','왼발은 뒤로 빼고 오른발은 앞쪽 왼편으로 내디디며, 엉덩이와 상체를 함께 왼쪽으로 돌려 백핸드 면으로 콕을 살짝 넘긴 뒤 준비 자세로 돌아옵니다.',
+  [r(0),[.22,.1,.3,-.45,-40,35,0,-.3,1,-.2],[.42,.06,.33,-.66,-28,16,0,-.2,1,-.3],[.5,.05,.32,-.72,-22,10,0,0,1,-.3],[.6,.04,.34,-.74,-25,16,0,-.1,1,-.3],[.86,.34,.02,-.4,15,55,0],r(1)],
+  {stop:.02,trail:.05,burst:.5,punch:0},{lunge:1,body:{c:[.12,.24],l:[2,4],st:[0,0]}})],
+ bpush:['push',S('백핸드 푸시','백핸드 헤어핀처럼 왼발은 뒤로 빼고 오른발을 콕 방향으로 내디디며 상체를 왼쪽으로 돌리고, 세운 라켓 면을 엄지로 밀듯 짧게 앞으로 보냅니다.',
+  [r(0),[.3,.06,.42,-.35,-25,75,0],[.5,.02,.42,-.66,-20,55,0],[.62,0,.36,-.72,-20,35,0],[.85,.34,.02,-.4,15,55,0],r(1)],
+  {stop:.03,trail:.07,burst:.8,punch:.3},{lunge:1,flight:'bpush',body:{c:[.08,.14],l:[2,5],st:[0,0]}})]};
+for(const [id,v] of Object.values(EXTRA))(GROUPS.find(x=>x.id===id).extra??=[]).push(v);
+const allOf=g=>[...g.items,...(g.extra||[])];
+
+// ---------- Motion ----------
+function sample(keys,t){
+ let i=0;while(i<keys.length-2&&t>keys[i+1][0])i++;
+ const [ta,a]=keys[i],[tb,b]=keys[i+1],dt=tb-ta,u=clamp((t-ta)/dt);
+ const slope=(j,k)=>{if(j===0||j===keys.length-1)return 0;const [t0,v0]=keys[j-1],[t1,v1]=keys[j],[t2,v2]=keys[j+1];
+  const l=(v1[k]-v0[k])/(t1-t0),rr=(v2[k]-v1[k])/(t2-t1);return l*rr>0?2*l*rr/(l+rr):0;};
+ return a.map((x,k)=>lerp(x,b[k],smooth(u))+dt*u*(1-u)*((1-u)*slope(i,k)-u*slope(i+1,k)));
+}
+for(const g of GROUPS){g.LK=LEFT[g.left];
+ for(const v of allOf(g)){v.LK=LEFT[v.left||g.left];
+  v.K=v.keys.map(([t,...k])=>[t,[...k.slice(0,6),...(k.length>6?k.slice(6,9):g.face)]]);
+  const b=v.B={...g.body,...(v.body||{})};
+  v.BK=[[0,[0,0]],[.25,[b.c[0],b.l[0]]],[.5,[b.c[1],b.l[1]]],[.72,[b.c[1]*.6,b.l[1]*.5]],[.95,[0,0]],[1,[0,0]]];
+ }}
+const axisOf=(a,e)=>{a*=D2R;e*=D2R;return V(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e));};
+const ONE=V(1,1,1),LFOOT0=V(-.2,0,.06);
+function clampTo(p,c,len){const d=p.clone().sub(c),L=d.length();if(L>len)p.copy(c).addScaledVector(d,len/L);return p;}
+const NO={bend:0,shift:null,drop:0,rise:0,hop:0,turn:0,dir:0,yaw:0,tilt:0,tdir:null,foot:null,hy:0,drag:null,lfoot:null,reach:1,stand:0,el:0,choke:0,hit:0};
+const ZAX=V(0,0,1),YAX=V(0,1,0),XAX=V(1,0,0);
+// Overhead contact (user sketch 12-15): the upper arm goes almost straight up from the shoulder with the elbow a little
+// outside it, the forearm stands vertical above the elbow, and the racket tips slightly toward the head.
+const OVER_UP=V(.32,.95,-.04).normalize(),OVER_FORE=V(0,1,-.07).normalize();
+const OVER_HAND=OVER_UP.clone().add(OVER_FORE).multiplyScalar(ARM/2),OVER_AXIS=V(-.2,1,-.24).normalize();
+// o: bend = waist side bend to the left (deg, upper-left contacts), shift/drop/rise/hop = pelvis moved toward a distant shuttle
+// (rise straightens the knees with the feet down, hop leaves the floor), turn = body turned after contact (cross shots),
+// dir = whole swing turned toward the shuttle (deg, + left), yaw = extra turn of the upper body, tilt/tdir = upper body
+// leaning toward the shuttle, foot = where the right foot lands in a lunge, hy = hand raised or lowered (lunges),
+// drag = how far the back foot is dragged along at the very edge of the reach, lfoot = where the back foot steps to,
+// reach = how far the hand reaches out from the pelvis (1 = as drawn), stand = how much of the step is left out (1 = none at all, shuttle right at the player),
+// el = racket tipped up (+) or down (-) this many degrees at contact (a shuttle closer than hand + racket).
+function frameAt(v,g,t,o){
+ const k=sample(v.K,t),b=v.B,st=v.B.st.map(x=>x*(1-o.stand)),L=v.lunge;
+ let [crouch,lean]=sample(v.BK,t);
+ // standing (very close shuttle, user 12-15): the knees stay as in the ready pose, no dip and bounce through the swing
+ if(o.stand){const c0=sample(v.BK,0)[0];crouch=c0+(crouch-c0)*(1-o.stand);}
+ // lunges (user 12-15): the front foot shoots out early, the back foot stays planted and the body never leaves the floor
+ const s=L?between(t,.06,.3)*(1-between(t,.72,.96)):between(t,.1,.44)*(1-between(t,.7,.95)),air=b.j*Math.sin(Math.PI*clamp((t-.3)/.42));
+ const s2=L?s:between(t,.06,.46)*(1-between(t,.66,.95)),hop=(L?0:o.hop)*Math.sin(Math.PI*clamp((t-.26)/.48)),rise=L?0:o.rise;
+ const bend=o.bend*D2R*between(t,.12,.44)*(1-between(t,.62,.9)),turn=o.turn*D2R*between(t,.48,.7)*(1-between(t,.88,.99));
+ const sY=L?s:between(t,.08,.4)*(1-between(t,.7,.95));
+ const E=new THREE.Quaternion();
+ if(o.tilt&&o.tdir)E.setFromAxisAngle(V(o.tdir.z,0,-o.tdir.x).normalize(),o.tilt*D2R*s2);
+ E.multiply(new THREE.Quaternion().setFromAxisAngle(ZAX,bend)).multiply(new THREE.Quaternion().setFromAxisAngle(YAX,turn+o.dir*D2R*sY));
+ const pelvis=V(st[0]*.45*s+Math.sin(bend)*.1,Y0-crouch+air+hop+(rise-o.drop)*s2,st[1]*.45*s);
+ if(o.shift)pelvis.addScaledVector(o.shift,s2);
+ const q=E.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean*D2R,(k[5]+o.yaw*sY)*D2R,0,'YXZ')));
+ const sc=b.sc?between(t,.42,.6)*(1-between(t,.75,.95)):0;
+ const LEG=(LR.thigh+LR.shin)*.99,cap=LEG*.93;
+ let feet;
+ if(L){const lf=o.lfoot?LFOOT0.clone().lerp(o.lfoot,s):LFOOT0.clone();feet=[o.drag?lf.addScaledVector(o.drag,s):lf,V(.2,0,.02).lerp(o.foot||V(.2+st[0],0,.02+st[1]),s)];
+  // the planted foot holds the pelvis back
+  const hip=V(-HIPX,-LR.hipDrop,0).applyQuaternion(q).add(pelvis),dx=feet[0].x-hip.x,dz=feet[0].z+.02-hip.z,hz=Math.hypot(dx,dz);
+  if(hz>cap){pelvis.x+=dx*(1-cap/hz);pelvis.z+=dz*(1-cap/hz);}}
+ else{const R=o.shift?o.shift.clone().multiplyScalar(s2):V(),fx=R.x>=0?[.7,1.15]:[1.15,.7];
+  feet=[V(-.2+st[0]*.15*s+R.x*fx[0],air*.75+hop*.7,.06+st[1]*.1*s+.25*sc+R.z*.7),V(.2+st[0]*s+R.x*fx[1],air*.75+hop*.7,.02+st[1]*s-.3*sc+R.z*1.15)];}
+ // Legs never stretch past their length: a foot out of reach sideways slides in, and the pelvis sinks into the lunge.
+ [-1,1].forEach((side,i)=>{const hip=V(side*HIPX,-LR.hipDrop,0).applyQuaternion(q).add(pelvis),ft=feet[i],ank=V(ft.x,ft.y+ANKLE,ft.z+.02);
+  const dx=ank.x-hip.x,dz=ank.z-hip.z,hz=Math.hypot(dx,dz);
+  if(hz>cap){ft.x-=dx*(1-cap/hz);ft.z-=dz*(1-cap/hz);}
+  const top=ank.y+Math.sqrt(LEG*LEG-Math.min(hz,cap)**2);if(hip.y>top)pelvis.y-=hip.y-top;});
+ const m=new THREE.Matrix4().compose(pelvis,q,ONE);
+ const shR=V(SHX,SHY,0).applyMatrix4(m),shL=V(-SHX,SHY,0).applyMatrix4(m);
+ const rc=1+(o.reach-1)*s2,want=clampTo(V(k[0]*rc,k[1]+o.hy*s2,k[2]*rc).applyQuaternion(E).add(pelvis),shR,AUTHOR_ARM*.995).sub(shR).multiplyScalar(ARM/AUTHOR_ARM);
+ return {k,b,s,s2,air,hop,E,pelvis,q,m,shR,shL,want,feet,axis:axisOf(k[3],k[4]+o.el*s2).applyQuaternion(E)};
+}
+function poseAt(v,g,t,o=NO){
+ const F=frameAt(v,g,t,o),{k,E,pelvis,q,m,shR,shL,feet,air}=F;
+ let want=F.want,axis=F.axis;
+ // The sketch shape is reached exactly at contact. Only the offset from the drawn keys is blended in, so the hand keeps
+ // its speed through the hit and the before/after phases stay the original swing.
+ const ow=v.overArm?between(t,.32,.5)*(1-between(t,.5,.68)):0;
+ if(ow>0){const C=frameAt(v,g,.5,o);
+  want=clampTo(want.clone().addScaledVector(OVER_HAND.clone().applyQuaternion(C.E).sub(C.want),ow),V(),ARM*.995);
+  if(g.id==='over'){const R=new THREE.Quaternion().setFromUnitVectors(C.axis,OVER_AXIS.clone().applyAxisAngle(XAX,(o.el||0)*D2R).applyQuaternion(C.E));axis=axis.clone().applyQuaternion(new THREE.Quaternion().slerp(R,ow));}}
+ const hand=shR.clone().add(want);
+ // the match racket is long (user 12-15): a racket pointing down is lifted so the frame never goes through the floor
+ {const lim=(HEAD_FLOOR-hand.y)/(RL-(o.choke||0)+RACKET_HALF);if(axis.y<lim){const ny=Math.max(-1,Math.min(1,lim)),hz=Math.hypot(axis.x,axis.z)||1,kk=Math.sqrt(Math.max(0,1-ny*ny))/hz;axis=V(axis.x*kk,ny,axis.z*kk);}}
+ const hint=V(k[6],k[7],k[8]).applyQuaternion(E);
+ let n=hint.clone().addScaledVector(axis,-hint.dot(axis));if(n.lengthSq()<1e-4)n=V(0,1,0).addScaledVector(axis,-axis.y);n.normalize();
+ const lh=shL.clone().addScaledVector(clampTo(V(...sample(v.LK,t)),V(),AUTHOR_ARM*.995).applyQuaternion(E),ARM/AUTHOR_ARM);
+ return {pelvis,q,m,E,shR,shL,hand,axis,normal:n,lh,feet,twist:k[5],air,ow,grip:o.choke||0,hit:o.hit||0};
+}
+// The match racket (user 12-15: as deployed): MATCH_RACKET_SCALE 1.9 x STRING_BED_HEIGHT 0.455 m from the grip
+// (the hand) to the string-bed centre. In model units that is RACKET_M / the figure's scale (0.88 desktop).
+const RACKET_SCALE=1.9,RACKET_BED=.455,RACKET_M=RACKET_SCALE*RACKET_BED,GAME0=.88,LONG=RACKET_M/GAME0-.528;   // longer than the study racket by
+let RL=RACKET_M/GAME0;
+const HEAD_FLOOR=.03,RACKET_HALF=.26*RACKET_BED*RACKET_SCALE/GAME0;   // frame half-length along the shaft, model units
+// where the racket meets the shuttle: the string-bed centre, less how far up the handle the hand holds (grip) and how
+// far below the centre the strings meet it (hit) - both 0 except for the standing hairpin (user 12-15)
+const headPos=(P,d=RL)=>P.hand.clone().addScaledVector(P.axis,d-(P.grip||0)-(P.hit||0));
+const basis=new THREE.Matrix4();
+function applyFigure(f,P,look){
+ f.pelvis.position.copy(P.pelvis);f.pelvis.quaternion.copy(P.q);f.pelvis.updateMatrix();
+ f.hands[1].position.copy(P.hand);f.hands[0].position.copy(P.lh);
+ // elbow direction, read in the body frame before the side bend; at an overhead contact the elbow points outward
+ const loc=P.hand.clone().sub(P.pelvis).applyQuaternion(P.E.clone().invert()),hi=smooth((loc.y-.45)/.4),cross=smooth((.05-loc.x)/.3);
+ const high=V(.85,.35,-.2).lerp(V(1,.05,-.05),P.ow);
+ const hintR=V(.75,-.35,.45).lerp(high,hi).lerp(V(.4,.3,-.85),cross).applyQuaternion(P.E);
+ let E=joint(P.shR,P.hand,ARM/2,ARM/2,hintR);place(f.arms[1][0],P.shR,E);place(f.arms[1][1],E,P.hand);
+ E=joint(P.shL,P.lh,ARM/2,ARM/2,V(-.75,-.35,.4).applyQuaternion(P.E));place(f.arms[0][0],P.shL,E);place(f.arms[0][1],E,P.lh);
+ const y=P.axis,z=P.normal,x=V().crossVectors(y,z);basis.makeBasis(x,y,z);f.racket.quaternion.setFromRotationMatrix(basis);f.racket.position.copy(P.hand).addScaledVector(P.axis,-(P.grip||0));
+ [-1,1].forEach((side,i)=>{const ft=P.feet[i];f.feet[i].position.copy(ft);f.feet[i].rotation.y=-side*.15+P.twist*D2R*.3;
+  const hip=V(side*HIPX,-LR.hipDrop,0).applyMatrix4(f.pelvis.matrix),ank=V(ft.x,ft.y+ANKLE,ft.z+.02);
+  const K=joint(hip,ank,LR.thigh,LR.shin,V(side*.15,0,-1));place(f.legs[i][0],hip,K);place(f.legs[i][1],K,ank);});
+ f.shade.position.set(P.pelvis.x,.004,P.pelvis.z);f.shade.scale.setScalar(.42*(1-P.air*.9));
+ f.root.updateMatrixWorld(true);
+ // the head follows the shuttle
+ const local=f.pelvis.worldToLocal(look.clone()).sub(f.head.position);
+ f.head.rotation.set(Math.max(-.5,Math.min(.6,Math.atan2(local.y,Math.hypot(local.x,local.z))*.7)),Math.max(-.8,Math.min(.8,Math.atan2(-local.x,-local.z)*.7)),0);
+}
+for(const g of GROUPS)for(const v of allOf(g)){v.overArm=(g.id==='over'||g.id==='cutA')&&sample(v.K,.5)[1]>.6;v.contact=headPos(poseAt(v,g,.5));}
+
+// ---------- Shuttle ----------
+const FL={clear:[0,1.6,-2.6,1.1],drop:[.12,.25,-1.5,.85],smash:[.08,-1.3,-3.9,.25],drive:[.1,.05,-3.4,.15],block:[.11,.36,-1.5,.55],lift:[.16,2.0,-2.5,.9],
+ back:[-.24,.5,-2.5,.5],slice:[-.55,-.25,-2.3,.55],rslice:[.55,-.25,-2.3,.55],softslice:[-.58,.55,-1.6,.7],rsoft:[.58,.55,-1.6,.7],net:[.06,.6,-1.1,.95],push:[.16,-.3,-2.5,.4],xpush:[-.6,-.3,-2.4,.4],bpush:[-.1,-.3,-2.5,.4],bslice:[.3,-.25,-2.3,.55]};
+function shuttleAt(c,g,t,f){
+ if(t<.5){const u=(.5-t)/.5;return V(c.x+g.inb[0]*u,c.y+g.inb[1]*u+.4*u*(1-u),c.z+g.inb[2]*u);}
+ const u=(t-.5)*2.4;return V(c.x+f[0]*u,Math.max(.03,c.y+f[1]*u-f[3]*u*u),c.z+f[2]*u);
+}
+
+// ---------- Scene ----------
+const scene=new THREE.Scene();scene.background=new THREE.Color('#173f3d');scene.fog=new THREE.Fog('#173f3d',9,22);
+scene.add(new THREE.HemisphereLight(0xffffff,0x5d7a66,1.5));
+const key=new THREE.DirectionalLight(0xffffff,1.8);key.position.set(-2.5,4.5,-2.5);scene.add(key);
+const rim=new THREE.DirectionalLight(0xdff2ff,.8);rim.position.set(2.2,2.8,3.4);scene.add(rim);
+{const floor=new THREE.Mesh(new THREE.PlaneGeometry(14,16),new THREE.MeshLambertMaterial({color:'#2b6f55'}));floor.rotation.x=-Math.PI/2;floor.position.z=-3;scene.add(floor);
+ const lm=new THREE.MeshBasicMaterial({color:'#dfeee2'});const line=(w,d,x,z)=>{const l=new THREE.Mesh(new THREE.PlaneGeometry(w,d),lm);l.rotation.x=-Math.PI/2;l.position.set(x,.002,z);scene.add(l);};
+ for(const x of [-3.05,-2.59,2.59,3.05])line(.04,8.6,x,-2.4);line(6.14,.04,0,1.9);line(6.14,.04,0,1.14);line(6.14,.04,0,-2.72);line(.04,4.6,0,-.42);
+ const net=new THREE.Mesh(new THREE.PlaneGeometry(6.1,.76),new THREE.MeshBasicMaterial({color:'#e9efe9',transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}));net.position.set(0,1.14,-4.7);scene.add(net);
+ const tape=new THREE.Mesh(new THREE.PlaneGeometry(6.1,.05),new THREE.MeshBasicMaterial({color:'#ffffff'}));tape.position.set(0,1.52,-4.69);scene.add(tape);}
+const fig=buildFigure();scene.add(fig.root);
+const bird=new THREE.Group();{const cork=new THREE.Mesh(new THREE.SphereGeometry(.035,16,10),std('#f1d08f',.5));
+ const skirt=new THREE.Mesh(new THREE.ConeGeometry(.075,.11,16,1,true),new THREE.MeshStandardMaterial({color:'#fbfff4',roughness:.6,side:THREE.DoubleSide,transparent:true,opacity:.92}));
+ skirt.rotation.x=Math.PI;skirt.position.y=.07;bird.add(cork,skirt);}scene.add(bird);
+// Racket trail: a ribbon between the head's throat and tip, sampled back along the swing.
+const TN=22,trailGeo=new THREE.BufferGeometry(),tPos=new Float32Array((TN+1)*6),tCol=new Float32Array((TN+1)*8),tIdx=[];
+for(let j=0;j<TN;j++){const a=j*2;tIdx.push(a,a+1,a+3,a,a+3,a+2);}
+trailGeo.setAttribute('position',new THREE.BufferAttribute(tPos,3));trailGeo.setAttribute('color',new THREE.BufferAttribute(tCol,4));trailGeo.setIndex(tIdx);
+const trail=new THREE.Mesh(trailGeo,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+trail.frustumCulled=false;scene.add(trail);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.82,1,48),new THREE.MeshBasicMaterial({color:'#f4ffc2',transparent:true,depthWrite:false,side:THREE.DoubleSide}));scene.add(ring);
+const flash=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(flash);
+// floor marker for the distance view: where the shuttle is met, with a pole up to the contact height
+const marker=new THREE.Group();{const mm=new THREE.MeshBasicMaterial({color:'#f4e35a',transparent:true,opacity:.85,depthWrite:false,side:THREE.DoubleSide});
+ const rg=new THREE.Mesh(new THREE.RingGeometry(.09,.13,32),mm);rg.rotation.x=-Math.PI/2;rg.position.y=.006;
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,1,6),mm);marker.add(rg,pole);marker.userData.pole=pole;marker.visible=false;}scene.add(marker);
+const cam=new THREE.PerspectiveCamera(34,1,.1,40);
+const VIEWS={rear:150,side:90,front:35};
+
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(1);renderer.outputColorSpace=THREE.SRGBColorSpace;
+let RW=0,RH=0;
+
+// ---------- UI ----------
+const el=id=>document.getElementById(id);
+const deck=el('cards'),tabsEl=el('tabs');
+let mode='cmp',gi=0,sel=0,p=.5,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=0;
+const views=[];
+function viewOf(cv){const c={cv,ctx:cv.getContext('2d'),w:0,h:0};
+ new ResizeObserver(()=>{const dpr=Math.min(2,devicePixelRatio||1);c.w=Math.round(cv.clientWidth*dpr);c.h=Math.round(cv.clientHeight*dpr);
+  const w=Math.max(...views.map(k=>k.w||0)),h=Math.max(...views.map(k=>k.h||0));if(w>RW||h>RH){RW=Math.max(RW,w);RH=Math.max(RH,h);renderer.setSize(RW,RH,false);}draw();}).observe(cv);
+ views.push(c);return c;}
+const cards=[0,1,2,3,4].map(i=>{const b=document.createElement('button');b.type='button';b.className='card';
+ b.innerHTML='<canvas aria-hidden="true"></canvas><span class="lab"><i></i><b></b></span>';b.onclick=()=>{sel=i;layout();};
+ const c=viewOf(b.querySelector('canvas'));c.b=b;return c;});
+const dview=viewOf(el('dcanvas'));
+const tabs=GROUPS.map((g,i)=>{const b=document.createElement('button');b.type='button';b.textContent=g.name.split(' · ')[0];b.onclick=()=>{gi=i;sel=0;layout();};tabsEl.append(b);return b;});
+const fxOn=()=>el('fxOn').checked;
+const tOf=(v,pp)=>{const st=fxOn()?v.fx.stop:0;return pp<.5?pp:pp<.5+st?.5:Math.min(1,pp-st);};
+const flightOf=(g,v)=>FL[g.flight==='select'?el(mode==='dist'?'dFlight':'flight').value:(v.flight||g.flight)];
+// the waist bend is for over-the-head contacts only (the side-arm cut stays upright)
+const cmpOpt=(g,v)=>v.overArm?{...NO,bend:Number(el('spot').value)}:NO;
+
+// ---------- Distance-based swing choice (user 12-15, second round) ----------
+// Distances are in game metres on the court floor, from the player to the contact point (figures are drawn at 0.88).
+// Behind the player counts 1.5x (turning and stepping back is slower than stepping forward or to the side).
+// a = direction of the shuttle in degrees from straight ahead (+ right / forehand, - left / backhand).
+const GAME=.88,ZONE={near:.9,mid:1.25,far:1.6,def:1.95};
+// attack cut, user drawings 4 and 5 (game m): upper-left far balls and left-side/behind-left balls go to the backhand cut;
+// further behind on the left nothing can be hit
+const cutBndA=f=>f<=.35?-.83:f<=.79?-.83+(f-.35)/.44*.45:-.38-(f-.79)/.67*.2;
+const behindL=c=>c.f<0&&c.x<0?{beta:Math.atan2(-c.f,-c.x)/D2R,r:Math.hypot(c.x,c.f)}:null;
+const inCutA=c=>c.f>=0&&c.x<cutBndA(c.f);
+const inCutB=c=>{const b=behindL(c);return !!b&&b.beta<=36&&b.r>=.66;};
+const inCutNo=c=>{const b=behindL(c);return !!b&&b.beta>36&&b.r>=.45;};
+// backhand hairpin, user drawing 1: right foot to 1 / 2 / 3 turns the upper body 135° / 70° / 45° from facing the net
+const bhYaw=A=>A<=5?45:A<=22?45+25*(A-5)/17:A<=50?70+65*(A-22)/28:135;
+// rows: [id, when, pick, example, kind]; pick = item index of this group, 'group:index', 'x:extra' or null.
+// kind: 'bh' = hit with the backhand, 'no' = cannot be hit, 'turn' = same swing, body turns after the hit
+const DCFG={
+ over:{h:1.81,hr:[1.4,2.6],high:2.3,rows:[['1-1','기본',0,{x:.17,f:.13}],['1-2','높은 공 · 점프해서 칠 때 (2.3 m 이상)',1,{x:.16,f:.2,h:2.4}],
+  ['1-3','왼쪽 위 · 허리를 기울여서',0,{x:-.35,f:.13,h:1.75}]],
+  rule:c=>c.high?1:c.x<-.05?2:0},
+ drive:{h:.95,hr:[.6,1.7],cross:1,bh:[.05,1.6],rows:[['2-1','가까울 때 (0.9 m 이하)',0,{x:.75,f:.45}],['2-1','가까울 때 · 크로스',3,{x:.75,f:.45,cross:1}],
+  ['2-2','멀 때 (1.25~1.6 m)',1,{x:1.35,f:.35}],['2-3','백핸드 쪽 (빨간 곡선 왼쪽)','back:0',{x:-.65,f:.45,h:.92},'bh'],
+  ['2-4','조금 거리 · 옆·뒤 (0.9~1.25 m)',2,{x:1.1,f:-.1}],['2-5','조금 거리 · 앞 (0.9~1.25 m)',4,{x:.45,f:1.05,h:1.15}]],
+  rule:c=>c.backhand?3:c.zone==='near'?(c.cross?1:0):c.zone==='far'?2:c.dir==='front'?5:4},
+ block:{h:.7,hr:[.2,1.5],cross:1,def:1,max:1.5,bh:[.05,1.5],rows:[['3-1','기본',0,{x:.6,f:.4}],['3-2','백핸드 쪽 (빨간 곡선 왼쪽)',2,{x:-.4,f:.45,h:.85},'bh'],
+  ['3-3','거리 0.9~1.5 m · 점프 없이 옆으로 다리를 길게 뻗음',1,{x:1.15,f:.2,h:.35}],['3-4','크로스 · 같은 스윙, 끝에 몸이 크로스 방향',null,{x:.6,f:.4,cross:1},'turn']],
+  rule:c=>c.backhand?1:c.zone!=='near'?2:0},
+ under:{h:.3,hr:[.1,.9],cross:1,rows:[['4-1','기본',0,{x:.45,f:.7}],['4-2','거리 있을 때',1,{x:.9,f:.85}],['4-3','크로스',2,{x:.45,f:.7,cross:1}],['4-4','왼쪽 앞 · 백핸드 언더 리프트 (그림 3)','back:2',{x:-.6,f:.75},'bh'],
+  ['4-5','선수 옆선보다 뒤 (그림 6)',null,{x:.5,f:-.35},'no']],
+  rule:c=>c.f<0?4:c.x<0?3:c.cross?2:c.zone!=='near'?1:0},
+ back:{h:.92,hr:[.15,1.6],sub:1,rows:[['5-1','백핸드 드라이브',0,{x:-.65,f:.45,h:.92,sub:0}],['5-2','백 커트',1,{x:-.55,f:.55,h:.94,sub:1}],
+  ['5-3','백핸드 언더 리프트',2,{x:-.6,f:.75,h:.3,sub:2}]],
+  rule:c=>c.sub},
+ cutA:{h:1.83,hr:[.9,2.4],high:2.0,rows:[['6-1','기본',1,{x:.28,f:.1}],['6-2','옆·앞·뒤로 거리',2,{x:.95,f:.3,h:1.35}],['6-3','콕이 선수 위로 떴을 때',0,{x:.27,f:.15,h:2.05}],
+  ['6-4','왼쪽 위 먼 공 (그림 4)','x:bcutH',{x:-1.0,f:.6,h:1.75},'bh'],['6-5','왼쪽 옆·뒤 · 높은 공 (그림 5)','x:bcutH',{x:-.95,f:-.2,h:1.75},'bh'],
+  ['6-6','왼쪽 구역 · 옆으로 오는 낮은 공 (1.3 m 미만)','back:1',{x:-.95,f:-.2,h:1.1},'bh'],['6-7','왼쪽 뒤 아래쪽 (그림 5 바깥)',null,{x:-.55,f:-.8},'no']],
+  rule:c=>inCutA(c)?(c.h<1.3?5:3):inCutB(c)?(c.h<1.3?5:4):inCutNo(c)?6:c.high?2:c.zone!=='near'?1:0},
+ cutD:{h:.55,hr:[.15,1.2],def:1,bh:[.15,1.95],rows:[['7-1','기본',2,{x:.55,f:.6,h:.65}],['7-2','백핸드 쪽 (빨간 곡선 왼쪽)',1,{x:-.4,f:.5,h:.5},'bh'],['7-3','거리 있을 때',0,{x:1.1,f:.6,h:.35}]],
+  rule:c=>c.backhand?1:c.zone!=='near'?2:0},
+ net:{h:.83,hr:[.4,1.3],cross:1,max:1.5,rows:[['8-1','기본',2,{x:.4,f:.8}],['8-2','크로스 헤어핀',0,{x:.4,f:.8,cross:1}],['8-3','멀 때 (1.25~1.5 m) · 점프 없이 빠르게 런지',1,{x:.4,f:1.38,h:.5}],
+  ['8-4','백핸드 · 그림 1번 (상체 135°)','x:bhair',{x:-.95,f:.8},'bh'],['8-5','백핸드 · 그림 2번 (상체 70°)','x:bhair',{x:-.45,f:.95},'bh'],
+  ['8-6','백핸드 · 그림 3번 (상체 45°)','x:bhair',{x:-.1,f:1.0},'bh'],['8-7','옆·뒤 (그림 3)',null,{x:.95,f:.05},'no'],
+  ['8-8','0.3 m 이내 · 제자리에서',2,{x:.12,f:.22}],['8-9','0.3 m 이내 · 백핸드 쪽 제자리에서','x:bhair',{x:-.14,f:.2},'bh']],
+  rule:c=>Math.abs(c.a)>80?6:c.d<=STAND_D?(c.a<-5?8:7):c.a<-5?(bhYaw(-c.a)>=100?3:bhYaw(-c.a)>=57?4:5):c.zone==='far'?2:c.cross?1:0},
+ push:{h:1.2,hr:[.9,2.0],cross:1,high:1.4,rows:[['9-1','기본',0,{x:.4,f:.75}],['9-2','크로스 푸시',2,{x:.4,f:.75,cross:1}],['9-3','공이 선수 위에 있을 때',1,{x:.35,f:.7,h:1.5}],['9-4','왼쪽 앞 · 백핸드 푸시 (그림 8)','x:bpush',{x:-.35,f:.7},'bh'],
+  ['9-5','정면 ±40° 밖 (그림 2)',null,{x:.85,f:.3},'no']],
+  rule:c=>Math.abs(c.a)>40?4:c.x<-.03?3:c.high?2:c.cross?1:0},
+};
+// backhand edge for drive / block / defensive cut (user 12-15): a curve that passes x0 beside the player and bends back to
+// about x -0.2 at the far front and back of the reach; left of it is played with the backhand
+// Standing hairpin (user 12-15: no step back, racket stood up): when the arm fit above stops short, search the arm
+// directly - racket tip (el), hand height (hy), reach and direction - by coordinate descent from three starts (as
+// fitted, head down with the hand high, head up with the hand low). Feet and pelvis stay put.
+function standFit(v,g,o,T){
+ // small costs keep the racket stood up and the hand in front of the body when several poses meet the shuttle
+ const miss=oo=>{const P=poseAt(v,g,.5,oo);return headPos(P).distanceTo(T)+.012*(1-Math.abs(P.axis.y))+.03*Math.max(0,-oo.reach);};
+ const lim={el:[-120,120],hy:[-.45,1.2],reach:[-.6,1.35],dir:[o.dir-90,o.dir+90]},step0={el:20,hy:.2,reach:.25,dir:20};
+ let best={o:{...o},m:miss(o)};
+ for(const seed of [{},{el:-90,hy:1,reach:.12},{el:60,hy:-.4,reach:.12}]){
+  const oo={...o,...seed,elSign:null};if(oo.bhYaw!=null)oo.yaw=oo.bhYaw-oo.dir;let m=miss(oo);
+  for(let k=1;k>=1/16;k/=2)for(let it=0;it<12;it++){let moved=false;
+   for(const key of ['el','hy','reach','dir'])for(const sg of [1,-1]){const tr={...oo,[key]:Math.max(lim[key][0],Math.min(lim[key][1],oo[key]+sg*step0[key]*k))};
+    if(tr.bhYaw!=null)tr.yaw=tr.bhYaw-tr.dir;const mm=miss(tr);if(mm<m-1e-5){Object.assign(oo,tr);m=mm;moved=true;}}
+   if(!moved)break;}
+  if(m<best.m)best={o:{...oo},m};}
+ Object.assign(o,best.o);
+}
+// The long match racket: a shuttle closer than the racket can be bent to is met by moving the weight back (the
+// pelvis, and the feet with it, up to 0.9 back from the shuttle, the smallest move that meets it) rather than
+// missing it. Used by the standing hairpin and by the 0.3 to 0.6 m blend toward it.
+function weightBack(v,g,o,T){
+ const m0=headPos(poseAt(v,g,.5,o)).distanceTo(T);if(m0<=.03)return;
+ const away=V(-T.x,0,-T.z).normalize(),o0={...o},s0=o0.shift?o0.shift.clone():V(0,0,0);let best={o:{...o},m:m0};
+ for(let b=.05;b<=.9001;b+=.05){const oo={...o0,shift:s0.clone().addScaledVector(away,b),reach:1,hy:0,el:0,dir:o0.bhYaw!=null?o0.dir:0,elSign:null};if(o0.bhYaw!=null)oo.yaw=oo.bhYaw-oo.dir;
+  if(v.lunge){oo.foot=(o0.foot||V(.2,0,.02)).clone().addScaledVector(away,b);oo.lfoot=(o0.lfoot||LFOOT0).clone().addScaledVector(away,b);}
+  armFit(v,g,oo,T,.2);const m=headPos(poseAt(v,g,.5,oo)).distanceTo(T)+b*.05;if(m<best.m-1e-4)best={o:oo,m};if(m<.03)break;}
+ Object.assign(o,best.o);
+}
+const STAND_D=.3,STAND_END=.6;   // user 12-15: standing hairpins only within 0.3 m (was 0.5)
+// standing hairpin (user 12-15): no step back - the hand slides up the handle (CHOKE m) and the shuttle meets the
+// lower strings (HIT m below the centre), with the racket stood up; blended in over the 0.3 to 0.6 m band.
+// The handle reaches 0.156 m above the deployed grip point; the strings 0.21 m below their centre.
+const CHOKE=.15,HIT=.19;
+const bhEdge=(cfg,f)=>{const [x0,top]=cfg.bh,bot=top/1.5;return f>=0?x0-(x0+.2)*(f/top)**2:x0-(x0+.19)*(f/bot)**2;};
+const DORDER=['over','drive','block','under','back','cutA','cutD','net','push'];
+const ds={g:'over',x:.17,f:.13,h:1.81,cross:false,sub:0};
+let plan=null;
+function classify(cfg,x=ds.x,f=ds.f,h=ds.h,cross=ds.cross,sub=ds.sub){
+ const d=Math.hypot(x,f<0?f*1.5:f),max=cfg.max??(cfg.def?ZONE.def:ZONE.far),a=Math.atan2(x,f)/D2R,ang=Math.abs(a);
+ return {x,f,h,a,d,max,out:d>max,zone:d<=ZONE.near?'near':d<=ZONE.mid?'mid':'far',dir:ang<=40?'front':ang>=110?'back':'side',
+  backhand:cfg.bh?x<bhEdge(cfg,f):x<-.15,high:cfg.high?h>=cfg.high:false,cross:!!(cfg.cross&&cross),sub};
+}
+function pickOf(cfg,gid,row){const pk=cfg.rows[row][2],own=GROUPS.find(x=>x.id===gid);
+ if(pk==null)return null;if(typeof pk==='number')return {g:own,v:own.items[pk],label:String(pk+1).padStart(2,'0')+' '+own.items[pk].name};
+ const [a,b]=pk.split(':');if(a==='x'){const [id,v]=EXTRA[b];return {g:GROUPS.find(x=>x.id===id),v,label:'새 동작 · '+v.name};}
+ const G=GROUPS.find(x=>x.id===a);return {g:G,v:G.items[+b],label:G.name.split(' · ')[0]+' · '+String(+b+1).padStart(2,'0')+' '+G.items[+b].name};}
+const LFOOT=LFOOT0;
+// Backhand hairpin (user 12-15): the left foot steps back along the drawn foot line and the right foot goes forward
+// (far away the left foot stays planted), the pelvis stays between the feet and turns with the chest, and the arm
+// (direction, reach and height) finds the shuttle, so the hips never stick out behind.
+// The pelvis stays where it is; the arm turns toward the shuttle and reaches out or in and up or down until the racket
+// head meets it.
+function armFit(v,g,o,T,lo=.4){
+ // close in, try the racket head tipped up and tipped down; keep the natural one (up for chest height, down for a low
+ // shuttle) unless the other meets the shuttle clearly better
+ if(lo<.4&&o.elSign==null){const nat=T.y<.75?-1:1,res=[nat,-nat].map(sg=>{const oo={...o,elSign:sg,el:0};armFit(v,g,oo,T,lo);
+   return {oo,miss:headPos(poseAt(v,g,.5,oo)).distanceTo(T)};});
+  Object.assign(o,res[1].miss<res[0].miss-.02?res[1].oo:res[0].oo);return;}
+ // standing: once the hand is drawn in all the way, a shuttle still inside the racket's length is met by raising the head
+ for(let i=0;i<(lo<.4?16:10);i++){const P=poseAt(v,g,.5,o),h=headPos(P),pv=P.pelvis;
+  let dd=(Math.atan2(-(T.x-pv.x),-(T.z-pv.z))-Math.atan2(-(h.x-pv.x),-(h.z-pv.z)))/D2R;dd=((dd+540)%360)-180;
+  o.dir+=dd;if(o.bhYaw!=null)o.yaw=o.bhYaw-o.dir;
+  o.reach=Math.max(lo,Math.min(1.35,o.reach*Math.hypot(T.x-pv.x,T.z-pv.z)/Math.max(1e-3,Math.hypot(h.x-pv.x,h.z-pv.z))));
+  // the long match racket: close in, the hand can come back past the body (reach below 0)
+  if(lo<.4&&o.reach<=lo+1e-3&&Math.hypot(h.x-pv.x,h.z-pv.z)>Math.hypot(T.x-pv.x,T.z-pv.z))o.reach=Math.max(-.6,o.reach-.08);
+  // standing hairpin: the hand may come up to the shoulder and the racket stand fully up (user 12-15: no step back)
+  const st=o.stand>=1?1:0;
+  o.hy=Math.max(-.45,Math.min(.6+.6*st,o.hy+(T.y-h.y)*1.5));
+  if(lo<.4){const hd=Math.hypot(h.x-pv.x,h.z-pv.z),td=Math.hypot(T.x-pv.x,T.z-pv.z);
+   // the head goes up for a shuttle at chest height, down for a low one (below the hand)
+   const sg=o.elSign??(T.y<.75?-1:1),mag=Math.max(0,Math.min(85+35*st,Math.abs(o.el)+(o.reach<=lo+1e-3||hd<td?(hd-td)*110:0)));o.el=sg*mag;
+   // a low shuttle the hand cannot get down to: bend the knees, feet stay put (not when fully standing: no knee bounce)
+   const dcap=.15*(1-o.stand);if(o.hy<=-.45+1e-3&&h.y>T.y)o.drop=Math.min(dcap,o.drop+(h.y-T.y)*.9);else if(o.drop>0&&h.y<T.y)o.drop=Math.max(0,o.drop-(T.y-h.y)*.9);}}
+}
+function bhFit(v,g,o,T,c,mid=false){
+ const A=Math.max(0,-c.a),Y=o.bhYaw*D2R,fd=V(Math.cos(Y),0,-Math.sin(Y));
+ const w=clamp((Math.hypot(T.x,T.z)-1.0)/.7),LF0=V(0,0,.04).addScaledVector(fd,-.28).lerp(LFOOT,w);
+ o.tilt=12;o.tdir=V(T.x,0,T.z).normalize();
+ let best=null;
+ // pelvis halfway between the feet first; very close shuttles move it back toward the left foot, far ones forward,
+ // and at the very edge the left foot is dragged along (up to 0.3). mid: keep it halfway (0.3 to 0.6 m, where the step
+ // is blended toward standing and the arm takes up the rest), so the pose changes smoothly with the distance
+ for(const drag of mid?[0]:[0,.15,.3])for(const frac of mid?[.5]:[.5,.6,.4,.7,.3,.8,.2,.9]){
+  o.lfoot=LF0.clone().addScaledVector(fd,drag);const LF=o.lfoot,d=V(T.x-LF.x,0,T.z-LF.z).length();
+  o.foot=LF.clone().addScaledVector(fd,Math.min(1.1,Math.max(.3,d-.45-LONG)));
+  o.shift=null;o.reach=1;o.hy=0;o.dir=A;o.yaw=o.bhYaw-o.dir;
+  const P0=poseAt(v,g,.5,o).pelvis,PT=LF.clone().lerp(o.foot,frac);o.shift=V(PT.x-P0.x,0,PT.z-P0.z);
+  armFit(v,g,o,T);
+  const miss=headPos(poseAt(v,g,.5,o)).distanceTo(T)+drag*.05+Math.abs(frac-.5)*.02;
+  if(!best||miss<best.miss)best={miss,st:{lfoot:o.lfoot.clone(),foot:o.foot.clone(),shift:o.shift.clone(),reach:o.reach,hy:o.hy,dir:o.dir,yaw:o.yaw}};
+  if(best.miss<.02)break;}
+ Object.assign(o,best.st);
+}
+// waist bend for an over-the-head contact at x (model units, + right)
+function overBend(x){const P=[[.3,0],[0,14],[-.4,28],[-.8,40]];if(x>=P[0][0])return 0;
+ for(let i=1;i<P.length;i++)if(x>=P[i][0]){const [x0,b0]=P[i-1],[x1,b1]=P[i];return Math.round(b0+(b1-b0)*(x0-x)/(x0-x1));}return 40;}
+function makePlan(){
+ const cfg=DCFG[ds.g],c=classify(cfg),row=cfg.rule(c),pk=pickOf(cfg,ds.g,row);
+ // target contact in model units; past the longest reach nothing can be hit (user 12-15)
+ const T=V(ds.x/GAME,ds.h/GAME,-ds.f/GAME);
+ if(!pk||c.out){const g=GROUPS.find(x=>x.id===ds.g);
+  plan={cfg,g,c,row,v:g.items[0],o:{...NO,still:1},T,contact:T.clone(),f:[-g.inb[0]*.45,-.3,-g.inb[2]*.45,.5],miss:0,none:1,far:c.out};return;}
+ const {g,v}=pk,o={...NO};
+ if(ds.g==='block'&&c.cross)o.turn=T.x>=0?35:-35;
+ // very close hairpins (0.3 m or less) are played standing, arm only; the backhand one turns the chest only 45°
+ // 0.3 to 0.6 m blends from standing to the full step (user 12-15: no sudden change at the edge)
+ const sw=ds.g==='net'?clamp((STAND_END-c.d)/(STAND_END-STAND_D)):0,stand=sw>=1;
+ if(v===EXTRA.bhair[1]||v===EXTRA.bpush[1]){const A=Math.max(0,-c.a);o.bhYaw=bhYaw(A)+(45-bhYaw(A))*sw;o.dir=A;o.yaw=o.bhYaw-A;}
+ // over-the-head contacts (user 12-15): the waist bends to the left more as the contact moves left, as the compare
+ // view's 타점 위치 presets show it - right side 0°, centre 14°, upper left 28°, far left 40° - and the pelvis shift
+ // below lines the racket up with the shuttle
+ if(v.overArm)o.bend=overBend(T.x);
+ const toT=()=>{const cc=headPos(poseAt(v,g,.5,o));o.shift.x+=T.x-cc.x;o.shift.z+=T.z-cc.z;};
+ if(stand){
+  o.stand=1;o.choke=CHOKE/GAME;o.hit=HIT/GAME;if(v.lunge)o.foot=V(.2,0,.02);armFit(v,g,o,T,.2);
+  if(headPos(poseAt(v,g,.5,o)).distanceTo(T)>.03)standFit(v,g,o,T);
+  weightBack(v,g,o,T);
+ }else if(v.lunge&&o.bhYaw!=null){
+  bhFit(v,g,o,T,c,sw>0);
+ }else if(v.lunge){
+  // lunge: the left foot stays planted, the right foot shoots out toward the shuttle (or along the drawn line for the
+  // backhand hairpin), the pelvis sinks between the feet and the upper body leans toward the shuttle; no hop
+  const to=V(T.x-LFOOT.x,0,T.z-LFOOT.z),dl=to.length();to.normalize();
+  const fd=o.bhYaw!=null?V(Math.cos(o.bhYaw*D2R),0,-Math.sin(o.bhYaw*D2R)):to;
+  // backhand hairpin (user 12-15): near the net the left foot steps back along the foot line and the right foot goes
+  // forward, so the feet are never side by side; far away the left foot stays planted for the long lunge
+  let back=LFOOT;
+  if(o.bhYaw!=null){const w=clamp((Math.hypot(T.x,T.z)-1.0)/.7);o.lfoot=V(0,0,.04).addScaledVector(fd,-.28).lerp(LFOOT,w);back=o.lfoot;}
+  const footL=()=>{const d=V(T.x-back.x,0,T.z-back.z).length();return Math.min(1.1,Math.max(o.bhYaw!=null?.6:.45,d-.45));};
+  o.foot=back.clone().addScaledVector(fd,footL());
+  const effective=()=>{const a=poseAt(v,g,.5,o).pelvis,b=poseAt(v,g,.5,{...o,shift:null}).pelvis;o.shift=V(a.x-b.x,0,a.z-b.z);};
+  const fit=()=>{const c0=headPos(poseAt(v,g,.5,o));o.shift=V(T.x-c0.x,0,T.z-c0.z);for(let i=0;i<3;i++)toT();effective();
+   const P5=poseAt(v,g,.5,o);o.tdir=V(T.x-P5.pelvis.x,0,T.z-P5.pelvis.z).normalize();
+   // the backhand hairpin leans a little toward the shuttle with hips and chest together (no hips sticking out)
+   if(o.bhYaw!=null)o.tilt=12;else{let best=0,err=1e9;for(let a=0;a<=40;a+=2){const e=headPos(poseAt(v,g,.5,{...o,tilt:a})).distanceTo(T);if(e<err-1e-4){err=e;best=a;}}o.tilt=best;}
+   // the lunge sets the pelvis height, so the arm makes up the height (raised or lowered)
+   for(let i=0;i<4;i++){const cc=headPos(poseAt(v,g,.5,o));o.hy=Math.max(-.45,Math.min(.6,o.hy+(T.y-cc.y)*1.5));toT();}
+   effective();return headPos(poseAt(v,g,.5,o)).distanceTo(T);};
+  // at the edge of the reach the back foot is dragged along (up to 0.3) instead of the body hopping
+  let miss=fit();
+  for(let i=0;i<3&&miss>.04;i++){o.drag=to.clone().multiplyScalar(Math.min(.3,(o.drag?o.drag.length():0)+Math.min(.15,miss)));
+   o.foot=back.clone().add(o.drag).addScaledVector(fd,footL());o.hy=0;miss=fit();}
+ }else{
+  // the match racket is long (user 12-15): a contact below the natural one tips the racket forward (down) up to 60°
+  // before the body crouches - overhead becomes a flatter stroke, a push points the racket more forward - and a
+  // contact above it tips the racket up to 30° before the body rises
+  // an underhand stroke met higher than it reaches (a serve or a lift at the waist) tips the racket up to 60° instead
+  if(ds.g==='over'||ds.g==='cutA'||ds.g==='push'||ds.g==='under'){const y0=headPos(poseAt(v,g,.5,o)).y,dir=T.y<y0?-1:1,lim=dir<0?(ds.g==='under'?0:60):(ds.g==='under'?60:30);let best=0,err=Math.abs(y0-T.y);
+   for(let e=2;e<=lim;e+=2){const d=headPos(poseAt(v,g,.5,{...o,el:dir*e})).y-T.y;if(Math.abs(d)<err-1e-4){err=Math.abs(d);best=dir*e;}if(dir*d>0)break;}o.el=best;}
+  const base=headPos(poseAt(v,g,.5,o)),pel=poseAt(v,g,.5,o).pelvis.y,dy=T.y-base.y;
+  o.shift=V(T.x-base.x,0,T.z-base.z);
+  // higher: stand up out of the crouch first and jump only for the rest; lower: sink, keeping the pelvis off the floor
+  const cr=sample(v.BK,.5)[0];o.drop=dy<0?Math.min(-dy,Math.max(0,pel-.4)):0;o.rise=dy>0?Math.min(dy,cr):0;o.hop=dy>0?Math.min(dy-o.rise,.45):0;
+  if(o.hop<.04)o.hop=0;
+  {const c2=headPos(poseAt(v,g,.5,o)),r=T.clone().sub(c2);o.shift.x+=r.x;o.shift.z+=r.z;if(r.y>.03)o.hop=Math.min(.45,o.hop+r.y);}
+ }
+ if(sw>0&&!stand){
+  // only part of the step: feet, pelvis and lean are pulled back toward standing and the arm makes up the rest
+  const k=1-sw;
+  if(o.foot)o.foot=V(.2,0,.02).lerp(o.foot,k);if(o.lfoot)o.lfoot=LFOOT0.clone().lerp(o.lfoot,k);
+  if(o.drag)o.drag.multiplyScalar(k);if(o.shift)o.shift.multiplyScalar(k);
+  o.tilt*=k;o.drop*=k;o.rise*=k;o.hop*=k;o.stand=sw;o.choke=CHOKE/GAME*sw;o.hit=HIT/GAME*sw;armFit(v,g,o,T,.2);weightBack(v,g,o,T);
+ }
+ const contact=headPos(poseAt(v,g,.5,o));
+ const f=[...flightOf(g,v)];
+ if(c.cross&&ds.g!=='drive'&&ds.g!=='under'&&ds.g!=='net'&&ds.g!=='push')f[0]=(contact.x>=0?-1:1)*.75;
+ if(c.cross&&(ds.g==='under'||ds.g==='net'))f[0]=(contact.x>=0?-1:1)*Math.max(.5,Math.abs(f[0]));
+ if(ds.g==='drive'&&row===1)f[0]=(contact.x>=0?-1:1)*.7;
+ plan={cfg,g,c,row,v,o,T,contact,f,miss:contact.distanceTo(T)*GAME,label:pk.label};
+}
+// shading on the court pad, worked out from the same rules: red = cannot be hit, blue = hit with the backhand
+function shadeSVG(cfg){
+ const R=2.1,st=.06,out=[];
+ for(let f=R-st/2;f>-R;f-=st){let run=null;
+  const flush=()=>{if(run&&run.k)out.push(`<rect class="${run.k}" x="${run.x0.toFixed(3)}" y="${(-f-st/2).toFixed(3)}" width="${(run.x1-run.x0).toFixed(3)}" height="${st+.002}"/>`);run=null;};
+  for(let x=-R+st/2;x<R;x+=st){const c=classify(cfg,x,f);let kk='';
+   if(!c.out){const kind=cfg.rows[cfg.rule(c)][4];kk=kind==='no'?'sno':kind==='bh'?'sbh':'';}else kk='sout';
+   if(run&&run.k===kk)run.x1=x+st/2;else{flush();run={k:kk,x0:x-st/2,x1:x+st/2};}}
+  flush();}
+ return out.join('');
+}
+function padSVG(cfg){
+ const R=2.1,mx=cfg.max??(cfg.def?ZONE.def:ZONE.far);
+ const zone=(r,cls)=>`<path class="${cls}" d="M ${-r} 0 A ${r} ${r} 0 0 1 ${r} 0 A ${r} ${r/1.5} 0 0 1 ${-r} 0 Z"/>`;
+ return `<svg viewBox="${-R} ${-R} ${2*R} ${2*R}" class="pad" id="pad" role="img" aria-label="콕 위치: 끌어서 옮기기">
+ ${zone(mx,'z3')}${zone(Math.min(ZONE.mid,mx),'z2')}${zone(ZONE.near,'z1')}<g id="padShade">${shadeSVG(cfg)}</g>
+ <line x1="${-R}" y1="0" x2="${R}" y2="0" class="ax"/><line x1="0" y1="${-R}" x2="0" y2="${R}" class="ax"/>
+ <text x="0" y="${-R+.18}" class="lb" text-anchor="middle">네트 방향 ↑</text>
+ <text x="${-R+.08}" y="${R-.1}" class="lb">백핸드 쪽</text><text x="${R-.08}" y="${R-.1}" class="lb" text-anchor="end">포핸드 쪽</text>
+ <text x=".05" y="${-ZONE.near-.04}" class="zl">가까움 ${ZONE.near}</text>${mx>ZONE.mid?`<text x=".05" y="${-ZONE.mid-.04}" class="zl">조금 ${ZONE.mid}</text>`:''}<text x=".05" y="${-mx-.04}" class="zl">최대 ${mx}</text>
+ <circle cx="0" cy="0" r=".16" class="me"/><path d="M0 -.3 L.09 -.17 L-.09 -.17 Z" class="me"/>
+ <line id="padLine" x1="0" y1="0" x2="0" y2="0" class="ln"/><circle id="padDot" r=".09" class="dot"/></svg>`;
+}
+const ZN={near:'가까움',mid:'조금 거리',far:'멀리'},DN={front:'앞',side:'옆',back:'뒤'};
+function layoutDist(){
+ const cfg=DCFG[ds.g];el('dPad').innerHTML=padSVG(cfg);
+ el('dShots').innerHTML=DORDER.map(id=>`<button type="button" data-g="${id}" aria-pressed="${id===ds.g}">${GROUPS.find(x=>x.id===id).name.split(' · ')[0]}</button>`).join('');
+ const hr=el('dH');hr.min=cfg.hr[0];hr.max=cfg.hr[1];hr.step=.01;hr.value=ds.h;
+ el('dCrossWrap').style.display=cfg.cross?'inline-flex':'none';el('dCross').checked=ds.cross;
+ el('dFlightWrap').style.display=ds.g==='over'?'inline-flex':'none';
+ const pad=el('pad'),toCourt=e=>{const r=pad.getBoundingClientRect(),R=2.1;return [(e.clientX-r.left)/r.width*2*R-R,R-(e.clientY-r.top)/r.height*2*R];};
+ let dragging=false;const mv=e=>{const [x,f]=toCourt(e);ds.x=+x.toFixed(2);ds.f=+f.toFixed(2);updateDist();};
+ pad.addEventListener('pointerdown',e=>{dragging=true;pad.setPointerCapture(e.pointerId);mv(e);});
+ pad.addEventListener('pointermove',e=>{if(dragging)mv(e);});pad.addEventListener('pointerup',()=>dragging=false);
+ updateDist();
+}
+function updateDist(){
+ makePlan();const {cfg,c,row,v,miss,o}=plan;
+ el('padDot').setAttribute('cx',ds.x);el('padDot').setAttribute('cy',-ds.f);el('padLine').setAttribute('x2',ds.x);el('padLine').setAttribute('y2',-ds.f);
+ el('padDot').classList.toggle('none',!!plan.none);
+ el('dHv').textContent=`${(+ds.h).toFixed(2)} m`;
+ const crossRow=ds.g==='block'&&c.cross&&!c.out?3:-1;
+ el('dRules').innerHTML=cfg.rows.map((r,i)=>{const pk=r[2]!=null?pickOf(cfg,ds.g,i):null;
+  const what=pk?pk.label:r[4]==='no'?'칠 수 없음':r[4]==='turn'?'몸 방향만':'없음';
+  return `<li><button type="button" data-row="${i}" ${r[3]?'':'disabled'} aria-current="${!c.out&&(i===row||i===crossRow)}" class="${r[4]||''}">
+  <b>${r[0]}</b><span>${r[1]}</span><em>${what}</em></button></li>`;}).join('')+
+  `<li><button type="button" data-row="far" class="no" aria-current="${c.out}"><b>${cfg.rows[0][0].split('-')[0]}-끝</b><span>최대 ${c.max} m 밖 · 너무 멀 때</span><em>칠 수 없음</em></button></li>`;
+ const r=cfg.rows[row];
+ let txt=(plan.far?`<b>최대 ${c.max} m 밖</b> → <b>칠 수 없음</b><br>`:`<b>${r[0]} ${r[1]}</b> → <b>${plan.none?'칠 수 없음':plan.label}</b><br>`)+
+  `거리 ${c.d.toFixed(2)} m · ${DN[c.dir]} ${Math.round(Math.abs(c.a))}°${c.a<-.5?' 왼쪽':c.a>.5?' 오른쪽':''} · ${c.out?'닿지 않음':ZN[c.zone]} · 높이 ${(+ds.h).toFixed(2)} m${c.backhand?' · 백핸드 쪽':''}${c.cross?' · 크로스':''}${c.high?' · 선수 위':''}`;
+ if(plan.far)txt+=`<br><span class="warn">너무 멀어서 칠 수 없습니다. 선수는 준비 자세 그대로이고 콕은 지나갑니다.</span>`;
+ else if(plan.none)txt+=`<br><span class="warn">이 위치는 이 샷으로 칠 수 없습니다. 선수는 준비 자세 그대로이고 콕은 지나갑니다.</span>`;
+ if(ds.g==='net'&&c.zone==='far'&&!c.out&&!plan.none){const t=clamp((c.d-ZONE.mid)/(c.max-ZONE.mid)),ok=Math.round(70-30*t),fl=Math.round(20+15*t);
+  txt+=`<br>먼 헤어핀 결과 확률(제안): 넘어감 ${ok}% · 높게 뜸 ${fl}% · 못 넘어감 ${100-ok-fl}%`;}
+ if(o.stand>=1)txt+=`<br>가까운 공: 발을 옮기지 않고 제자리에서 팔만 움직여 칩니다${o.bhYaw!=null?' (상체 45° 회전)':''}. 뒤로 물러나지 않고 손잡이를 ${Math.round(CHOKE*100)} cm 위로 짧게 잡고, 라켓을 세워 줄 중심보다 ${Math.round(HIT*100)} cm 아래로 맞힙니다.`;
+ else if(o.stand>0)txt+=`<br>가까운 공(0.3~0.6 m): 제자리와 런지 사이로, 발을 ${Math.round((1-o.stand)*100)}%만 내딛고 나머지는 팔로 맞춥니다. 손잡이를 ${Math.round(CHOKE*o.stand*100)} cm 짧게 잡습니다.`;
+ else if(o.bhYaw!=null)txt+=`<br>${ds.g==='push'?'백핸드 푸시':'백핸드 헤어핀'}: 왼발은 뒤로 빼고 오른발을 ${Math.round(o.bhYaw)}° 방향으로 내디디며, 상체를 정면 기준 ${Math.round(o.bhYaw)}° 돌립니다.`;
+ else if(v.lunge&&!plan.none)txt+=`<br>런지: 왼발은 그대로 두고 오른발을 길게 뻗습니다${o.tilt?` · 상체를 콕 쪽으로 ${o.tilt}° 기울임`:''}.`;
+ if(o.bend)txt+=`<br>왼쪽 위 타점이라 허리를 왼쪽으로 ${o.bend}° 기울여 칩니다.`;
+ if(o.turn)txt+=`<br>크로스: 타구 뒤 몸이 ${o.turn>0?'왼쪽':'오른쪽'} 대각선 방향을 봅니다.`;
+ if(miss>.06)txt+=`<br><span class="warn">자세 한계로 타점이 목표에서 ${miss.toFixed(2)} m 떨어져 있습니다.</span>`;
+ if(ds.g==='back'&&ds.x>0)txt+=`<br><span class="warn">콕이 포핸드 쪽에 있습니다. 백핸드는 몸 왼쪽 공에 씁니다.</span>`;
+ el('dRead').innerHTML=txt;
+ el('dNote').textContent=plan.none?'':v.note;
+ p=Math.min(p,1+(fxOn()?v.fx.stop:0)-1e-3);draw();
+}
+function loadEx(ex,cfg){Object.assign(ds,{x:ex.x,f:ex.f,h:ex.h??cfg.h,cross:!!ex.cross,sub:ex.sub??ds.sub});}
+el('dShots').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ds.g=b.dataset.g;const cfg=DCFG[ds.g];ds.sub=0;loadEx(cfg.rows[0][3],cfg);layoutDist();});
+el('dRules').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const cfg=DCFG[ds.g],mx=cfg.max??(cfg.def?ZONE.def:ZONE.far);
+ loadEx(b.dataset.row==='far'?{x:.35,f:mx+.1,h:cfg.h}:cfg.rows[+b.dataset.row][3],cfg);
+ el('dH').value=ds.h;el('dCross').checked=ds.cross;el('padShade').innerHTML=shadeSVG(cfg);updateDist();});
+el('dH').oninput=()=>{ds.h=+el('dH').value;el('padShade').innerHTML=shadeSVG(DCFG[ds.g]);updateDist();};
+el('dCross').onchange=()=>{ds.cross=el('dCross').checked;el('padShade').innerHTML=shadeSVG(DCFG[ds.g]);updateDist();};
+el('dFlight').onchange=updateDist;
+
+// ---------- Rendering ----------
+function current(){if(mode==='dist'){if(!plan)makePlan();return {g:plan.g,v:plan.v};}const g=GROUPS[gi];return {g,v:g.items[sel]};}
+const loopLen=()=>{const {g,v}=current();return 1+(fxOn()?(mode==='dist'?v.fx.stop:Math.max(...g.items.map(x=>x.fx.stop))):0);};
+function layout(){
+ el('cmpView').hidden=mode!=='cmp';el('distView').hidden=mode!=='dist';
+ document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===mode)));
+ if(mode==='dist'){layoutDist();return;}
+ const g=GROUPS[gi];el('gName').textContent=g.name;el('gDesc').textContent=g.desc;
+ el('flightWrap').style.display=g.flight==='select'?'inline-flex':'none';
+ el('spotWrap').style.display=(g.id==='over'||g.id==='cutA')?'inline-flex':'none';
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===gi)));
+ const order=[sel,...g.items.keys()].filter((x,j,a)=>a.indexOf(x)===j);
+ cards.forEach((c,i)=>{if(i>=g.items.length)c.b.remove();});
+ for(const i of order){const c=cards[i],v=g.items[i],id=String(i+1).padStart(2,'0');
+  c.b.setAttribute('aria-pressed',String(i===sel));c.b.setAttribute('aria-label',`${g.name} ${id} ${v.name}`);
+  c.b.querySelector('i').textContent=id;c.b.querySelector('b').textContent=v.name;deck.append(c.b);}
+ const v=g.items[sel],o=cmpOpt(g,v),ct=headPos(poseAt(v,g,.5,o));el('vName').textContent=String(sel+1).padStart(2,'0')+' · '+v.name;el('vNote').textContent=v.note;
+ const frames=Math.round(v.fx.stop*1.55*60),len=v.fx.trail>=.18?'길게':v.fx.trail>=.11?'보통':v.fx.trail>0?'짧게':'없음';
+ const back=Math.max(...v.K.filter(k=>k[0]<.5).map(k=>headPos(poseAt(v,g,k[0],o)).distanceTo(ct)));
+ el('vFx').innerHTML=[`히트스톱 ${frames}프레임(60fps 기준)`,`라켓 잔상 ${len}`,`충격파 ${v.fx.burst>=1.2?'크게':v.fx.burst>=.9?'보통':'작게'}`,`백스윙 거리 ${back.toFixed(2)}`,v.fx.punch>=.8?'화면 흔들림 있음':'화면 흔들림 약하게',
+  ...(o.bend?[`허리 왼쪽 ${o.bend}° · 타점 높이 ${(ct.y*GAME).toFixed(2)} m`]:[])].map(s=>`<span>${s}</span>`).join('');
+ draw();
+}
+function renderView(c,g,v,o,contact,f,camT,camK){
+ const W=c.w,H=c.h;if(!W||!H||!RW)return;
+ if(c.cv.width!==W||c.cv.height!==H){c.cv.width=W;c.cv.height=H;}
+ const fx=fxOn(),st=fx?v.fx.stop:0,t=tOf(v,p),age=p-.5;
+ const sp=shuttleAt(contact,g,t,f);
+ const P=poseAt(v,g,o.still?0:t,o.still?NO:o);applyFigure(fig,P,t<.5||o.still?sp:contact);
+ bird.visible=t>.2&&t<.93;bird.position.copy(sp);
+ const nx=shuttleAt(contact,g,Math.min(1,t+.004),f),dir=nx.sub(sp);if(dir.lengthSq()>1e-8)bird.quaternion.setFromUnitVectors(UP,dir.normalize().negate());
+ const L=v.fx.trail,on=el('trail').checked&&L>0&&!o.still;trail.visible=on;
+ if(on){let prev=null;
+  for(let j=0;j<=TN;j++){const tj=Math.max(0,t-L*(1-j/TN)),Q=poseAt(v,g,tj,o),a=headPos(Q,RL*.76+Q.hit),b=headPos(Q,RL*1.25+Q.hit);
+   tPos.set([a.x,a.y,a.z,b.x,b.y,b.z],j*6);
+   const speed=prev?b.distanceTo(prev)/(L/TN):0;prev=b;
+   const al=Math.pow(j/TN,1.3)*clamp((speed-3)/12)*.8*(tj>.18&&tj<.82?1:0);
+   tCol.set([.75,1,.45,al*.5,.85,1,.55,al],j*8);}
+  trailGeo.attributes.position.needsUpdate=true;trailGeo.attributes.color.needsUpdate=true;}
+ const hs=fx&&age>=0&&age<=st?1-age/Math.max(st,1e-3)*.3:0,aspect=W/H;
+ const yaw=VIEWS[el('view').value]*D2R,el12=12*D2R,dist=g.cam.d*camK*(aspect<1?Math.pow(1/aspect,.75):1)*(1-.06*v.fx.punch*hs);
+ const shake=hs*v.fx.punch*.012*Math.sin(age*900);
+ cam.aspect=aspect;cam.position.set(camT.x+dist*Math.sin(yaw)*Math.cos(el12)+shake,camT.y+dist*Math.sin(el12)+shake*.6,camT.z-dist*Math.cos(yaw)*Math.cos(el12));
+ cam.lookAt(camT);cam.updateProjectionMatrix();
+ const burst=fx?v.fx.burst:.6,life=st+.12;
+ if(age>=0&&age<=life&&!o.still){const u=age<st?.15*age/Math.max(st,1e-3):.15+.85*(age-st)/.12;
+  ring.visible=true;ring.position.copy(contact);ring.quaternion.copy(cam.quaternion);ring.scale.setScalar(burst*(.1+.5*u));ring.material.opacity=(1-u)*.9;
+  flash.visible=fx&&age<st+.02;flash.position.copy(contact);flash.quaternion.copy(cam.quaternion);flash.scale.setScalar(burst*.11);flash.material.opacity=.85*(1-age/(st+.02));
+ }else{ring.visible=false;flash.visible=false;}
+ renderer.setViewport(0,0,W,H);renderer.setScissor(0,0,W,H);renderer.setScissorTest(true);renderer.render(scene,cam);
+ c.ctx.drawImage(renderer.domElement,0,RH-H,W,H,0,0,W,H);
+}
+function draw(){
+ const {g,v}=current();if(!g)return;
+ if(mode==='cmp'){marker.visible=false;
+  cards.forEach((c,i)=>{const w=g.items[i];if(!w)return;const o=cmpOpt(g,w);renderView(c,g,w,o,o.bend?headPos(poseAt(w,g,.5,o)):w.contact,flightOf(g,w),V(.1,g.cam.ty,-.25),1);});}
+ else if(plan){const T=plan.T;marker.visible=true;marker.position.set(T.x,0,T.z);marker.children[0].material.color.set(plan.none?'#ff6a4d':'#f4e35a');marker.userData.pole.scale.y=T.y;marker.userData.pole.position.y=T.y/2;
+  renderView(dview,g,v,plan.o,plan.contact,plan.f,V(T.x*.45,g.cam.ty,T.z*.45-.2),1.2);}
+ const Lp=loopLen();el('scrub').value=Math.round(p/Lp*1000);el('play').textContent=playing?'Ⅱ 일시정지':'▶ 재생';
+ const t=tOf(v,p),st=fxOn()?v.fx.stop:0;
+ el('phase').textContent=p>=.5&&p<.5+st?'히트스톱':t<.12?'준비':t<.4?'백스윙':t<.49?'가속':t<.53?'임팩트':t<.78?'팔로스루':'복귀';
+}
+function tick(now){
+ if(playing&&!document.hidden){p=(p+Math.min((now-(last||now))/1000,.08)*Number(el('speed').value)/1.55)%loopLen();draw();}
+ last=now;requestAnimationFrame(tick);
+}
+el('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;p=Math.min(p,loopLen()-1e-3);layout();});
+el('play').onclick=()=>{playing=!playing;last=performance.now();draw();};
+el('impact').onclick=()=>{playing=false;p=.5;draw();};
+el('scrub').oninput=()=>{playing=false;p=Number(el('scrub').value)/1000*loopLen();draw();};
+for(const id of ['speed','view','trail'])el(id).onchange=draw;
+el('flight').onchange=()=>{mode==='dist'?updateDist():draw();};
+el('spot').onchange=layout;
+el('fxOn').onchange=()=>{p=Math.min(p,loopLen()-1e-3);mode==='dist'?updateDist():layout();};
+layout();requestAnimationFrame(tick);
+window.__swing={GROUPS,DCFG,ds,poseAt,headPos,tOf,cards,NO,plan:()=>plan,
+ set:(g,s,pp)=>{mode='cmp';gi=g;sel=s;p=pp;playing=false;layout();},
+ dist:(st,pp)=>{mode='dist';Object.assign(ds,st);p=pp;playing=false;layout();return {row:plan.row,v:plan.v.name,o:{bend:plan.o.bend,turn:plan.o.turn,drop:+plan.o.drop.toFixed(2),rise:+plan.o.rise.toFixed(2),hop:+plan.o.hop.toFixed(2)},miss:+plan.miss.toFixed(3),c:plan.c};}};
+</script>
+</body>
+</html>

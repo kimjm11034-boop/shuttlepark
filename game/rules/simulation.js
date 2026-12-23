@@ -133,6 +133,9 @@ export function gearEffect(stats){
   mishit:clamp(1-.55*k('control')-.35*k('stability')-.16*k('strControl'),.12,1.9),reach:1+.08*k('defense'),
   forward:1+.07*k('forward'),lateral:1+.07*k('lateral')};
 }
+// A kept shot key (user 12-24, input combos: pressed during the dash or the jump and let go when that motion allows)
+// is graded GOOD at best.
+export const keptGrade=(grade,kept)=>kept&&grade==='PERFECT'?'GOOD':grade;
 export const GRADE_EFFECT={PERFECT:{power:1,mishit:0,gauge:15},GOOD:{power:.85,mishit:.15,gauge:8},BAD:{power:.85,mishit:.15,gauge:8},
  EARLY:{power:.62,mishit:.45,gauge:3},LATE:{power:.62,mishit:.45,gauge:3}};
 // Contact ring (user 12-07: "matched the circle but got EARLY / GOOD"): the inner ring meets the 20 px target at the
@@ -624,11 +627,14 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   // Keyboard (user 12-04): power from the timing and the reach - within 0.04 s of the ideal moment and with the
   // shuttle at a comfortable distance from the body (about 0.75 m) is full power; it falls off to 45% by 0.26 s early
   // or late, and by up to 30% more when the shuttle is too close or at full stretch.
+  // f.kept (user 12-24): a shot key pressed while the dash or the jump was still running, kept by the match and let go
+  // the moment that motion allows - graded GOOD at best (keptGrade).
+  const kept=Boolean(f?.kept);
   if(f?.auto){
-   g.power=clamp(GRADE_EFFECT[gradeFive(error,gearOf(id).window)].power,.3,1);
+   g.power=clamp(GRADE_EFFECT[keptGrade(gradeFive(error,gearOf(id).window),kept)].power,.3,1);
   }
   p.strikeAt=s.time+sample.delay;
-  s.pending={id,hand,g,at:p.strikeAt,error,centre:view.distance};
+  s.pending={id,hand,g,at:p.strikeAt,error,centre:view.distance,kept};
   if(sample.delay===0)strike();
  }
  // Course by lane (user drawing 12-04), seen from the hitter: left = between the left opponent and the left side line,
@@ -678,7 +684,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   return true;
  }
  function strike(){
-  const {id=0,hand,g,error,centre}=s.pending,p=s.players[id],b=s.ball,aim=focusFactor(centre),dir=-side(id);s.pending=null;
+  const {id=0,hand,g,error,centre,kept}=s.pending,p=s.players[id],b=s.ball,aim=focusFactor(centre),dir=-side(id);s.pending=null;
   if(team(s.last)===team(id)||!reachable(p,b)){p.hit=null;if(id===0)signal('헛스윙 · 타점에 닿지 않았습니다');return;}
   // Hit zone (user drawing 12-01): right = forehand, left = backhand; contact in FRONT of the body hits hard with
   // a good angle, contact BEHIND the body means the player was pushed - even a clean hit comes out short.
@@ -687,7 +693,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   // Five grades (user 12-04), human strokes only. Keyboard power already carries the grade; a mouse swing keeps its
   // own power and loses a little off-time. A mishit (chance by grade, never on PERFECT) wanders off the chosen course
   // and comes off short and soft.
-  const gear=gearOf(id),graded=isHuman(id)?gradeFive(error,gear.window):'PERFECT',effect=GRADE_EFFECT[graded];
+  const gear=gearOf(id),graded=isHuman(id)?keptGrade(gradeFive(error,gear.window),kept):'PERFECT',effect=GRADE_EFFECT[graded];
   // Rally pressure on this stroke (12-04): under a long attack a defender mishits more (never on PERFECT).
   const incoming=s.lastShot,fx=pressure(id,g.type);
   const mishit=isHuman(id)&&random()<effect.mishit*gear.mishit+(graded==='PERFECT'?0:fx.mishit);

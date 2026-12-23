@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>셔틀파크 · 선수 체형 10안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--background,#f7f7f2);color:var(--foreground,#162b2b);font:15px/1.5 var(--font-sans,"Malgun Gothic",sans-serif);word-break:keep-all}main{max-width:1420px;margin:auto;padding:clamp(12px,2.5vw,32px)}p,h1,h2{margin:0}.brand{font:700 10px/1.4 ui-monospace,monospace;letter-spacing:.17em;color:var(--muted-foreground,#53645f)}h1{font-size:clamp(23px,3vw,38px);letter-spacing:-.065em;margin:4px 0 5px}.sub,.note{font-size:13px;color:var(--muted-foreground,#51625c)}.toolbar{display:flex;gap:11px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:16px 0 12px}.views{display:flex;gap:4px;flex-wrap:wrap}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #e1a231;outline-offset:2px}.views button,.close{border:1px solid var(--border,#cad4cc);background:var(--card,#fff);color:var(--card-foreground,#203b30);border-radius:6px;padding:5px 10px;font-size:12px}.views button[aria-pressed=true]{background:#183f39;color:#effbc6;border-color:#183f39}label{display:flex;align-items:center;gap:5px;font-size:12px}input{accent-color:#326955}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.model{display:block;position:relative;padding:0;text-align:left;border:1px solid var(--border,#d4dbd3);border-radius:9px;background:var(--card,#fff);color:var(--card-foreground,#20392f);overflow:hidden}.model:hover{border-color:#6b927c;box-shadow:0 2px 8px #19382f12}.plate{background:radial-gradient(ellipse at 50% 48%,#f6f6ee 10%,#e3ebe2 94%);position:relative}.model canvas,.sheet canvas{width:100%;display:block;aspect-ratio:1.05}.id{position:absolute;top:8px;left:9px;color:#446555;font:600 11px ui-monospace,monospace;letter-spacing:.03em}.caption{padding:8px 10px 10px;border-top:1px solid var(--border,#d4dbd3)}.caption b{display:block;font-size:14px}.caption small{display:block;font-size:11px;color:var(--muted-foreground,#5f6d64);margin-top:2px}.note{margin-top:10px}dialog{max-width:min(850px,95%);width:850px;padding:18px;border:1px solid var(--border,#c7d3c8);border-radius:12px;background:var(--card,#fff);color:var(--card-foreground,#173329)}dialog::backdrop{background:#11252192}.dialoghead{display:flex;justify-content:space-between;align-items:center}.sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.sheet figure{margin:0;overflow:hidden;border-radius:7px}.sheet figcaption{text-align:center;padding:4px;color:#334d44;font-size:12px}h2{font-size:20px;letter-spacing:-.04em}#details{font-size:14px} @media(max-width:780px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:510px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.caption{padding:6px 8px}.sheet{gap:2px}dialog{padding:10px}.toolbar{margin:10px 0}.id{font-size:10px}}
+</style>
+<main><div class="brand">SHUTTLE PARK</div><h1>선수 체형 10안</h1><p class="sub">유니폼과 라켓을 통일하고 같은 축척으로 세웠습니다. 카드를 누르면 세 방향에서 확대해 볼 수 있습니다.</p>
+<div class="toolbar"><div id="views" class="views" aria-label="전체 시점"></div><label><input id="sil" type="checkbox">실루엣으로 보기</label></div>
+<section id="grid" class="grid" aria-label="선수 모형 시안"></section></main>
+<dialog id="detail"><div class="dialoghead"><h2 id="modelName"></h2><button class="close" id="closeBtn">닫기</button></div><div class="sheet" id="sheet"></div><p id="details"></p></dialog>
+<script>
+'use strict';
+// All lengths are relative to the same court scale. Height, head size, shoulder/waist/hip
+// half-widths, hip height, chest depth, limb girth, and form construction are independent.
+const forms=[
+ ['포켓 마스코트','큰 머리 · 짧은 사지','몸 높이의 절반 가까이를 둥근 머리가 차지합니다. 짧은 다리 끝에 넓적한 신발을 붙이고, 라켓 손을 몸에서 띄웠습니다.',1.32,.56,.218,.19,.19,.40,.141,.076,'pocket'],
+ ['캡슐 토이','달걀형 몸통 · 가는 발목','목과 어깨 경사를 낮춰 턱 아래로 몸이 매끈하게 이어집니다. 옆에서 보면 배가 가장 볼록하고 발목으로 갈수록 가늘어집니다.',1.50,.36,.212,.275,.203,.50,.222,.065,'egg'],
+ ['블록 피겨','각진 턱 · 사각 단면','사각 단면의 머리와 통 모양 하체에 모따기를 넣었습니다. 앞에서 보이는 평평한 면과 옆면의 경계가 뚜렷합니다.',1.54,.40,.249,.216,.199,.55,.143,.083,'block'],
+ ['관절 인형','분절된 팔다리 · 구형 관절','어깨·팔꿈치·무릎을 구형 관절로 잇고 팔다리의 각 마디를 따로 깎았습니다. 관절 사이의 가는 부분이 굽힘 위치를 드러냅니다.',1.72,.31,.239,.132,.164,.76,.135,.068,'joint'],
+ ['장신 리치형','높은 골반 · 긴 전완','높은 골반 아래로 긴 정강이를 두고 전완을 길게 뽑았습니다. 가는 어깨부터 라켓 손까지 긴 선이 이어집니다.',1.94,.255,.191,.143,.157,.99,.119,.055,'reach'],
+ ['역삼각 파워형','두꺼운 어깨 · 좁은 허리','가슴과 삼각근을 넓게 잡고 허리 쪽으로 급하게 좁혔습니다. 후면에서 양어깨와 등선의 V자가 두드러집니다.',1.82,.28,.312,.152,.174,.81,.177,.097,'power'],
+ ['하체 중심형','넓은 골반 · 굵은 허벅지','어깨보다 넓은 골반 아래에 허벅지와 종아리의 볼륨을 모았습니다. 발을 벌렸을 때 단단한 삼각형 윤곽이 생깁니다.',1.68,.286,.192,.168,.242,.72,.142,.076,'legs'],
+ ['배럴 체형','두꺼운 허리 · 깊은 흉곽','가슴과 허리의 폭이 비슷하고 흉곽의 앞뒤 깊이가 큽니다. 짧고 굵은 팔다리를 붙여 옆에서도 묵직하게 보입니다.',1.56,.30,.276,.273,.226,.62,.231,.089,'barrel'],
+ ['로우폴리 선수','각면 조형 · 쐐기형 종아리','얼굴·흉곽·팔다리를 넓은 평면으로 깎았습니다. 정강이 앞쪽의 능선과 광대의 모서리가 회전할 때 빛을 끊어 받습니다.',1.77,.27,.228,.149,.171,.82,.143,.071,'facet'],
+ ['균형형 선수','작은 머리 · 자연스러운 관절','작은 머리와 완만한 어깨선에 실제 선수에 가까운 팔다리 비율을 맞췄습니다. 허벅지에서 무릎, 종아리에서 발목으로 굵기가 부드럽게 변합니다.',1.84,.247,.232,.164,.185,.86,.148,.074,'sport']
+];
+const palette={shirt:[49,100,166],trim:[232,237,221],skin:[224,169,129],hair:[57,42,36],eye:[48,37,34],shorts:[44,55,66],shoe:[226,228,216],sole:[110,132,123],joint:[117,112,102],frame:[43,63,63],strings:[154,180,161],lip:[161,107,83]};
+const add=(a,b)=>a.map((x,i)=>x+b[i]),scale=(a,s)=>a.map(x=>x*s),minus=(a,b)=>a.map((x,i)=>x-b[i]),blend=(a,b,t)=>add(a,scale(minus(b,a),t));
+const dot=(a,b)=>a.reduce((n,x,i)=>n+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=a=>scale(a,1/(Math.hypot(...a)||1)),point=(x,y,z)=>[x,y,z],tau=Math.PI*2;
+function build(form){
+ const [,,,height,head,shoulder,waist,hip,leg,depth,girth,kind]=form;
+ const block=kind==='block',facet=kind==='facet',joint=kind==='joint',pocket=kind==='pocket';
+ const sections=facet?8:block?16:24,exponent=block?.28:facet?.88:1;
+ const mesh=[];
+ // Loft between cross sections perpendicular to the bone. Each row contains
+ // axial position, horizontal radius, depth radius, and optional forward offset.
+ function loft(a,b,rows,color,{n=sections,exp=exponent,bands={},faceted=facet}={}){
+  const axis=unit(minus(b,a)),right=unit(cross(axis,Math.abs(axis[2])>.94?[0,1,0]:[0,0,1])),front=cross(right,axis);
+  const positions=[],normals=[],faces=[];
+  for(const [t,rx,rz,dz=0] of rows){
+   const center=add(blend(a,b,t),scale(front,dz));
+   for(let j=0;j<n;j++){
+    const angle=tau*(j+.5)/n,cos=Math.cos(angle),sin=Math.sin(angle);
+    positions.push(add(center,add(scale(right,Math.sign(cos)*Math.abs(cos)**exp*rx),scale(front,Math.sign(sin)*Math.abs(sin)**exp*rz))));normals.push([0,0,0]);
+   }
+  }
+  const face=(ids,mat)=>{const [i,j,k]=ids;const normal=cross(minus(positions[j],positions[i]),minus(positions[k],positions[i]));
+   ids.forEach(q=>{normals[q]=add(normals[q],normal)});faces.push({ids,normal:unit(normal),mat});};
+  for(let k=0;k<rows.length-1;k++)for(let j=0;j<n;j++){
+   const i=k*n+j,l=k*n+(j+1)%n,mat=bands[k]||color;
+   face([i,i+n,l+n],mat);face([i,l+n,l],mat);
+  }
+  const end=(rows.length-1)*n;
+  for(let j=1;j<n-1;j++){face([0,j,j+1],color);face([end,end+j+1,end+j],color);}
+  mesh.push({positions,normals:normals.map(unit),faces,faceted});
+ }
+ function oval(p,r,mat,opts={}){
+  const rows=Array.from({length:11},(_,i)=>{const a=-Math.PI/2+i*Math.PI/10;return [(Math.sin(a)+1)/2,Math.max(.001,Math.cos(a)*r[0]),Math.max(.001,Math.cos(a)*r[2])];});
+  loft(add(p,[0,-r[1],0]),add(p,[0,r[1],0]),rows,mat,opts);
+ }
+ function rod(a,b,r,mat,n=8){loft(a,b,[[0,r,r],[1,r,r]],mat,{n,exp:1,faceted:false});}
+ const headW=head*(pocket?.55:block?.505:kind==='power'?.44:.43);
+ const jawY=height-head,shoulderY=jawY-(pocket?.04:kind==='egg'?.025:.099),torsoBase=leg+.015;
+ const neckR=headW*(pocket?.33:.49),bodyDepth=depth;
+ loft([0,leg-.10,0],[0,torsoBase+.075,0],[[0,hip*.82,depth*.74],[.43,hip,depth*.90],[1,waist*.99,depth*.84]],'shorts');
+ loft([0,torsoBase,0],[0,shoulderY+.033,.012],[
+  [0,waist*1.02,depth*.89],[.07,waist*1.04,depth*.92],[.27,waist,depth*(kind==='egg'?1.08:1)],
+  [.54,(waist+shoulder)*.51,depth*1.01],[.68,shoulder*.97,depth],[.704,shoulder*.982,depth],
+  [.738,shoulder*.992,depth*.99],[.763,shoulder,depth*.98],[.85,shoulder,depth*.96],[.96,shoulder*.84,depth*.79],[1,neckR*1.10,depth*.57]
+ ],'shirt',{bands:{4:'trim',6:'trim'}});
+ loft([0,shoulderY+.01,.007],[0,jawY+.045,.024],[[0,neckR,neckR*.94],[1,neckR*.93,neckR*.91]],'skin');
+ const cz=.028,faceDepth=headW*(block?.95:.92);
+ // A squared chin, cheeks and crown give the face a different silhouette from a sphere.
+ const headRows=block?[[0,.81,.80],[.08,.95,.95],[.52,1,1],[.91,.99,.98],[1,.84,.85]]:[[0,.27,.47],[.07,.57,.74],[.20,.83,.92],[.40,1,1],[.64,1,.99],[.85,.79,.82],[.95,.48,.50],[1,.18,.20]];
+ loft([0,jawY,cz],[0,height,cz],headRows.map(([t,x,z])=>[t,x*headW,z*faceDepth]),'skin');
+ // Sculpted hair cap with a shorter fringe at the front and a low nape at the back.
+ const hn=facet?10:32,hr=8,positions=[],faces=[],normals=[];
+ for(let i=0;i<=hr;i++)for(let j=0;j<hn;j++){
+  const a=tau*(j+.5)/hn,ax=Math.cos(a),az=Math.sin(a),hairline=.38+.29*az+.055*ax*az;
+  const t=i/hr,l=hairline+(1-hairline)*t;
+  const r=headRows.findIndex(row=>row[0]>=l-.000001);
+  const lo=headRows[Math.max(0,r-1)],hi=headRows[r],u=(l-lo[0])/(hi[0]-lo[0]||1);
+  const rx=(lo[1]+(hi[1]-lo[1])*u)*1.105,rz=(lo[2]+(hi[2]-lo[2])*u)*1.105;
+  positions.push([headW*rx*Math.sign(ax)*Math.abs(ax)**exponent,jawY+head*(l+.042*t)+.004,cz+faceDepth*rz*Math.sign(az)*Math.abs(az)**exponent]);normals.push([0,0,0]);
+ }
+ for(let i=0;i<hr;i++)for(let j=0;j<hn;j++){
+  const k=i*hn+j,l=i*hn+(j+1)%hn;
+  for(const ids of [[k,k+hn,l+hn],[k,l+hn,l]]){const [a,b,c]=ids,normal=cross(minus(positions[b],positions[a]),minus(positions[c],positions[a]));ids.forEach(q=>normals[q]=add(normals[q],normal));faces.push({ids,normal:unit(normal),mat:'hair'});}
+ }
+ for(let j=1;j<hn-1;j++)faces.push({ids:[hr*hn,hr*hn+j+1,hr*hn+j],normal:[0,1,0],mat:'hair'});
+ mesh.push({positions,normals:normals.map(unit),faces,faceted:facet});
+ for(const side of [-1,1]){
+  oval([side*headW*.985,jawY+head*.46,cz],[headW*.125,head*.114,headW*.15],'skin');
+  const eyeZ=cz+faceDepth*(block?.995:.914);
+  oval([side*headW*.36,jawY+head*.52,eyeZ],[headW*.095,head*(pocket?.069:.042),headW*.068],'eye');
+  rod([side*headW*.21,jawY+head*.619,eyeZ-.002],[side*headW*.50,jawY+head*.636,eyeZ-.010],head*.013,'hair');
+ }
+ oval([0,jawY+head*.399,cz+faceDepth],[headW*.117,head*.071,headW*.104],'skin');
+ rod([-.085*headW,jawY+head*.267,cz+faceDepth*.955],[.085*headW,jawY+head*.267,cz+faceDepth*.955],head*.012,'lip');
+ for(const side of [-1,1]){
+  const thigh=kind==='legs'?.141:kind==='barrel'?.123:pocket?.104:girth*1.32;
+  const hipPt=[side*hip*.60,leg+.003,0],knee=[side*(hip*.73+.037),leg*.51,.046],ankle=[side*(hip*.83+.067),.097,-.018];
+  const calf=kind==='legs'?.100:thigh*.72;
+  loft(knee,hipPt,[[0,thigh*.50,thigh*.48],[.33,thigh*.76,thigh*.83],[.65,thigh,thigh*1.05],[1,thigh*.77,thigh]],'skin');
+  loft(knee,hipPt,[[.36,thigh*.98,thigh*1.03],[.41,thigh*1.06,thigh*1.09],[.83,thigh*1.12,thigh*1.18],[1.14,thigh*.90,thigh*1.02]],'shorts');
+  loft(ankle,knee,[[0,calf*.63,calf*.70],[.18,calf*.61,calf*.7],[.56,calf,calf*1.10,-.015],[.74,calf*.94,calf*1.10,-.012],[1,calf*.70,calf*.77]],'skin');
+  if(joint)oval(knee,[calf*1.1,calf,calf],'joint');
+  const shoeW=pocket?.115:kind==='legs'?.094:.078,shoeD=pocket?.164:.135;
+  loft([ankle[0],.012,.018],[ankle[0],.151,.018],[[0,shoeW*.94,shoeD*.98,.025],[.13,shoeW,shoeD,.024],[.29,shoeW,shoeD,.024],[.52,shoeW*.96,shoeD*.94,.015],[.72,shoeW*.78,shoeD*.74,0],[1,shoeW*.64,shoeD*.47,-.023]],'shoe',{bands:{0:'sole',1:'sole'}});
+  for(let n=0;n<2;n++)rod([ankle[0]-.032,.111-n*.015,.082+n*.028],[ankle[0]+.032,.111-n*.015,.082+n*.028],.005,'sole');
+  const upper=kind==='power'?girth*1.05:girth,arm=(shoulderY-leg)*(kind==='reach'?1.42:pocket?.91:1.20);
+  const shoulderPt=[side*shoulder*.88,shoulderY-.016,.012],elbow=add(shoulderPt,[side*(.074+upper*.40),-arm*.53,.042]);
+  const wrist=add(elbow,[side*.065,-arm*(side<0?.29:.41),arm*(side<0?.42:.22)]);
+  if(!pocket){
+   loft(elbow,shoulderPt,[[0,upper*.65,upper*.67],[.32,upper*.92,upper*.99],[.64,upper,upper*1.04],[1,upper*.85,upper*.94]],'skin');
+   loft(elbow,shoulderPt,[[.41,upper*1.06,upper*1.1],[.50,upper*1.10,upper*1.13],[.80,upper*1.16,upper*1.15],[1.03,upper*.96,upper*.96],[1.11,upper*.63,upper*.66]],'shirt');
+   loft(wrist,elbow,[[0,upper*.48,upper*.51],[.28,upper*.53,upper*.60],[.67,upper*.80,upper*.85],[1,upper*.66,upper*.69]],'skin');
+   if(joint){oval(shoulderPt,[upper,upper,upper],'joint');oval(elbow,[upper*.81,upper*.81,upper*.81],'joint');}
+  }
+  oval(wrist,[upper*.72,upper*.95,upper*.72],'skin');
+  if(side<0){
+   const axis=unit([-.54,.72,.40]),along=u=>add(wrist,scale(axis,u)),lat=unit(cross(axis,[0,0,1])),bed=along(.56);
+   rod(along(-.045),along(.10),.016,'frame');rod(along(.08),along(.423),.009,'frame');
+   const ring=(x,y)=>add(bed,add(scale(lat,x),scale(axis,y)));
+   for(let j=0;j<28;j++){let a=tau*j/28,b=tau*(j+1)/28;rod(ring(.106*Math.cos(a),.141*Math.sin(a)),ring(.106*Math.cos(b),.141*Math.sin(b)),.007,'frame',6);}
+   for(let j=-3;j<=3;j++){let u=j/4,c=Math.sqrt(1-u*u);rod(ring(u*.102,-c*.137),ring(u*.102,c*.137),.0019,'strings',4);rod(ring(-c*.102,u*.137),ring(c*.102,u*.137),.0019,'strings',4);}
+  }
+ }
+ return mesh;
+}
+
+// The review runs offline and uses the same orthographic lens and lighting for every body.
+// Store the sculpture as indexed triangles. The depth buffer also resolves the fine racket strings.
+const colors=Object.keys(palette),rgb=Object.values(palette);
+function pack(parts){
+ const vertices=[],normals=[],indices=[],materials=[],planeNormals=[];
+ for(const part of parts){
+  const offset=vertices.length/3;
+  for(let i=0;i<part.positions.length;i++){vertices.push(...part.positions[i]);normals.push(...part.normals[i]);}
+  for(const f of part.faces){indices.push(...f.ids.map(j=>offset+j));materials.push(colors.indexOf(f.mat));planeNormals.push(...(part.faceted?f.normal:[0,0,0]));}
+ }
+ return {v:Float32Array.from(vertices),n:Float32Array.from(normals),ix:Uint32Array.from(indices),m:Uint8Array.from(materials),fn:Float32Array.from(planeNormals)};
+}
+const meshes=forms.map(f=>pack(build(f)));
+const sil=document.querySelector('#sil');
+function draw(canvas,id,deg){
+ const size=Math.min(540,Math.max(120,Math.round(canvas.clientWidth*1.8))),W=size,H=Math.round(size/1.05);
+ canvas.width=W;canvas.height=H;
+ const ctx=canvas.getContext('2d',{willReadFrequently:true}),center=W*.535,base=H*.922,s=Math.min(H*.439,W*.56);
+ ctx.save();ctx.translate(center,base);ctx.scale(s*.42,s*.078);const shadow=ctx.createRadialGradient(0,0,0,0,0,1);shadow.addColorStop(0,'#2a41394d');shadow.addColorStop(1,'#2a413900');ctx.fillStyle=shadow;ctx.fillRect(-1,-1,2,2);ctx.restore();
+ const pixels=ctx.getImageData(0,0,W,H),buf=pixels.data,zbuf=new Float32Array(W*H).fill(-Infinity);
+ const {v,n,ix,m,fn}=meshes[id],screen=new Float32Array(v.length),light=new Float32Array(v.length/3);
+ const a=deg*Math.PI/180,c=Math.cos(a),d=Math.sin(a),tilt=.072,cp=Math.cos(tilt),sp=Math.sin(tilt);
+ const sun=unit([-.46*c+.64*d,.73,.46*d+.64*c]);
+ const shade=(x,y,z)=>.71+.30*Math.max(0,x*sun[0]+y*sun[1]+z*sun[2])+.05*y;
+ for(let i=0;i<v.length;i+=3){
+  const x=v[i],y=v[i+1],z=v[i+2],near=x*d+z*c;
+  screen[i]=center+(x*c-z*d)*s;screen[i+1]=base-(y*cp-near*sp)*s;screen[i+2]=near*cp+y*sp;
+  light[i/3]=shade(n[i],n[i+1],n[i+2]);
+ }
+ for(let t=0;t<ix.length;t+=3){
+  const i=ix[t]*3,j=ix[t+1]*3,k=ix[t+2]*3,ax=screen[i],ay=screen[i+1];
+  const bx=screen[j]-ax,by=screen[j+1]-ay,cx=screen[k]-ax,cy=screen[k+1]-ay;
+  const area=bx*cy-by*cx;if(area>=-.00001)continue;
+  const x0=Math.max(0,Math.floor(Math.min(ax,ax+bx,ax+cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,ax+bx,ax+cx)));
+  const y0=Math.max(0,Math.floor(Math.min(ay,ay+by,ay+cy))),y1=Math.min(H-1,Math.ceil(Math.max(ay,ay+by,ay+cy)));
+  const flat=fn[t]||fn[t+1]||fn[t+2],q=flat?shade(fn[t],fn[t+1],fn[t+2]):light[ix[t]];
+  const qb=flat?0:light[ix[t+1]]-q,qc=flat?0:light[ix[t+2]]-q;
+  const col=rgb[m[t/3]],mono=sil.checked,az=screen[i+2],bz=screen[j+2]-az,cz=screen[k+2]-az;
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+   const dx=x+.5-ax,dy=y+.5-ay,u=(dx*cy-dy*cx)/area,vv=(bx*dy-by*dx)/area;
+   if(u<0||vv<0||u+vv>1)continue;
+   const idx=y*W+x,z=az+bz*u+cz*vv;if(z<=zbuf[idx])continue;zbuf[idx]=z;
+   const l=q+qb*u+qc*vv,p=idx*4;
+   buf[p]=mono?30:col[0]*l;buf[p+1]=mono?51:col[1]*l;buf[p+2]=mono?49:col[2]*l;buf[p+3]=255;
+  }
+ }
+ ctx.putImageData(pixels,0,0);
+}
+const views=[['사선',-25],['정면',0],['측면',-90],['후면',180]];
+const grid=document.querySelector('#grid'),dialog=document.querySelector('#detail'),sheet=document.querySelector('#sheet');
+let angle=views[0][1],active=0;
+function update(){
+ [...grid.querySelectorAll('canvas')].forEach((c,i)=>draw(c,i,angle));
+ [...document.querySelectorAll('#views button')].forEach((b,i)=>b.setAttribute('aria-pressed',String(views[i][1]===angle)));
+ if(dialog.open)drawDetail();
+}
+function drawDetail(){[...sheet.querySelectorAll('canvas')].forEach((c,i)=>draw(c,active,views[i+1][1]));}
+function openModel(i){
+ active=i;document.querySelector('#modelName').textContent=String(i+1).padStart(2,'0')+' · '+forms[i][0];document.querySelector('#details').textContent=forms[i][2];dialog.showModal();drawDetail();
+}
+for(const [i,f] of forms.entries()){
+ const button=document.createElement('button'),id=String(i+1).padStart(2,'0');button.className='model';button.setAttribute('aria-label',id+' '+f[0]+' 확대');
+ button.innerHTML='<div class="plate"><canvas aria-hidden="true"></canvas><span class="id">'+id+'</span></div><div class="caption"><b>'+f[0]+'</b><small>'+f[1]+'</small></div>';button.onclick=()=>openModel(i);grid.append(button);
+}
+for(const [name,value] of views){
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{angle=value;update()};document.querySelector('#views').append(b);
+}
+for(const [name] of views.slice(1)){
+ const fig=document.createElement('figure');fig.className='plate';fig.innerHTML='<canvas aria-label="'+name+' 모형"></canvas><figcaption>'+name+'</figcaption>';sheet.append(fig);
+}
+sil.onchange=update;document.querySelector('#closeBtn').onclick=()=>dialog.close();
+dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+let lastWidth=-1;
+new ResizeObserver(()=>{const width=grid.clientWidth;if(width!==lastWidth){lastWidth=width;update();}}).observe(grid);
+</script></html>

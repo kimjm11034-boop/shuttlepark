@@ -50,7 +50,10 @@ test('E-2 render invariants: single quality controller and guarded projection ma
   const src = fs.readFileSync(new URL('../game/render/court.js', import.meta.url), 'utf8');
   assert.equal(src.includes('function adaptResolution'), false, 'duplicate adaptResolution controller must remain removed');
   assert.match(src, /if\(cam\.fov!==m\.fov\)\{cam\.fov=m\.fov;cam\.updateProjectionMatrix\(\);\}/, 'chase() must guard updateProjectionMatrix on fov change');
-  assert.match(src, /f\.meshes=\[\]/, 'figures must cache meshes array instead of calling traverse() every fade frame');
+  // 12-15: the figures are built in reach-figure.js (body A); the cache lives there and the fade loop uses it.
+  const fig = fs.readFileSync(new URL('../game/render/reach-figure.js', import.meta.url), 'utf8');
+  assert.match(src + fig, /f\.meshes=\[\]/, 'figures must cache meshes array instead of calling traverse() every fade frame');
+  assert.match(src, /for\(const m of f\.fadeMats\)/, 'the see-through fade must walk the cached materials, not traverse()');
 });
 
 // 12-15 (user: "멀티에서 선수 이동 속도가 싱글만큼 안 나옴"): a running player, simulated through the real protocol -

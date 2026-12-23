@@ -310,7 +310,7 @@ export class Room {
       // 12-11: no machine-gun swings (a person cannot press faster than this).
       if (wall - (p.swingWall ?? 0) < SWING_GAP_MS) return;
       p.swingWall = wall;
-      const force = m.force && typeof m.force.type === 'string' ? {type: m.force.type, power: num(m.force.power, 0, 1), aim: num(m.force.aim, -1, 1), lane: !!m.force.lane, auto: !!m.force.auto} : null;
+      const force = m.force && typeof m.force.type === 'string' ? {type: m.force.type, power: num(m.force.power, 0, 1), aim: num(m.force.aim, -1, 1), lane: !!m.force.lane, auto: !!m.force.auto, kept: !!m.force.kept} : null;
       const points = Array.isArray(m.points) ? m.points.slice(0, 96).map(q => ({x: num(q.x, -2000, 2000), y: num(q.y, -2000, 2000), t: num(q.t, -1e9, 1e12)})) : [];
       // Lag compensation (12-03, proposal B): bounded by server-measured RTT when available.
       const at = this.swingTime(p, m.at), maxLate = this.maxLag(p), late = Math.max(0, Math.min(maxLate, this.game.s.time - at));

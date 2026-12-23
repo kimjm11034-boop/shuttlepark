@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>셔틀파크 · 실사형 라켓 디자인 시안 10</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+<style>
+body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif);background:var(--background,#f6f6f3);color:var(--foreground,#18181b)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:19px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted-foreground,#6b6b72);font-size:13px;margin:0 0 14px;line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:10px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-start;cursor:pointer;background:var(--card,#fff);color:var(--card-foreground,#18181b);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:8px 8px 10px}
+.card[aria-current=true]{border-color:var(--ring,#3b82f6);box-shadow:0 0 0 1px var(--ring,#3b82f6)}
+.card:focus-visible,.seg button:focus-visible{outline:2px solid var(--ring,#3b82f6);outline-offset:1px}
+.card canvas{display:block;width:100%;aspect-ratio:3/4;border-radius:6px;background:linear-gradient(180deg,#f4f5f6 0%,#e9ebee 100%)}
+.nm{font-size:13.5px;font-weight:650;margin:6px 2px 4px;display:flex;gap:6px;align-items:baseline}
+.no{font-size:11px;color:var(--muted-foreground,#6b6b72);font-weight:500;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:0 2px}
+.chip{font-size:11px;padding:2px 6px;border-radius:999px;background:var(--muted,#f0f0ed);color:var(--muted-foreground,#5f5f66)}
+.chip.k{background:var(--secondary,#e9eef9);color:var(--secondary-foreground,#29407a);font-weight:600}
+.fixed{font-size:12.5px;line-height:1.6;background:var(--card,#fff);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:10px 12px;margin:0 0 10px;color:var(--muted-foreground,#5f5f66)}
+.fixed b{color:var(--foreground,#18181b);font-weight:650}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:0 0 14px;font-size:12px;line-height:1.5}
+.tiers div{background:var(--card,#fff);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:7px 9px;color:var(--muted-foreground,#5f5f66)}
+.tiers b{display:block;color:var(--foreground,#18181b);font-weight:650;font-size:12.5px}
+.detail{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:18px;margin-top:16px;background:var(--card,#fff);color:var(--card-foreground,#18181b);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:14px}
+.stage{position:relative}
+.stage canvas{display:block;width:100%;aspect-ratio:3/4;cursor:grab;touch-action:none;border-radius:6px;background:linear-gradient(180deg,#f4f5f6 0%,#e9ebee 100%)}
+.stage canvas.dark{background:radial-gradient(120% 90% at 50% 35%,#3a3f47 0%,#1d2126 75%,#131619 100%)}
+.stage canvas:active{cursor:grabbing}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border,#dcdcd8);border-radius:var(--radius,8px);overflow:hidden;background:var(--card,#fff);margin-top:8px}
+.seg button{all:unset;cursor:pointer;padding:6px 10px;font-size:12.5px;color:var(--foreground,#18181b);line-height:1.2}
+.seg button+button{border-left:1px solid var(--border,#dcdcd8)}
+.seg button[aria-pressed=true]{background:var(--primary,#18181b);color:var(--primary-foreground,#fff)}
+.seg button:hover:not([aria-pressed=true]){background:var(--accent,#efefec)}
+.opts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted-foreground,#5f5f66)}
+.opts label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.detail h2{font-size:17px;margin:2px 0 4px}
+.tag{font-size:13px;color:var(--muted-foreground,#6b6b72);margin:0 0 12px;line-height:1.55}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:13px;line-height:1.55}
+.detail dt{color:var(--muted-foreground,#6b6b72);white-space:nowrap}
+.detail dd{margin:0}
+.detail dd ul{margin:0;padding-left:16px}
+.hint{font-size:11.5px;color:var(--muted-foreground,#6b6b72);margin-top:6px;line-height:1.5}
+.busy{font-size:12px;color:var(--muted-foreground,#6b6b72);margin:0 0 8px}
+@media (max-width:680px){.detail{grid-template-columns:1fr}.stage{max-width:400px;margin:0 auto;width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>실사형 라켓 시안 10종 · 등급별·컨셉별</h1>
+<p class="sub">10종은 색만 바꾼 것이 아니라 <b>등급(입문 → 프로·한정판)과 컨셉(공격·수비·스피드·경량·올라운드)이 다른 별개의 라켓</b>입니다. 등급이 올라갈수록 소재, 도장 공정, 줄 굵기, 그로밋, 그립, 엔드캡이 달라집니다. 그래픽 언어(조각 그래픽, 금박 글자, 샤프트 세로 글자, 콘 로고, 그로밋 톱니, 바코드 스티커)는 보내 주신 참고 이미지 1~7을 따랐습니다. 다만 실제 브랜드 로고와 제품 이름은 쓰지 않고 셔틀파크 자체 이름과 SP 마크로 바꿨습니다.</p>
+<p class="fixed"><b>고정 형태(첫 레퍼런스 사진에서 잰 모양)</b> · 클래식 오벌 헤드 245×198 mm · 브리지 아래 약 11 mm의 짧은 목 · 프레임 폭 5.8 mm(목 쪽 8 mm) · 샤프트 지름 6 mm · 콘 52 mm · 손잡이 165 mm(8각 반투명 손잡이, 12-16 변경) · 전체 675 mm. 지금 게임 라켓과 기준점이 같습니다(손 위치가 원점, 줄 중심까지 455 mm, 경기에서는 1.9배).</p>
+<div class="tiers">
+ <div><b>LV.1 입문</b>알루미늄 헤드 + 스틸 샤프트, 금속 도장 위 스티커식 데칼, 은색 T 조인트, 굵은 공장 출고 줄(0.76 mm), 기본 그립</div>
+ <div><b>LV.2 입문+</b>일체형 카본, 유광 2~3색 도장, 공장 출고 줄(0.70 mm)과 큰 스텐실, 타월·PU 그립</div>
+ <div><b>LV.3 중급</b>고탄성 카본, 다층 조각 그래픽, 금박 글자, 출고 바코드 스티커, 0.68 mm 줄</div>
+ <div><b>LV.4 상급</b>금박 띠·그라데이션 다층 도장, 3·9시 큰 파워 그로밋, 0.66 mm 줄</div>
+ <div><b>LV.5 프로·플래그십</b>무광+유광 혼합 도장 또는 카본 결 노출, 금박 핀스트라이프, 금속 엔드캡</div>
+ <div><b>한정판</b>펄(무지개빛) 도장, 금박 장식, 일련번호 인쇄, 금속 콘·엔드캡</div>
+</div>
+<p class="busy" id="busy">라켓을 그리는 중…</p>
+<div class="grid" id="grid"></div>
+<section class="detail" aria-live="polite">
+ <div class="stage">
+  <canvas id="view" aria-label="선택한 라켓 3D 보기 (끌어서 회전, 휠·두 손가락으로 확대)"></canvas>
+  <div class="seg" id="presets" role="group" aria-label="보기 위치"></div>
+  <div class="opts">
+   <label><input type="checkbox" id="cmp"> 지금 게임 라켓과 나란히</label>
+   <label><input type="checkbox" id="dark"> 어두운 배경(경기장 조명)</label>
+   <label><input type="checkbox" id="shadow" checked> 바닥 그림자(제품 사진처럼)</label>
+   <label><input type="checkbox" id="spin"> 천천히 돌리기</label>
+   <label><input type="checkbox" id="unstrung"> 줄 빼고 보기</label>
+   <label><input type="checkbox" id="wrap"> 오버그립 감기(실사용 상태)</label>
+  </div>
+  <p class="hint">끌면 돌아가고, 휠이나 두 손가락으로 확대합니다. "경기 크기"는 경기 카메라에서 보이는 정도로 작게 보여 줍니다.</p>
+ </div>
+ <div>
+  <h2 id="dName"></h2>
+  <p class="tag" id="dTag"></p>
+  <dl id="dList"></dl>
+ </div>
+</section>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {createRacketModel} from '/game/render/racket-model.js';
+
+// ---------- Fixed real-racket shape (metres; same frame as game/render/racket-model.js) ----------
+// Origin = where the hand holds, +Y along the shaft, string-bed centre at BED, strings face local Z.
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
+const lerp=(a,b,t)=>a+(b-a)*t,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+// Shape measured from the reference photo (user 12-16): 364 px tip to butt = 675 mm; y px 85.5 = string-bed centre.
+const MPX=.675/364,PXY=y=>.455-(y-85.5)*MPX;
+const BED=.455,BUTT=PXY(381.5),HANDLE_TOP=PXY(294),CONE_TOP=PXY(266),JUNCTION=PXY(156.5),BRIDGE_Y=PXY(150.5),HEAD_TOP=PXY(17.5);
+// outer half-width of the head per photo row, y px 18..157
+const HW=[10,14.5,17.5,20,22,24.5,25.5,27.5,28.5,29,30,31,32,33,34,36.5,37,37,38,38.5,39,40,40,41,41.5,42.5,42.5,43.5,44.5,44,44.5,45,45.5,46,46.5,46.5,47,47.5,48,48,48,49,49,49.5,49.5,50.5,50.5,50.5,50.5,51,51,51.5,52,51.5,52,53,52.5,52.5,52.5,53,53.5,53.5,53.5,54,53.5,53.5,54,54,54,54,54,54,54,54,54,53.5,54,54,54,54,54,53.5,53,53.5,53.5,53,53,52.5,52.5,52.5,52,51.5,51,51,51,50.5,50,50,49.5,49.5,49,48.5,47.5,47.5,47.5,46.5,46,45.5,45,44.5,44,43,42.5,41.5,40.5,40.5,39.5,38,37.5,36.5,35.5,34.5,33.5,31.5,30.5,29.5,27.5,26.5,25,22.5,21,17.5,16.5,15.5,9,7,4.5,2.5,2];
+const PROF={w:.0058,dIn:.0098,dOut:.0078,m:4.5,g:.0032,gd:.001};   // frame section (in-plane width, face depth inside -> outside)
+const W_THROAT=.008;                                               // the frame thickens toward the throat
+
+// ---------- Ten rackets by quality tier and concept (the shape above never changes) ----------
+// frame.art paints the arm: f = along the arm (0 at the throat, ~.5 at 3 o'clock, 1 at the top), lengths in mm,
+// v = across the half section (0 inner face .. .25 front face .. .5 outer groove); the back face is mirrored.
+const DESIGNS=[
+ {id:'school',ko:'스쿨 100',model:'SCHOOL 100',tier:'LV.1 입문',type:'연습용',mat:'알루미늄 + 스틸',ref:'일반 입문용 알루미늄 라켓',
+  concept:'학교·동호회 입문용. 파란 금속 도장 위에 흰 데칼을 붙인 알루미늄 헤드, 크롬 스틸 샤프트, 은색 T 조인트. 튼튼하고 무겁지만 싸고 오래 갑니다.',
+  spec:{weight:'2U (95 g)',balance:'이븐',flex:'단단함',tension:'최대 20 lbs',string:'공장 출고 나일론 0.76 mm',grip:'기본 PU 그립',print:'2U G4 · ALUMINIUM · MAX 20 LBS'},
+  tech:[['알루미늄 일체 헤드','쉽게 깨지지 않는 금속 헤드'],['T 조인트','헤드와 샤프트를 잇는 은색 연결부'],['크롬 스틸 샤프트','반짝이는 금속 샤프트'],['스티커식 데칼','도장 위에 흰 데칼']],
+  point:'금속 도장 + 흰 데칼, 크롬 샤프트, 굵은 흰 줄, 은색 T 조인트',cmp:['#1d4fb0','#ffffff'],
+  frame:{base:'#1d4fb0',finish:'metal',art:g=>{
+   g.band(.2,.44,'#f4f6f8',{v0:.165,v1:.335,sk0:6,sk1:6,gloss:true});
+   g.text('SCHOOL 100',.32,30,'#1d4fb0',{weight:900});
+   g.pin(.47,.82,.185,'#f4f6f8',.5);g.pin(.47,.82,.315,'#f4f6f8',.5);
+   g.text('SHUTTLE PARK',.64,17,'#ffffff',{weight:700});g.text(DESIGNS[0].spec.print,.1,12,'#dbe6ff',{weight:600});}},
+  shaft:{stops:[[0,'#c3c8cf'],[1,'#eef1f4']],finish:'chrome',art:s=>{s.ring(.96,3,'#1d4fb0');s.ring(.06,2,'#1d4fb0');s.text('SCHOOL 100',.55,40,'#1d4fb0');}},
+  cone:{c:'#1b1c1f',t:'#ffffff',finish:'gloss'},collar:{c:'#c9ced5',finish:'chrome'},
+  bumper:'#1a1a1c',grommet:'#1a1a1c',strings:{color:'#f4f2ea',r:.00038,stencil:null},
+  grip:{type:'basic',c0:'#1a1a1c',line:'#2f63c8',tape:'#2f63c8'},cap:{c:'#18181a',logo:'#ffffff'},sticker:true},
+
+ {id:'flare',ko:'플레어 300',model:'FLARE 300',tier:'LV.2 입문+',type:'공격 연습',mat:'일체형 카본',ref:'참고 이미지 3 (빨강·검정, 빨간 타월 그립)',
+  concept:'처음 스매시를 배우는 사람을 위한 헤드 헤비 카본 라켓. 빨간 유광 옆면과 검정 위·아래, 빨간 타월 그립.',
+  spec:{weight:'4U (83 g)',balance:'헤드 헤비',flex:'중간',tension:'최대 24 lbs',string:'공장 출고 0.70 mm',grip:'타월 그립',print:'4U G5 · HEAD HEAVY · MAX 24 LBS'},
+  tech:[['일체형 카본 프레임','목까지 한 번에 성형한 카본'],['헤드 무게 보강','헤드 위쪽 무게로 스매시가 무거움'],['타월 그립','땀을 잘 먹는 면 그립']],
+  point:'빨강 유광 옆면, 검정 위·아래의 조각 무늬, 빨간 타월 그립',cmp:['#141416','#e0262c'],
+  frame:{base:'#121214',finish:'gloss',art:g=>{
+   g.band(.12,.7,'#d4161e',{sk0:12,sk1:-16,gloss:true});
+   g.shard(.4,30,'#121214',{v0:.06,v1:.2,sk:10});g.chev(.55,6,'#121214',{v0:.16,v1:.34});g.chev(.575,6,'#121214',{v0:.16,v1:.34});
+   g.shard(.75,22,'#d4161e',{v0:.12,v1:.4,sk:7});g.shard(.83,14,'#ff4a3a',{v0:.18,v1:.34,sk:5});
+   g.pin(.15,.38,.18,'#ffffff',.4);
+   g.text('FLARE 300',.27,32,'#ffffff',{weight:900,italic:true});g.text('SHUTTLE PARK',.47,16,'#121214');g.text(DESIGNS[1].spec.print,.64,12,'#121214',{weight:600});}},
+  shaft:{stops:[[0,'#141416'],[1,'#1c1c1f']],finish:'gloss',art:s=>{s.ring(.92,2,'#e2262d');s.streak(.8,40,'#e2262d');s.text('FLARE 300',.42,40,'#e2262d',{italic:true});}},
+  cone:{c:'#141416',t:'#e2262d',finish:'gloss'},
+  bumper:'#141416',grommet:'#141416',strings:{color:'#f2f2ee',r:.00035,stencil:'#141416'},
+  grip:{type:'towel',c0:'#dc2a2e',line:'#ff7a7a',tape:'#141416'},cap:{c:'#141416',logo:'#e0262c'}},
+
+ {id:'spark',ko:'스파크 330',model:'SPARK 330',tier:'LV.2 입문+',type:'올라운드',mat:'일체형 카본',ref:'참고 이미지 4 (검정, 빨강·금색 불꽃, 큰 스텐실)',
+  concept:'공격도 수비도 무난한 첫 카본 라켓. 유광 검정에 2~4시 방향으로 빨강·금색 불꽃이 겹겹이 번지고, 줄에 큰 SP 스텐실.',
+  spec:{weight:'4U (84 g)',balance:'이븐',flex:'중간',tension:'최대 25 lbs',string:'공장 출고 0.70 mm',grip:'PU 그립',print:'4U G5 · EVEN · MAX 25 LBS'},
+  tech:[['일체형 카본 프레임','가볍고 튼튼한 카본'],['불꽃 다층 도장','빨강·금색을 번갈아 겹친 도장'],['큰 줄 스텐실','줄 위 SP 마크를 크게']],
+  point:'검정 바탕, 옆면의 빨강·금박 불꽃 조각, 큰 줄 스텐실',cmp:['#111214','#e3272c'],
+  frame:{base:'#111214',finish:'gloss',art:g=>{
+   for(let k=0;k<7;k++)g.shard(.36+k*.048,26-k*2,k%2?'#d8b36a':'#e3272c',{v0:.06+.025*(k%2),v1:.44,sk:14,foil:k%2===1});
+   g.shard(.33,10,'#e3272c',{v0:.18,v1:.32,sk:5});g.pin(.04,.18,.25,'#e3272c',.5);
+   g.text('SPARK 330',.2,30,'#d8b36a',{foil:true,weight:900});g.text('SHUTTLE PARK',.82,16,'#e3272c');g.text(DESIGNS[2].spec.print,.1,11,'#9a9aa0',{weight:600});}},
+  shaft:{stops:[[0,'#121315'],[1,'#1a1b1e']],finish:'gloss',art:s=>{s.streak(.85,30,'#e3272c');s.ring(.06,2,'#d8b36a',{foil:true});s.text('SPARK 330',.5,40,'#d8b36a',{foil:true});}},
+  cone:{c:'#111214',t:'#d8b36a',finish:'gloss'},
+  bumper:'#111214',grommet:'#111214',strings:{color:'#f6f6f2',r:.00035,stencil:'#121212',big:true},
+  grip:{type:'pu',c0:'#151517',line:'#3a3a3e',tape:'#d8b36a'},cap:{c:'#111214',logo:'#d8b36a'}},
+
+ {id:'airstream',ko:'에어스트림 200',model:'AIRSTREAM 200',tier:'LV.3 중급',type:'스피드',mat:'고탄성 카본',ref:'참고 이미지 1 (검정, 파랑 조각, 금색 글자, 바코드 스티커)',
+  concept:'빠른 드라이브·수비 전환용 스피드 라켓. 유광 검정 위에 파랑 조각이 바람처럼 흩어지고 글자는 금박. 출고 바코드 스티커가 붙은 새 제품 상태.',
+  spec:{weight:'4U (82 g)',balance:'이븐(살짝 헤드 라이트)',flex:'중간~단단함',tension:'최대 28 lbs',string:'0.68 mm',grip:'PU 오버그립',print:'4U G5 · SPEED · MAX 28 LBS'},
+  tech:[['고탄성 카본 24T','같은 무게에 더 단단함'],['에어로 박스 프레임','네모+유선형 단면으로 공기 저항 감소'],['다층 조각 그래픽','파랑 두 톤 + 금박 조각'],['출고 바코드 스티커','새 제품 손잡이 라벨']],
+  point:'검정 + 파랑 조각, 금박 글자, 손잡이 바코드 스티커',cmp:['#0b0c0f','#2f6fff'],
+  frame:{base:'#0b0c0f',finish:'gloss',art:g=>{const B='#1f5fe0',B2='#3f86ff';
+   g.shard(.05,26,B,{v0:.2,v1:.32,sk:9});g.shard(.12,18,B2,{v0:.13,v1:.25,sk:7});g.shard(.21,30,B,{v0:.24,v1:.4,sk:12});
+   g.shard(.45,22,B,{v0:.09,v1:.21,sk:8});g.shard(.51,34,B2,{v0:.2,v1:.34,sk:12});g.shard(.61,16,B,{v0:.29,v1:.42,sk:6});
+   g.shard(.69,26,B,{v0:.11,v1:.25,sk:10});g.shard(.8,20,B2,{v0:.2,v1:.32,sk:8});g.shard(.9,14,B,{v0:.15,v1:.29,sk:6});
+   g.shard(.3,8,'#d9b35b',{v0:.2,v1:.3,sk:4,foil:true});g.shard(.76,6,'#d9b35b',{v0:.26,v1:.36,sk:3,foil:true});
+   g.text('AIRSTREAM 200',.375,22,'#d9b35b',{foil:true,weight:900});g.text('SHUTTLE PARK',.955,13,'#d9b35b',{foil:true});}},
+  shaft:{stops:[[0,'#0d0e11'],[1,'#121317']],finish:'gloss',art:s=>{s.streak(.72,40,'#1f5fe0');s.streak(.5,18,'#3f86ff',{sk:8});s.ring(.97,1.5,'#d9b35b',{foil:true});s.text('AIRSTREAM 200',.6,34,'#d9b35b',{foil:true});s.text('HIGH MODULUS 24T',.26,20,'#8b8f98',{weight:600});}},
+  cone:{c:'#0d0e11',t:'#d9b35b',finish:'gloss',foil:true},
+  bumper:'#0b0c0f',grommet:'#0b0c0f',strings:{color:'#f6f6f2',r:.00034,stencil:'#1f5fe0'},
+  grip:{type:'pu',c0:'#121214',line:'#2a2c30',tape:'#121214'},cap:{c:'#111214',logo:'#c0c4ca'},sticker:true},
+
+ {id:'petal',ko:'페탈 5U',model:'PETAL 5U',tier:'LV.3 중급',type:'경량',mat:'고탄성 카본',ref:'참고 이미지 6 (흰색, 분홍 윗부분, 라일락 조각, 검정 그로밋)',
+  concept:'힘이 약해도 빨리 휘두를 수 있는 5U 초경량. 유광 흰색에 헤드 윗부분만 분홍, 라일락·노랑 조각. 흰 프레임에 검정 그로밋 구멍이 또렷합니다.',
+  spec:{weight:'5U (77 g)',balance:'헤드 라이트',flex:'부드러움',tension:'최대 26 lbs',string:'0.68 mm',grip:'흰 PU 오버그립',print:'5U G6 · HEAD LIGHT · MAX 26 LBS'},
+  tech:[['5U 초경량 카본','77 g, 빠른 스윙'],['부드러운 샤프트','적은 힘으로 휨이 생겨 공이 잘 나감'],['검정 그로밋','흰 프레임에 대비되는 그로밋']],
+  point:'흰 + 분홍 투톤, 라일락·노랑 조각, 검정 그로밋, 흰 손잡이',cmp:['#f6f5f2','#e58ab0'],
+  frame:{base:'#f6f5f2',finish:'gloss',art:g=>{
+   g.band(.58,1.01,'#f3b6cb',{sk0:-14,gloss:true});
+   g.chev(.24,5,'#b48ae6',{v0:.18,v1:.32});g.chev(.265,5,'#cfa8f0',{v0:.18,v1:.32});
+   g.shard(.36,26,'#b48ae6',{v0:.07,v1:.3,sk:10});g.shard(.44,18,'#cfa8f0',{v0:.2,v1:.43,sk:8});g.shard(.52,14,'#f5d870',{v0:.15,v1:.28,sk:6});
+   g.shard(.63,20,'#b48ae6',{v0:.06,v1:.2,sk:8});g.shard(.71,12,'#ffffff',{v0:.24,v1:.38,sk:6});g.shard(.9,10,'#b48ae6',{v0:.12,v1:.24,sk:5});
+   g.text('PETAL 5U',.14,28,'#8f66d0',{weight:900,italic:true});g.text('SHUTTLE PARK',.8,15,'#ffffff');}},
+  shaft:{stops:[[0,'#f2f1ee'],[1,'#ffffff']],finish:'gloss',art:s=>{s.streak(.86,30,'#f3b6cb');s.streak(.18,20,'#b48ae6',{sk:8});s.text('PETAL 5U',.55,40,'#b48ae6',{italic:true});}},
+  cone:{c:'#f2f1ee',t:'#b48ae6',finish:'gloss'},
+  bumper:'#f0a9c1',grommet:'#18181b',strings:{color:'#fbfbf8',r:.00034,stencil:'#2a3350'},
+  grip:{type:'pu',c0:'#f5f5f3',line:'#cfa8f0',tape:'#b48ae6'},cap:{c:'#f5f5f3',logo:'#b48ae6'}},
+
+ {id:'blaze',ko:'블레이즈 800',model:'BLAZE 800',tier:'LV.4 상급',type:'공격형',mat:'고탄성 카본 30T',ref:'참고 이미지 2 (빨강 위, 금색 옆, 검정 아래, 빨간 샤프트)',
+  concept:'풀 스매시용 상급 공격형. 헤드 위는 빨강, 3시 쪽은 금박 띠 위에 검정 조각, 아래는 검정. 샤프트 아래쪽이 빨강이고 3·9시 그로밋이 큽니다.',
+  spec:{weight:'4U (84 g)',balance:'헤드 헤비',flex:'단단함',tension:'최대 30 lbs',string:'0.66 mm',grip:'PU 오버그립',print:'4U G5 · HEAD HEAVY · MAX 30 LBS'},
+  tech:[['고탄성 카본 30T','강한 반발'],['파워 그로밋','3·9시 그로밋 구멍을 크게(눈으로 보임)'],['금박 띠 도장','실제 금속 반사가 나는 금박'],['투톤 샤프트','빨강·검정 2색 샤프트']],
+  point:'빨강·금박·검정 3단 프레임, 빨강/검정 샤프트, 큰 파워 그로밋',cmp:['#131315','#d0161c'],power:true,
+  frame:{base:'#131315',finish:'gloss',art:g=>{
+   g.band(.3,.64,'#caa24a',{sk0:12,sk1:-16,foil:true});g.band(.62,1.01,'#d0161c',{sk0:-16,gloss:true});
+   g.shard(.36,20,'#131315',{v0:.1,v1:.3,sk:9});g.shard(.46,26,'#131315',{v0:.22,v1:.42,sk:10});g.shard(.56,14,'#131315',{v0:.07,v1:.22,sk:6});
+   g.shard(.41,8,'#d0161c',{v0:.29,v1:.41,sk:5});g.shard(.08,18,'#d0161c',{v0:.18,v1:.32,sk:8});g.pin(.14,.3,.2,'#caa24a',.4,{foil:true});
+   g.shard(.7,16,'#131315',{v0:.08,v1:.2,sk:7});g.shard(.86,12,'#ff5a3a',{v0:.2,v1:.32,sk:5});
+   g.text('BLAZE 800',.2,30,'#caa24a',{foil:true,weight:900,italic:true});g.text('SHUTTLE PARK',.79,16,'#f3d17a',{foil:true});}},
+  shaft:{stops:[[0,'#d21d1f'],[.45,'#d21d1f'],[.55,'#151517'],[1,'#151517']],finish:'gloss',art:s=>{s.ring(.5,1.5,'#caa24a',{foil:true});s.streak(.28,25,'#caa24a',{foil:true});s.text('BLAZE 800',.76,36,'#caa24a',{foil:true,italic:true});s.text('30T CARBON',.2,22,'#ffd9a0',{weight:700});}},
+  cone:{c:'#cf1d1f',t:'#f0cf7a',finish:'gloss',foil:true},
+  bumper:'#131315',grommet:'#131315',strings:{color:'#f6f6f2',r:.00033,stencil:'#1b1b1d'},
+  grip:{type:'pu',c0:'#2a2b2f',line:'#55575d',tape:'#d21d1f'},cap:{c:'#d8344a',logo:'#ffffff'}},
+
+ {id:'mint',ko:'민트 가드 70',model:'MINT GUARD 70',tier:'LV.4 상급',type:'수비·컨트롤',mat:'고탄성 카본 30T',ref:'참고 이미지 5 (검정, 민트 그라데이션, 흰 손잡이)',
+  concept:'받아 내고 길게 넘기는 수비·컨트롤형. 유광 검정에 3시 쪽으로 민트가 번지고, 보라 핀스트라이프. 손잡이와 콘이 흰색입니다.',
+  spec:{weight:'4U (83 g)',balance:'헤드 라이트',flex:'중간',tension:'최대 29 lbs',string:'0.66 mm',grip:'흰 PU 오버그립',print:'4U G5 · HEAD LIGHT · MAX 29 LBS'},
+  tech:[['고탄성 카본 30T','정확한 컨트롤'],['그라데이션 다층 도장','검정에서 민트로 번지는 스프레이 도장'],['흰 손잡이 마감','흰 콘·흰 그립']],
+  point:'검정→민트 그라데이션, 보라 핀스트라이프, 흰 콘과 그립',cmp:['#0f1113','#5fe0c8'],
+  frame:{base:'#0f1113',finish:'gloss',art:g=>{
+   g.fade(.24,.44,'#5fe0c8');g.band(.44,.72,'#5fe0c8',{gloss:true});g.fade(.72,.82,'#5fe0c8',{rev:true});
+   g.shard(.5,20,'#0f1113',{v0:.06,v1:.2,sk:8});g.shard(.6,24,'#0f1113',{v0:.28,v1:.44,sk:10});g.shard(.55,8,'#ffffff',{v0:.3,v1:.4,sk:4});
+   g.pin(.12,.46,.175,'#8a6ad8',.4);g.pin(.66,.92,.325,'#8a6ad8',.4);
+   g.shard(.86,16,'#5fe0c8',{v0:.14,v1:.3,sk:7});g.shard(.93,10,'#9ef0de',{v0:.2,v1:.32,sk:5});
+   g.text('MINT GUARD 70',.15,24,'#5fe0c8',{weight:900});g.text('SHUTTLE PARK',.58,15,'#0f1113');}},
+  shaft:{stops:[[0,'#101214'],[1,'#15181b']],finish:'gloss',art:s=>{s.streak(.82,34,'#5fe0c8');s.ring(.06,1.5,'#8a6ad8');s.text('MINT GUARD 70',.5,32,'#5fe0c8');}},
+  cone:{c:'#f2f3f2',t:'#0f1113',finish:'gloss'},
+  bumper:'#0f1113',grommet:'#0f1113',strings:{color:'#f6f6f2',r:.00033,stencil:'#1d2a3a'},
+  grip:{type:'pu',c0:'#f3f4f3',line:'#5fe0c8',tape:'#0f1113'},cap:{c:'#f3f4f3',logo:'#3cc7ad'}},
+
+ {id:'nova',ko:'노바 프로 99',model:'NOVA PRO 99',tier:'LV.5 프로',type:'공격형',mat:'초고탄성 카본 40T',ref:'참고 이미지 7 (짙은 남색, 분홍·주황·라임 조각, 빨강 샤프트)',
+  concept:'대회용 프로 공격형. 짙은 남색 프레임에 분홍→주황 헤드 윗부분과 라임 조각이 겹겹이 들어가고, 샤프트는 빨강→주황 그라데이션. 프레임은 무광, 그래픽만 유광.',
+  spec:{weight:'3U (88 g)',balance:'헤드 헤비',flex:'아주 단단함',tension:'최대 31 lbs',string:'0.66 mm',grip:'PU 오버그립',print:'3U G5 · EXTRA STIFF · MAX 31 LBS'},
+  tech:[['초고탄성 카본 40T','가장 강한 반발'],['파워 그로밋','3·9시 큰 그로밋(눈으로 보임)'],['무광+유광 혼합 도장','바탕은 무광, 그래픽만 반들'],['그라데이션 샤프트','빨강→주황 샤프트']],
+  point:'남색 무광 + 유광 다색 조각, 그라데이션 샤프트, 금박 글자',cmp:['#1b2430','#ff4f8b'],power:true,
+  frame:{base:'#1b2430',finish:'matte',art:g=>{
+   g.band(.66,1.01,'#ff5a7a',{sk0:-18,gloss:true,grad:['#ff7a2a','#ff4f8b']});
+   g.shard(.74,18,'#1b2430',{v0:.06,v1:.2,sk:8});g.shard(.87,14,'#1b2430',{v0:.3,v1:.44,sk:6});
+   g.shard(.2,30,'#9cf05a',{v0:.3,v1:.38,sk:12,gloss:true});g.shard(.47,26,'#9cf05a',{v0:.11,v1:.19,sk:10,gloss:true});g.shard(.63,12,'#9cf05a',{v0:.26,v1:.34,sk:5,gloss:true});g.shard(.91,10,'#9cf05a',{v0:.16,v1:.24,sk:4,gloss:true});
+   g.shard(.09,22,'#ff4f8b',{v0:.15,v1:.29,sk:9,gloss:true});g.shard(.3,16,'#ff7a2a',{v0:.07,v1:.19,sk:7,gloss:true});g.shard(.37,28,'#ff4f8b',{v0:.22,v1:.43,sk:12,gloss:true});
+   g.shard(.56,6,'#e0c070',{v0:.18,v1:.3,sk:3,foil:true});
+   g.text('NOVA PRO 99',.575,22,'#e0c070',{foil:true,weight:900,italic:true});g.text('SHUTTLE PARK',.16,14,'#ffffff',{gloss:true});}},
+  shaft:{stops:[[0,'#e8331f'],[1,'#ff7a1a']],finish:'gloss',art:s=>{s.ring(.96,3,'#1b2430');s.streak(.2,18,'#9cf05a');s.text('NOVA PRO 99',.6,36,'#f1d27a',{foil:true,italic:true});s.text('40T ULTRA CARBON',.3,20,'#1b2430',{weight:700});}},
+  cone:{c:'#d92a1d',t:'#f1d27a',finish:'gloss',foil:true},
+  bumper:'#141a24',grommet:'#141a24',strings:{color:'#f6f6f2',r:.00033,stencil:'#1b2430'},
+  grip:{type:'pu',c0:'#141518',line:'#2c2e33',tape:'#e8331f'},cap:{c:'#141518',logo:'#ff7a2a'}},
+
+ {id:'carbon',ko:'카본 X 제로',model:'CARBON X ZERO',tier:'LV.5 플래그십',type:'투어·올라운드',mat:'3K 카본 결 노출 + 40T',ref:'플래그십 카본 결 노출 라켓',
+  concept:'도장을 빼고 3K 카본 결을 투명 코팅 아래로 그대로 보여 주는 최상급. 금박 핀스트라이프 두 줄과 금박 글자, 금 그로밋, 건메탈 금속 엔드캡.',
+  spec:{weight:'4U (83 g)',balance:'이븐',flex:'단단함',tension:'최대 32 lbs',string:'0.65 mm 검정',grip:'PU 오버그립',print:'4U G5 · TOUR · MAX 32 LBS'},
+  tech:[['3K 카본 결 노출','짠 카본 결이 투명 코팅 아래 보임'],['40T 보강층','가장 단단한 층으로 비틀림 억제'],['금 그로밋','금색 그로밋'],['금속 엔드캡','건메탈 금속 캡']],
+  point:'카본 결 노출 + 금박 핀스트라이프, 검정 줄에 금 스텐실',cmp:['#1b1c1f','#d6b25e'],
+  frame:{base:'#16171a',carbon:['#141518','#3a3c42'],finish:'gloss',art:g=>{
+   g.pin(.05,.95,.165,'#d6b25e',.35,{foil:true});g.pin(.05,.95,.335,'#d6b25e',.35,{foil:true});
+   g.chev(.49,4,'#d6b25e',{v0:.19,v1:.31,foil:true});g.chev(.505,4,'#d6b25e',{v0:.19,v1:.31,foil:true});
+   g.text('CARBON X ZERO',.3,22,'#d6b25e',{foil:true,weight:900});g.text('SHUTTLE PARK',.7,15,'#d6b25e',{foil:true});g.text('TOUR EDITION',.88,11,'#d6b25e',{foil:true,weight:700});}},
+  shaft:{stops:[[0,'#16171a'],[1,'#16171a']],carbon:['#141518','#3a3c42'],finish:'gloss',art:s=>{s.ring(.96,1.2,'#d6b25e',{foil:true});s.ring(.06,1.2,'#d6b25e',{foil:true});s.text('CARBON X ZERO',.55,32,'#d6b25e',{foil:true});}},
+  cone:{c:'#141518',t:'#d6b25e',finish:'gloss',foil:true},
+  bumper:'#0e0f11',grommet:'#c9a24e',strings:{color:'#1f1f22',r:.00032,stencil:'#d6b25e'},
+  grip:{type:'pu',c0:'#0f1012',line:'#d6b25e',tape:'#d6b25e'},cap:{c:'#4a4c52',logo:'#d6b25e',metal:true}},
+
+ {id:'aurora',ko:'오로라 시그니처',model:'AURORA SIGNATURE',tier:'한정판',type:'컬렉션',mat:'40T 카본 + 펄 코팅',ref:'한정판 컬렉터 에디션',
+  concept:'보는 각도마다 무지개빛이 도는 펄 화이트 한정판. 금박 핀스트라이프와 쉐브론, 은은한 오로라 조각, 일련번호 인쇄, 금색 금속 콘과 엔드캡.',
+  spec:{weight:'4U (83 g)',balance:'이븐',flex:'중간~단단함',tension:'최대 30 lbs',string:'0.66 mm 아이보리',grip:'흰 PU 오버그립',print:'LIMITED 0001 / 2026'},
+  tech:[['펄 이리데선스 코팅','각도에 따라 색이 도는 코팅'],['금박 장식','실제 금속처럼 반사'],['일련번호 인쇄','LIMITED 0001 / 2026'],['금속 콘·엔드캡','금색 금속 부품']],
+  point:'펄 화이트 + 금박, 오로라 조각, 금속 콘·엔드캡, 한정판 라벨',cmp:['#f3f1ec','#d4ae5a'],
+  frame:{base:'#f3f1ec',finish:'pearl',art:g=>{
+   for(const [f,l,c] of [[.3,30,'#cfe6ff'],[.38,24,'#f6d3ef'],[.62,28,'#e3d6ff'],[.7,18,'#cfe6ff'],[.84,16,'#f6d3ef']])g.shard(f,l,c,{alpha:.8,v0:.07,v1:.43,sk:10});
+   g.pin(.08,.96,.25,'#d4ae5a',.3,{foil:true});
+   for(const f of [.46,.475,.49])g.chev(f,3.5,'#d4ae5a',{v0:.2,v1:.3,foil:true});
+   g.text('AURORA',.19,30,'#c9a24e',{foil:true,serif:true,weight:700});g.text('SHUTTLE PARK',.56,15,'#c9a24e',{foil:true,serif:true,weight:700});g.text('LIMITED 0001 / 2026',.82,11,'#b08a3a',{foil:true,weight:700});}},
+  shaft:{stops:[[0,'#f1efe9'],[1,'#f7f5f0']],finish:'pearl',art:s=>{s.ring(.96,1.5,'#d4ae5a',{foil:true});s.ring(.06,1.5,'#d4ae5a',{foil:true});s.text('AURORA SIGNATURE',.55,30,'#c9a24e',{foil:true,serif:true,weight:700});}},
+  cone:{c:'#c9a24e',t:'#f7f5f0',finish:'goldmetal'},collar:{c:'#f3f1ec',finish:'pearl'},
+  bumper:'#e9e5dc',grommet:'#d4ae5a',strings:{color:'#f7f3e6',r:.00033,stencil:'#c9a24e'},
+  grip:{type:'pu',c0:'#f6f4ef',line:'#d4ae5a',tape:'#d4ae5a'},cap:{c:'#c9a24e',logo:'#ffffff',metal:true},sticker:'limited'},
+];
+
+// Frame cross-section. phi 0..2π: inner face (0) -> back -Z -> outer face (π, grommet groove) -> front +Z -> inner.
+// w can follow the length (f = 0 at the throat .. 1 at the top).
+function profFn(P,wAt=null){return (phi,f=1)=>{const th=phi-Math.PI,c=Math.cos(th),s=Math.sin(th),e=2/P.m,w=wAt?wAt(f):P.w;
+ let u=w/2*Math.sign(c)*Math.abs(c)**e;const d=lerp(P.dIn,P.dOut,clamp(u/w+.5)),v=d/2*Math.sign(s)*Math.abs(s)**e;
+ if(c>0&&P.g){const k=Math.max(0,1-(Math.abs(v)/(P.g/2))**6);u-=P.gd*k*c**8;}
+ return [u,v];};}
+const smooth01=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+const armW=f=>lerp(W_THROAT,PROF.w,smooth01(0,.16,f));
+// Sweep a cross-section along a polyline in the XY plane. The outward side is to the right of the travel direction,
+// so every path runs counter-clockwise around the head. uv.x = along (optionally reversed), uv.y = around.
+function sweepGeo(pts,closed,prof,P=40,flipU=false,fr=null){
+ const n=pts.length,R=closed?n+1:n,Ls=[0];for(let r=1;r<R;r++)Ls.push(Ls[r-1]+pts[r%n].distanceTo(pts[(r-1)%n]));
+ const tot=Ls[R-1]||1,pos=[],uv=[],idx=[],Tn=V(),N=V();
+ for(let r=0;r<R;r++){const i=r%n,pr=closed?pts[(i-1+n)%n]:pts[Math.max(0,i-1)],nx=closed?pts[(i+1)%n]:pts[Math.min(n-1,i+1)];
+  Tn.subVectors(nx,pr).normalize();N.set(Tn.y,-Tn.x,0);const f=fr?fr[i]:(flipU?1-Ls[r]/tot:Ls[r]/tot);
+  for(let k=0;k<=P;k++){const [u,v]=prof(k/P*TAU,f);const p=pts[i];pos.push(p.x+N.x*u,p.y+N.y*u,p.z+v);uv.push(flipU?1-Ls[r]/tot:Ls[r]/tot,k/P);}}
+ for(let r=0;r<R-1;r++)for(let k=0;k<P;k++){const a=r*(P+1)+k,b=a+P+1;idx.push(a,b,a+1,b,b+1,a+1);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.setIndex(idx);g.computeVertexNormals();return g;}
+
+// One-piece frame as in the photo: the right arm runs from the shaft junction up the right side of the head to the
+// top; the left arm is its mirror. The bridge closes the string bed just above the junction.
+const SHAPE=(()=>{
+ // outer edge of the right side, top -> junction, smoothed, then walked junction -> top (counter-clockwise)
+ // the photo's widths come in half-pixel steps: a Gaussian pass (narrower near the ends, where the curve turns fast)
+ // removes the pixel steps so the frame reads as one smooth moulded oval
+ const HWS=HW.map((_,i)=>{const r=Math.min(6,i,HW.length-1-i);let s=0,w=0;for(let k=-r;k<=r;k++){const g=Math.exp(-k*k/(2*(r/2+.01)**2));s+=HW[i+k]*g;w+=g;}return s/w;});
+ const raw=[V(0,HEAD_TOP,0)];for(let i=0;i<HW.length-5;i+=4)raw.push(V(HWS[i]*MPX,PXY(18+i),0));
+ for(let i=HW.length-5;i<HW.length;i++)raw.push(V(HWS[i]*MPX,PXY(18+i),0));raw.push(V(.0012,JUNCTION,0));
+ const outer=new THREE.CatmullRomCurve3(raw.reverse(),false,'centripetal').getSpacedPoints(260);
+ const cum=[0];for(let i=1;i<outer.length;i++)cum.push(cum[i-1]+outer[i].distanceTo(outer[i-1]));
+ const len=cum.at(-1),frac=cum.map(c=>c/len),T=V(),N=V();
+ const off=(k)=>outer.map((p,i)=>{const a=outer[Math.max(0,i-1)],b=outer[Math.min(outer.length-1,i+1)];T.subVectors(b,a).normalize();N.set(T.y,-T.x,0);
+  const q=p.clone().addScaledVector(N,-k*armW(frac[i]));q.x=Math.max(.0012,q.x);return q;});
+ const right=off(.5),innerR=off(1);right.at(-1).x=0;
+ const left=right.map(p=>V(-p.x,p.y,0)).reverse();   // top -> down the left side -> junction: counter-clockwise
+ // bridge: straight across between the arms' centre lines
+ const at=y=>{let best=right[0];for(const p of right)if(Math.abs(p.y-y)<Math.abs(best.y-y))best=p;return best.x;};
+ const bx=at(BRIDGE_Y),bridge=[];for(let i=0;i<=24;i++)bridge.push(V(lerp(-bx,bx,i/24),BRIDGE_Y,0));
+ // string bed: inside the arms above the bridge
+ const bedBottom=BRIDGE_Y+.0032,ir=innerR.filter(p=>p.y>bedBottom),inner=[...ir,...ir.map(p=>V(-p.x,p.y,0)).reverse()].map(p=>[p.x,p.y-BED]);
+ let perim=0;{const pf=profFn(PROF);let prev=null;for(let k=0;k<=64;k++){const q=pf(k/64*TAU);if(prev)perim+=Math.hypot(q[0]-prev[0],q[1]-prev[1]);prev=q;}}
+ const bridgeU=frac[outer.findIndex(p=>p.y>BRIDGE_Y)]||.03;
+ return {right,left,frac,len,join:bridgeU,bridge,inner,perim,bedTop:HEAD_TOP-PROF.w-BED,bedBot:bedBottom-BED};})();
+
+// ---------- Paint (canvas textures) ----------
+// Every painted part gets a colour map and an ORM map (G = roughness, B = metalness), so gold foil prints read
+// as real metal and glossy graphics shine on a matte frame.
+function canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];}
+const FONT=(px,serif,weight=800,italic=false)=>`${italic?'italic ':''}${weight} ${px}px ${serif?'Georgia,"Times New Roman",serif':'"Segoe UI","Arial Narrow",Arial,sans-serif'}`;
+let ANISO=4;
+function tex(c,srgb=true,wrapS=false){const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANISO;if(wrapS)t.wrapS=THREE.RepeatWrapping;return t;}
+function rand(seed){let s=seed>>>0||1;return()=>((s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909))>>>0)/4294967296;}
+function mixHex(a,b,t){return '#'+new THREE.Color(a).lerp(new THREE.Color(b),t).getHexString();}
+const hexA=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`;};
+const ORM=(r,m)=>`rgb(255,${Math.round(clamp(r)*255)},${Math.round(clamp(m)*255)})`;
+const FINISH={
+ gloss:{roughness:.22,metalness:.04,clearcoat:1,clearcoatRoughness:.04},
+ matte:{roughness:.62,metalness:.03,clearcoat:.5,clearcoatRoughness:.62},
+ metal:{roughness:.34,metalness:.7,clearcoat:1,clearcoatRoughness:.05},
+ chrome:{roughness:.1,metalness:.96,clearcoat:0,clearcoatRoughness:.1},
+ goldmetal:{roughness:.22,metalness:.95,clearcoat:.4,clearcoatRoughness:.08},
+ pearl:{roughness:.26,metalness:.12,clearcoat:1,clearcoatRoughness:.04,iridescence:.9,iridescenceIOR:1.45,iridescenceThicknessRange:[280,780]},
+};
+// gold/silver foil: a light band across the section so the print flashes as the racket turns
+const foilFill=(ctx,col,H)=>{const g=ctx.createLinearGradient(0,0,0,H),L=mixHex(col,'#ffffff',.45),Dk=mixHex(col,'#000000',.3);
+ [[0,Dk],[.16,L],[.3,col],[.5,Dk],[.7,col],[.84,L],[1,Dk]].forEach(([t,c])=>g.addColorStop(t,c));return g;};
+// 3K twill carbon (2 over 2 under): each tow shaded across its width, alternating roughness
+function weave(x,ox,W,H,ku,kv,c0,c1,size=2.2){const tu=size*ku,tv=size*kv;
+ for(let i=0;i*tu<W+tu;i++)for(let j=0;j*tv<H+tv;j++){const hz=((i+j)&3)<2,X=i*tu,Y=j*tv;
+  const g=hz?x.createLinearGradient(0,Y,0,Y+tv):x.createLinearGradient(X,0,X+tu,0);g.addColorStop(0,c0);g.addColorStop(.5,c1);g.addColorStop(1,c0);
+  x.fillStyle=g;x.fillRect(X,Y,tu+.6,tv+.6);ox.fillStyle=hz?ORM(.16,.05):ORM(.26,.05);ox.fillRect(X,Y,tu+.6,tv+.6);}}
+
+// Arm texture: u = from the shaft (0) up to the top of the head (1); rows: front +Z face ~0.25H, outer groove 0.5H,
+// back -Z face 0.75H, inner face at the edges. The left arm uses the same picture flipped in v (reads the same way).
+function paintFrame(D){
+ const F=D.frame,W=4096,H=256,[c,x]=canvas(W,H),[oc,ox]=canvas(W,H),fin=FINISH[F.finish];
+ const Lmm=SHAPE.len*1000,ku=W/Lmm,kv=H/(SHAPE.perim*1000),sx=ku/kv,mm=v=>v/Lmm;
+ x.fillStyle=F.base;x.fillRect(0,0,W,H);ox.fillStyle=ORM(fin.roughness,fin.metalness);ox.fillRect(0,0,W,H);
+ if(F.carbon)weave(x,ox,W,H,ku,kv,F.carbon[0],F.carbon[1]);
+ const orm=o=>o.foil?ORM(.16,1):o.gloss?ORM(.1,fin.metalness):o.metal!=null?ORM(o.rough??.3,o.metal):null;
+ const shape=(pts,col,o={})=>{for(const m of [0,1]){const p=new Path2D();pts.forEach(([f,v],i)=>{const X=f*W,Y=(m?1-v:v)*H;i?p.lineTo(X,Y):p.moveTo(X,Y);});p.closePath();
+  let fill=col;if(o.foil)fill=foilFill(x,col,H);else if(o.grad){const gr=x.createLinearGradient(pts[0][0]*W,0,pts[1][0]*W,0);gr.addColorStop(0,o.grad[0]);gr.addColorStop(1,o.grad[1]);fill=gr;}else if(o.fill)fill=o.fill;
+  x.globalAlpha=o.alpha??1;x.fillStyle=fill;x.fill(p);x.globalAlpha=1;const oo=orm(o);if(oo){ox.fillStyle=oo;ox.fill(p);}}};
+ const g={
+  band:(f0,f1,col,o={})=>{const a=mm(o.sk0||0),b=mm(o.sk1||0),v0=o.v0??0,v1=o.v1??.5;shape([[f0,v0],[f1,v0],[f1+b,v1],[f0+a,v1]],col,o);},
+  shard:(f,len,col,o={})=>{const v0=o.v0??.06,v1=o.v1??.44,s=mm(o.sk??8),L=mm(len);shape([[f,v1],[f+s,v0],[f+L,v0],[f+L-s,v1]],col,o);},
+  chev:(f,size,col,o={})=>{const v0=o.v0??.1,v1=o.v1??.4,vm=(v0+v1)/2,a=mm(size),t=mm(o.th??size*.5);shape([[f,v0],[f+t,v0],[f+t+a,vm],[f+t,v1],[f,v1],[f+a,vm]],col,o);},
+  pin:(f0,f1,v,col,w=.45,o={})=>{const h=w*kv/H/2;shape([[f0,v-h],[f1,v-h],[f1,v+h],[f0,v+h]],col,o);},
+  fade:(f0,f1,col,o={})=>{const gr=x.createLinearGradient(f0*W,0,f1*W,0);gr.addColorStop(0,hexA(col,o.rev?1:0));gr.addColorStop(1,hexA(col,o.rev?0:1));shape([[f0,0],[f1,0],[f1,.5],[f0,.5]],col,{...o,fill:gr});},
+  text:(str,f,px,col,o={})=>{for(const yc of [.25,.75])for(const [ctx,fill] of [[x,col],[ox,orm(o)]]){if(!fill)continue;
+   ctx.save();ctx.translate(W*f,H*yc);ctx.scale(sx,1);ctx.fillStyle=fill;ctx.font=FONT(px,o.serif,o.weight??800,o.italic);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,0,0);ctx.restore();}},
+ };
+ F.art?.(g,D);
+ // outer groove: a shaded channel, grommet heads every ~7.9 mm (bigger at 3/9 o'clock with power grommets),
+ // and the string running over the groove between each pair
+ const gy=H*.5,step=7.9*ku;
+ x.fillStyle='rgba(0,0,0,.22)';x.fillRect(0,gy-1.7*kv,W,3.4*kv);
+ for(let px=W*SHAPE.join+step*.5,i=0;px<W;px+=step,i++){const f=px/W,big=D.power&&f>.33&&f<.67?1.35:1,rx=1.15*ku*big,ry=1.45*kv*big;
+  x.fillStyle=D.grommet;x.beginPath();x.ellipse(px,gy,rx,ry,0,0,TAU);x.fill();ox.fillStyle=ORM(.38,0);ox.beginPath();ox.ellipse(px,gy,rx,ry,0,0,TAU);ox.fill();
+  x.fillStyle='rgba(0,0,0,.6)';x.beginPath();x.ellipse(px,gy,.42*ku*big,.55*kv*big,0,0,TAU);x.fill();
+  if(!NO_STRINGS&&i%2===0){x.fillStyle=D.strings.color;x.fillRect(px,gy-.36*kv,step,.72*kv);}}
+ return {map:tex(c),orm:tex(oc,false)};}
+
+// Shaft: u around (front +Z at u .5), canvas top = the head end. fy = 0 at the cone .. 1 at the throat.
+const SHAFT_BOT=CONE_TOP-.003,SHAFT_TOP=JUNCTION-.006,SHAFT_R=.0031;
+function paintShaft(D){
+ const S=D.shaft,W=256,H=2048,[c,x]=canvas(W,H),[oc,ox]=canvas(W,H),fin=FINISH[S.finish];
+ const Lmm=(SHAFT_TOP-SHAFT_BOT)*1000,ky=H/Lmm,kx=W/(TAU*SHAFT_R*1000),Y=fy=>(1-fy)*H;
+ const g0=x.createLinearGradient(0,H,0,0);for(const [t,col] of S.stops)g0.addColorStop(t,col);x.fillStyle=g0;x.fillRect(0,0,W,H);
+ ox.fillStyle=ORM(fin.roughness,fin.metalness);ox.fillRect(0,0,W,H);
+ if(S.carbon)weave(x,ox,W,H,kx,ky,S.carbon[0],S.carbon[1],1.6);
+ const orm=o=>o.foil?ORM(.16,1):o.gloss?ORM(.1,fin.metalness):null;
+ const fillP=(p,col,o)=>{x.fillStyle=o.foil?(()=>{const gr=x.createLinearGradient(0,0,W,0),L=mixHex(col,'#ffffff',.45);gr.addColorStop(0,col);gr.addColorStop(.42,L);gr.addColorStop(.5,col);gr.addColorStop(1,col);return gr;})():col;x.fill(p);const oo=orm(o);if(oo){ox.fillStyle=oo;ox.fill(p);}};
+ const s={
+  ring:(fy,h,col,o={})=>{const p=new Path2D();p.rect(0,Y(fy)-h*ky/2,W,h*ky);fillP(p,col,o);},
+  streak:(fy,len,col,o={})=>{const d=(o.sk??12)*ky,y0=Y(fy),y1=y0-len*ky;for(const cu of [0,.5,1]){const p=new Path2D(),a=(cu-.2)*W,b=(cu+.2)*W;p.moveTo(a,y0);p.lineTo(b,y0-d);p.lineTo(b,y1-d);p.lineTo(a,y1);p.closePath();fillP(p,col,o);}},
+  text:(str,fy,px,col,o={})=>{for(const [ctx,fill] of [[x,col],[ox,orm(o)]]){if(!fill)continue;ctx.save();ctx.translate(W*.5,Y(fy));ctx.rotate(-Math.PI/2);ctx.scale(ky/kx,1);
+   ctx.fillStyle=fill;ctx.font=FONT(px,o.serif,o.weight??800,o.italic);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(str,0,0);ctx.restore();}},
+ };
+ S.art?.(s,D);
+ return {map:tex(c),orm:tex(oc,false)};}
+// Cone (lathe: u around with +Z at u 0, canvas top = the narrow end). The picture is centred and shifted by half a turn.
+function paintCone(D){const C=D.cone,W=512,H=256,[c,x]=canvas(W,H);x.fillStyle=C.c;x.fillRect(0,0,W,H);
+ const sh=x.createLinearGradient(0,0,0,H);sh.addColorStop(0,'rgba(255,255,255,.06)');sh.addColorStop(1,'rgba(0,0,0,.08)');x.fillStyle=sh;x.fillRect(0,0,W,H);
+ x.save();x.translate(W*.5,H*.56);x.rotate(-Math.PI/2);x.scale(.62,1);x.fillStyle=C.t;x.font=FONT(30,false,900);x.textAlign='center';x.textBaseline='middle';x.fillText('SHUTTLE PARK',0,0);x.restore();
+ x.fillStyle=C.t;x.font=FONT(34,false,900,true);x.textAlign='center';x.textBaseline='middle';x.fillText('SP',W*.5+W*.25,H*.6);x.fillText('SP',W*.5-W*.25,H*.6);
+ const t=tex(c,true,true);t.offset.x=.5;return t;}
+// Overgrip wrapped in a spiral (PU: overlap edge + perforations, towel: fuzzy cotton, basic: plain ribbed PU).
+function paintGrip(D){
+ const W=512,H=1024,G=D.grip,[c,x]=canvas(W,H),[b,y]=canvas(W,H),turns=G.type==='towel'?6:7,r=rand(911);
+ x.fillStyle=G.c0;x.fillRect(0,0,W,H);y.fillStyle='#808080';y.fillRect(0,0,W,H);
+ const spiral=(ctx,k,off,col,lw)=>{ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.beginPath();for(let px=-4;px<=W+4;px+=8){const py=(k+px/W)*H/turns+off;ctx.lineTo(px,H-py);}ctx.stroke();};
+ if(G.type==='towel'){for(let i=0;i<26000;i++){const px=r()*W,py=r()*H,l=r()<.5;x.fillStyle=l?'rgba(255,255,255,.09)':'rgba(0,0,0,.1)';x.fillRect(px,py,2,2);y.fillStyle=l?'#a8a8a8':'#585858';y.fillRect(px,py,2,2);}
+  for(let k=-1;k<=turns+1;k++){spiral(x,k,0,'rgba(0,0,0,.28)',6);spiral(y,k,0,'#303030',14);}}
+ else for(let k=-1;k<=turns+1;k++){
+  spiral(x,k,0,'rgba(0,0,0,.35)',5);spiral(y,k,0,'#1e1e1e',G.type==='basic'?7:12);
+  spiral(x,k,12,mixHex(G.c0,'#ffffff',.16),3);spiral(y,k,12,'#c8c8c8',6);
+  if(G.type==='pu')for(let i=0;i<26;i++){const px=i/26*W,py=(k+px/W+.5)*H/turns;x.fillStyle='rgba(0,0,0,.22)';x.beginPath();x.arc(px,H-py,2.2,0,TAU);x.fill();y.fillStyle='#444';y.beginPath();y.arc(px,H-py,2.6,0,TAU);y.fill();}
+  x.globalAlpha=.9;spiral(x,k,20,G.line,3);x.globalAlpha=1;}
+ return [tex(c,true,true),tex(b,false,true)];}
+function paintCap(D){const [c,x]=canvas(256,256);x.fillStyle=D.cap.c;x.fillRect(0,0,256,256);
+ x.strokeStyle=D.cap.logo;x.lineWidth=6;x.beginPath();x.arc(128,128,96,0,TAU);x.stroke();x.lineWidth=2;x.beginPath();x.arc(128,128,84,0,TAU);x.stroke();
+ x.fillStyle=D.cap.logo;x.font=FONT(92,false,900,true);x.textAlign='center';x.textBaseline='middle';x.fillText('SP',128,134);return tex(c);}
+function paintTape(D){const [c,x]=canvas(512,64);x.fillStyle=D.grip.tape;x.fillRect(0,0,512,64);x.fillStyle=mixHex(D.grip.tape,new THREE.Color(D.grip.tape).getHSL({}).l>.5?'#000000':'#ffffff',.6);x.font=FONT(28,false,800);x.textAlign='center';x.textBaseline='middle';
+ for(const u of [.25,.75])x.fillText('SHUTTLE PARK',512*u,34);return tex(c);}
+// Factory label on the handle (as on a new racket in the shop): model, barcode, QR, tension.
+function paintSticker(D){const W=150,H=640,[c,x]=canvas(W,H),r=rand(D.id.length*71+5),ltd=D.sticker==='limited';
+ x.fillStyle=ltd?'#fbf7ec':'#fbfbf8';x.fillRect(0,0,W,H);x.save();x.translate(W,0);x.rotate(Math.PI/2);   // now drawing on a 640 x 150 strip, left = top of the label
+ x.fillStyle='#16171a';x.textAlign='left';x.textBaseline='middle';
+ x.font=FONT(22,ltd,800);x.fillText('SHUTTLE PARK',14,28);x.font=FONT(17,false,700);x.fillText(D.model,14,56);
+ x.font=FONT(13,false,600);x.fillText(`${D.spec.weight.split(' ')[0]} · ${D.spec.tension.replace('최대 ','MAX ')}`,14,82);
+ x.font=FONT(11,false,700);x.fillText(ltd?'LIMITED EDITION 0001':'MADE FOR SHUTTLE PARK',14,106);x.font=FONT(10,false,600);x.fillText(D.spec.print,14,126);
+ let xx=230;while(xx<450){const w=1+Math.floor(r()*4);x.fillRect(xx,16,w,96);xx+=w+1+Math.floor(r()*3);}
+ x.font=FONT(12,false,600);x.textAlign='center';x.fillText('8 809 '+String(Math.floor(r()*1e6)).padStart(6,'0')+' '+String(Math.floor(r()*1e3)).padStart(3,'0'),340,126);
+ const q=5,qx=478,qy=22;for(let i=0;i<21;i++)for(let j=0;j<21;j++){const ci=i<7?i:20-i,cj=j<7?j:20-j,inF=(i<7||i>13)&&(j<7||j>13)&&!(i>13&&j>13);
+  const on=inF?Math.max(Math.abs(ci-3),Math.abs(cj-3))!==2:r()<.48;if(on)x.fillRect(qx+i*q,qy+j*q,q,q);}
+ x.restore();return tex(c);}
+// Stencil on the strings only (as painted on a real racket): a bold italic SP mark, sampled per string segment.
+const STENCIL=(()=>{const [c,x]=canvas(256,256);x.fillStyle='#000';x.font=FONT(190,false,900,true);x.textAlign='center';x.textBaseline='middle';x.fillText('SP',128,136);
+ const d=x.getImageData(0,0,256,256).data;return (u,v)=>{const px=Math.round(u),py=Math.round(v);if(px<0||py<0||px>255||py>255)return false;return d[(py*256+px)*4+3]>110;};})();
+
+// ---------- Materials ----------
+const phys=o=>new THREE.MeshPhysicalMaterial(o);
+const flipV=t=>{if(!t)return null;const c=t.clone();c.repeat.set(1,-1);c.offset.set(0,1);c.needsUpdate=true;return c;};
+function paintedMat(finish,p){const m=phys({...FINISH[finish],map:p.map,roughnessMap:p.orm,metalnessMap:p.orm,roughness:1,metalness:1,color:'#ffffff'});
+ if(finish==='matte'){m.clearcoatRoughnessMap=p.orm;m.clearcoatRoughness=1;m.clearcoat=.8;}return m;}
+// Octagonal prism along Y with flat faces: face k is centred at angle k·π/4 (from +X toward +Z), so one flat face
+// looks at the string side (+Z) as on a real handle; ch = how much of each corner is chamfered. apo(t), t = 0 bottom
+// .. 1 top, is the apothem (centre to face). u runs around by edge (flip = reads left to right from the front), v along.
+const HANDLE_APO=.0118,FRONT_U=1-4.5/16;
+function octPrism(y0,y1,rows,apo,o={}){const ch=o.ch??.12,e0=o.e0??0,e1=o.e1??16,ta=Math.tan(Math.PI/8),pos=[],uv=[],idx=[];
+ const ring=A=>{const P=[];for(let k=0;k<8;k++){const th=k*Math.PI/4,c=Math.cos(th),s=Math.sin(th),w=A*ta*(1-ch);P.push([A*c+w*s,A*s-w*c],[A*c-w*s,A*s+w*c]);}return P;};
+ for(let e=e0;e<e1;e++){const base=pos.length/3;
+  for(let r=0;r<=rows;r++){const t=r/rows,y=lerp(y0,y1,t),P=ring(apo(t)),a=P[e%16],b=P[(e+1)%16];
+   for(const [q,k] of [[a,0],[b,1]]){pos.push(q[0],y,q[1]);const u=(e-e0+k)/(e1-e0);uv.push(o.flip?1-u:u,t);}}
+  for(let r=0;r<rows;r++){const i=base+r*2;idx.push(i,i+2,i+1,i+1,i+2,i+3);}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const n=g.attributes.normal;if(n.getX(0)*pos[0]+n.getZ(0)*pos[2]<0){for(let i=0;i<idx.length;i+=3)[idx[i+1],idx[i+2]]=[idx[i+2],idx[i+1]];g.setIndex(idx);g.computeVertexNormals();}
+ return g;}
+// clear handle print: model name and AIR CORE running up the front face
+function paintHandle(D){const W=512,H=1024,[c,x]=canvas(W,H);x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
+ // the corner chamfers print a shade darker so the eight faces read clearly, as on the moulded reference handle
+ for(let e=1;e<16;e+=2){x.fillStyle='rgba(40,44,52,.2)';x.fillRect(W*(1-(e+1)/16),0,W/16,H);}
+ for(const u of [FRONT_U,FRONT_U-.5]){x.save();x.translate(W*u,H*.55);x.rotate(-Math.PI/2);x.scale(.55,1);x.fillStyle='rgba(60,64,72,.75)';x.textAlign='center';x.textBaseline='middle';
+  x.font=FONT(30,false,900,true);x.fillText('SP AIR CORE',0,0);x.font=FONT(18,false,700);x.fillText(D.model,0,30);x.restore();}
+ return tex(c,true,true);}
+
+// ---------- Build one racket (fixed shape, design D) ----------
+function buildRacket(D){
+ const root=new THREE.Group(),F=D.frame;
+ const prof=profFn(PROF,armW),paint=paintFrame(D),armMat=paintedMat(F.finish,paint);
+ const armMatL=armMat.clone(),pl={map:flipV(paint.map),orm:flipV(paint.orm)};armMatL.map=pl.map;armMatL.roughnessMap=armMatL.metalnessMap=pl.orm;if(armMat.clearcoatRoughnessMap)armMatL.clearcoatRoughnessMap=pl.orm;
+ root.add(new THREE.Mesh(sweepGeo(SHAPE.right,false,prof,40,false,SHAPE.frac),armMat));
+ root.add(new THREE.Mesh(sweepGeo(SHAPE.left,false,prof,40,true,[...SHAPE.frac].reverse()),armMatL));
+ // bridge under the string bed, throat collar where the arms meet the shaft (a silver T joint on the entry racket)
+ const solid=phys({...FINISH[F.finish],color:F.base});
+ root.add(new THREE.Mesh(sweepGeo(SHAPE.bridge,false,profFn({w:.0052,dIn:.0068,dOut:.0068,m:4,g:0,gd:0}),24),solid));
+ const col=D.collar?phys({...FINISH[D.collar.finish],color:D.collar.c}):solid;
+ const collar=new THREE.Mesh(new THREE.CylinderGeometry(.0042,.0034,.016,28),col);collar.position.y=JUNCTION-.004;root.add(collar);
+ // bumper guard over the top of the head (raised strip on the outer face)
+ {const bp=phi=>{const th=phi-Math.PI,c=Math.cos(th),s=Math.sin(th);return [PROF.w/2+.0003+.001*Math.sign(c)*Math.abs(c)**.5,PROF.dOut*.44*Math.sign(s)*Math.abs(s)**.5];};
+  const from=SHAPE.frac.findIndex(f=>f>.84),bm=phys({color:D.bumper,roughness:.55,metalness:0,clearcoat:.2,clearcoatRoughness:.5});
+  root.add(new THREE.Mesh(sweepGeo(SHAPE.right.slice(from),false,bp,20),bm));
+  root.add(new THREE.Mesh(sweepGeo(SHAPE.left.slice(0,SHAPE.left.length-from),false,bp,20),bm));}
+ // long thin shaft and a long cone into the handle (as in the photo)
+ const sp=paintShaft(D),shaft=new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_R-.0001,SHAFT_R+.0001,SHAFT_TOP-SHAFT_BOT,32,1,false,Math.PI),paintedMat(D.shaft.finish,sp));
+ shaft.position.y=(SHAFT_TOP+SHAFT_BOT)/2;root.add(shaft);
+ // ---- handle (user 12-16: octagonal like the reference handle; everything above the cone stays as it was) ----
+ // a see-through octagonal nylon handle with the shaft running on inside it, an octagonal cone into the shaft,
+ // an octagonal end cap; the overgrip, finishing tape and the factory label go on top when "오버그립 감기" is on
+ const A0=HANDLE_APO,apo=t=>A0+.0022*(1-smooth01(0,.14,t)),hb=BUTT+.009,hl=HANDLE_TOP-hb,apoAt=y=>apo((y-hb)/hl);
+ const coneG=octPrism(HANDLE_TOP,CONE_TOP,16,t=>lerp(A0+.0004,.003,1-(1-t)**2.2),{ch:.14,flip:true});
+ const coneT=paintCone(D);coneT.offset.x=.5-FRONT_U;
+ const cf=FINISH[D.cone.finish],cone=new THREE.Mesh(coneG,phys({...cf,map:coneT,color:'#ffffff'}));root.add(cone);
+ // clear nylon tinted toward the design's grip colour (smoky on dark designs), clear enough to see the shaft inside
+ const tint=mixHex(D.grip.c0,'#ffffff',.62),deep=mixHex(D.grip.c0,'#ffffff',.25);
+ const handle=new THREE.Mesh(octPrism(hb,HANDLE_TOP,40,apo,{ch:.1,flip:true}),phys({color:tint,map:paintHandle(D),transmission:.9,thickness:.012,ior:1.46,roughness:.14,
+  attenuationColor:new THREE.Color(deep),attenuationDistance:.035,clearcoat:.8,clearcoatRoughness:.06,specularIntensity:1}));root.add(handle);
+ const core=new THREE.Mesh(new THREE.CylinderGeometry(SHAFT_R,SHAFT_R,HANDLE_TOP-(BUTT+.028),24),phys({...FINISH.gloss,color:D.shaft.stops[0][1]}));core.position.y=(HANDLE_TOP+BUTT+.028)/2;root.add(core);
+ if(WRAP){const [gt,gb]=paintGrip(D),towel=D.grip.type==='towel';
+  root.add(new THREE.Mesh(octPrism(hb,HANDLE_TOP-.012,40,t=>apoAt(lerp(hb,HANDLE_TOP-.012,t))+.0011,{ch:.4,flip:true}),phys({map:gt,bumpMap:gb,bumpScale:towel?2.4:1.6,roughness:towel?.95:.55,clearcoat:towel?0:.25,clearcoatRoughness:.5,sheen:towel?1:0,sheenRoughness:.8,sheenColor:new THREE.Color(D.grip.c0)})));
+  root.add(new THREE.Mesh(octPrism(HANDLE_TOP-.012,HANDLE_TOP,1,()=>A0+.0013,{ch:.4,flip:true}),phys({map:paintTape(D),roughness:.4,clearcoat:.6,clearcoatRoughness:.2})));}
+ if(D.sticker){const sh=.056,y0=BUTT+.03,off=WRAP?.00135:.00025;
+  root.add(new THREE.Mesh(octPrism(y0,y0+sh,1,t=>apoAt(lerp(y0,y0+sh,t))+off,{ch:WRAP?.4:.1,e0:3,e1:6,flip:true}),phys({map:paintSticker(D),roughness:.42,clearcoat:.6,clearcoatRoughness:.15})));}
+ {const capSide=phys({color:D.cap.c,roughness:D.cap.metal?.22:.3,metalness:D.cap.metal?.92:.05,clearcoat:1,clearcoatRoughness:.06});
+  root.add(new THREE.Mesh(octPrism(BUTT,hb,2,t=>.0143+.0004*t,{ch:.28}),capSide));
+  const lip=new THREE.Mesh(octPrism(hb-.0012,hb,1,()=>.01455,{ch:.28}),phys({color:mixHex(D.cap.c,'#ffffff',.35),roughness:.3,metalness:D.cap.metal?.9:.05,clearcoat:1}));root.add(lip);
+  const bot=new THREE.Mesh(new THREE.CircleGeometry(.0143/Math.cos(Math.PI/8)*.985,8,Math.PI/8),phys({map:paintCap(D),roughness:.3,metalness:D.cap.metal?.85:.05,clearcoat:1}));
+  bot.geometry.rotateX(Math.PI/2);bot.position.y=BUTT;root.add(bot);}
+ // string layout: 22 mains x 21 crosses inside the bed
+ const inner=SHAPE.inner,Bi=Math.max(...inner.map(p=>p[0]));
+ const span=(axis,val)=>{let lo=1e9,hi=-1e9;for(let i=0;i<inner.length;i++){const p=inner[i],q=inner[(i+1)%inner.length],a=axis?p[1]:p[0],b=axis?q[1]:q[0];
+  if((a-val)*(b-val)<=0&&a!==b){const t=(val-a)/(b-a),o=axis?p[0]+t*(q[0]-p[0]):p[1]+t*(q[1]-p[1]);lo=Math.min(lo,o);hi=Math.max(hi,o);}}return [lo,hi];};
+ const M=22,C=21,mains=[],crosses=[];
+ for(let i=0;i<M;i++){const xv=(i-(M-1)/2)*(2*Bi-.012)/(M-1);mains.push([xv,...span(0,xv)]);}
+ for(let j=0;j<C;j++){const yv=lerp(SHAPE.bedBot+.007,SHAPE.bedTop-.008,j/(C-1));crosses.push([yv,...span(1,yv)]);}
+ const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y1=V(0,1,0),dir=V(),mid=V(),scl=V();
+ // grommets: the plastic tubes that stick out of the inner edge of the frame where every string enters it (the "teeth"
+ // seen on an unstrung racket); bigger at 3/9 o'clock with power grommets
+ {const ends=[];mains.forEach(([xv,a,b])=>ends.push([xv,a,0,-1],[xv,b,0,1]));crosses.forEach(([yv,a,b])=>ends.push([a,yv,-1,0],[b,yv,1,0]));
+  const gm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.00105,.0012,.0042,12,1,false),phys({color:D.grommet,roughness:.4,clearcoat:.5,clearcoatRoughness:.25}),ends.length);
+  ends.forEach(([ex,ey,dx,dy],i)=>{const big=D.power&&dx!==0&&Math.abs(ey)<.06?1.3:1;dir.set(dx,dy,0);q.setFromUnitVectors(Y1,dir);
+   m4.compose(mid.set(ex+dx*.0006,BED+ey+dy*.0006,0),q,scl.set(big,1,big*1.15));gm.setMatrixAt(i,m4);});
+  gm.instanceMatrix.needsUpdate=true;root.add(gm);}
+ // strings, split into segments so the stencil only paints the strings; mains and crosses weave over/under a little
+ if(!NO_STRINGS){const R=D.strings.r,K=24,segs=[],zo=R*.7;
+  for(const [xv,a,b] of mains)for(let k=0;k<K;k++)segs.push([xv,lerp(a,b,k/K),xv,lerp(a,b,(k+1)/K),zo]);
+  for(const [yv,a,b] of crosses)for(let k=0;k<K;k++)segs.push([lerp(a,b,k/K),yv,lerp(a,b,(k+1)/K),yv,-zo]);
+  const im=new THREE.InstancedMesh(new THREE.CylinderGeometry(R,R,1,6,1,true),phys({color:'#ffffff',roughness:.36,clearcoat:.35,clearcoatRoughness:.3,sheen:.4,sheenRoughness:.5}),segs.length);
+  const A0=V(),B0=V(),base=new THREE.Color(D.strings.color),st=new THREE.Color(D.strings.stencil||D.strings.color),S=128/(Bi*(D.strings.big?.92:.78));
+  segs.forEach((s,i)=>{A0.set(s[0],BED+s[1],s[4]);B0.set(s[2],BED+s[3],s[4]);mid.addVectors(A0,B0).multiplyScalar(.5);dir.subVectors(B0,A0);const L=dir.length();dir.normalize();
+   q.setFromUnitVectors(Y1,dir);scl.set(1,L*1.02,1);m4.compose(mid,q,scl);im.setMatrixAt(i,m4);
+   const mx=(s[0]+s[2])/2,my=(s[1]+s[3])/2,on=D.strings.stencil&&STENCIL(128+mx*S,128-(my+.004)*S);im.setColorAt(i,on?st:base);});
+  im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;root.add(im);}
+ root.traverse(n=>{if(n.isMesh)n.castShadow=true;});
+ root.userData={bed:BED};
+ return root;}
+function disposeTree(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();const ms=Array.isArray(n.material)?n.material:n.material?[n.material]:[];for(const m of ms){for(const k of ['map','bumpMap','roughnessMap','metalnessMap','clearcoatRoughnessMap'])m[k]?.dispose();m.dispose();}});}
+function triCount(o){let t=0;o.traverse(n=>{if(!n.geometry)return;const g=n.geometry,c=(g.index?g.index.count:g.attributes.position.count)/3;t+=c*(n.isInstancedMesh?n.count:1);});return Math.round(t);}
+
+// ---------- Studio (reflections without external files: a small lit room baked through PMREM) ----------
+function studioEnv(renderer,dark){
+ const s=new THREE.Scene(),room=new THREE.Mesh(new THREE.BoxGeometry(12,8,12),new THREE.MeshBasicMaterial({color:dark?'#2a2e34':'#9a9a96',side:THREE.BackSide}));room.position.y=2;s.add(room);
+ const panel=(w,h,pos,rot,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(1,1,1).multiplyScalar(k),side:THREE.DoubleSide}));m.position.copy(pos);m.rotation.set(...rot);s.add(m);};
+ panel(5,3,V(0,5.8,0),[Math.PI/2,0,0],dark?4:3);panel(1.2,5,V(-5.8,2,1),[0,Math.PI/2,0],dark?5:4);panel(1.2,5,V(5.8,2,-1),[0,-Math.PI/2,0],dark?3:2.5);
+ panel(4,1,V(0,.6,5.8),[0,Math.PI,0],dark?1.5:2);panel(2,2,V(2.5,3,-5.8),[0,0,0],dark?2:1.5);
+ const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.035).texture;pm.dispose();return t;}
+const CENTER=(BUTT+HEAD_TOP)/2;let NO_STRINGS=false,WRAP=false;
+// soft product-photo shadow on a backdrop just behind the racket
+function stageScene(renderer,dark){
+ const sc=new THREE.Scene();sc.environment=studioEnv(renderer,dark);sc.environmentIntensity=dark?.85:1;
+ const key=new THREE.DirectionalLight('#ffffff',dark?1.6:1.2);key.position.set(-.3,CENTER+.62,1.45);key.target.position.set(0,CENTER,0);sc.add(key,key.target);
+ key.castShadow=true;Object.assign(key.shadow.camera,{left:-.5,right:.5,top:.55,bottom:-.55,near:.3,far:3.5});key.shadow.camera.updateProjectionMatrix();
+ key.shadow.mapSize.set(2048,2048);key.shadow.radius=9;key.shadow.blurSamples=20;key.shadow.bias=-.0004;
+ const rim=new THREE.DirectionalLight(dark?'#bcd3ff':'#ffffff',dark?1.4:.6);rim.position.set(1.6,1,-1.5);sc.add(rim);
+ const catcher=new THREE.Mesh(new THREE.PlaneGeometry(2.6,2.6),new THREE.ShadowMaterial({opacity:dark?.38:.16}));catcher.position.set(0,CENTER,-.028);catcher.receiveShadow=true;sc.add(catcher);sc.userData.catcher=catcher;
+ return sc;}
+function makeRenderer(canvasEl){const r=new THREE.WebGLRenderer({canvas:canvasEl,antialias:true,alpha:true,preserveDrawingBuffer:!canvasEl.isConnected});
+ r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.0;r.outputColorSpace=THREE.SRGBColorSpace;r.setClearColor(0x000000,0);
+ r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;ANISO=Math.min(8,r.capabilities.getMaxAnisotropy());return r;}
+
+// ---------- Cards ----------
+const grid=document.getElementById('grid'),cards=[];
+DESIGNS.forEach((D,i)=>{const b=document.createElement('button');b.className='card';b.type='button';b.setAttribute('aria-label',`${i+1}번 ${D.ko} 보기`);
+ b.innerHTML=`<canvas width="360" height="480"></canvas><div class="nm"><span class="no">${String(i+1).padStart(2,'0')}</span>${D.ko}</div><div class="chips"><span class="chip k">${D.tier}</span><span class="chip">${D.type}</span><span class="chip">${D.mat}</span></div>`;
+ b.addEventListener('click',()=>select(i));grid.appendChild(b);cards.push(b);});
+// thumbnails: rendered at twice the size and scaled down, so the thin strings do not shimmer
+async function drawThumbs(){
+ const off=document.createElement('canvas');off.width=720;off.height=960;const r=makeRenderer(off);r.setSize(720,960,false);
+ const sc=stageScene(r,false),cam=new THREE.PerspectiveCamera(26,3/4,.05,20);cam.position.set(0,CENTER,1.6);cam.lookAt(0,CENTER,0);
+ for(let i=0;i<DESIGNS.length;i++){
+  const g=buildRacket(DESIGNS[i]);g.rotation.set(0,-.12,0);sc.add(g);r.render(sc,cam);
+  const ctx=cards[i].querySelector('canvas').getContext('2d');ctx.clearRect(0,0,360,480);ctx.imageSmoothingQuality='high';ctx.drawImage(off,0,0,360,480);sc.remove(g);disposeTree(g);
+  await new Promise(res=>setTimeout(res,0));}
+ r.dispose();document.getElementById('busy').hidden=true;}
+
+// ---------- Detail view ----------
+const view=document.getElementById('view'),vr=makeRenderer(view);
+let sceneL=stageScene(vr,false),sceneD=null,cur=-1,obj=null,cmpObj=null,needs=true;
+const cam=new THREE.PerspectiveCamera(26,3/4,.01,60),orb={target:V(0,CENTER,0),dist:1.6,yaw:0,pitch:0,scale:1};
+const PRESETS=[['제품 사진',{target:[0,CENTER,0],dist:1.6,yaw:0,pitch:0,scale:1}],['비스듬히',{target:[0,CENTER,0],dist:1.6,yaw:-.5,pitch:.06,scale:1}],
+ ['헤드 정면',{target:[0,BED,0],dist:.62,yaw:0,pitch:0,scale:1}],['프레임 그래픽',{target:[.085,BED-.01,0],dist:.24,yaw:-.25,pitch:.05,scale:1}],
+ ['그로밋',{target:[.088,BED+.01,0],dist:.12,yaw:-.12,pitch:.04,scale:1}],['옆면 홈',{target:[.097,BED,0],dist:.15,yaw:1.25,pitch:.1,scale:1}],
+ ['범퍼',{target:[0,BED+.105,0],dist:.17,yaw:-.3,pitch:.75,scale:1}],['목·샤프트',{target:[0,(JUNCTION+CONE_TOP)/2+.02,0],dist:.3,yaw:-.3,pitch:.05,scale:1}],
+ ['손잡이',{target:[0,BUTT+.08,0],dist:.3,yaw:-.35,pitch:-.12,scale:1}],['손잡이 끝(8각)',{target:[0,BUTT+.01,0],dist:.13,yaw:-.3,pitch:-.95,scale:1}],['경기 크기',{target:[0,CENTER*1.9,0],dist:10.4,yaw:-.42,pitch:.05,scale:1.9}]];
+const presetBar=document.getElementById('presets'),presetBtns=[];
+const spin=document.getElementById('spin'),cmp=document.getElementById('cmp'),dark=document.getElementById('dark'),shadow=document.getElementById('shadow');
+PRESETS.forEach(([name],i)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed',i===0);b.onclick=()=>applyPreset(i);presetBar.appendChild(b);presetBtns.push(b);});
+function applyPreset(i){const p=PRESETS[i][1];orb.target.set(...p.target);orb.dist=p.dist;orb.yaw=p.yaw;orb.pitch=p.pitch;orb.scale=p.scale;presetBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ for(const o of [obj,cmpObj])if(o)o.scale.setScalar(p.scale);if(cmpObj)cmpObj.position.x=.3*p.scale;if(i>1&&i!==PRESETS.length-1)spin.checked=false;placeObjects();}
+function scene(){return dark.checked?(sceneD??=stageScene(vr,true)):sceneL;}
+function detach(){for(const s of [sceneL,sceneD])if(s){if(obj)s.remove(obj);if(cmpObj)s.remove(cmpObj);}}
+function placeObjects(){detach();const sc=scene();if(obj)sc.add(obj);if(cmpObj&&cmp.checked)sc.add(cmpObj);view.classList.toggle('dark',dark.checked);
+ sc.userData.catcher.visible=shadow.checked&&orb.scale===1;needs=true;}
+function select(i){if(i===cur)return;cur=i;const D=DESIGNS[i];cards.forEach((c,j)=>c.setAttribute('aria-current',j===i));
+ detach();if(obj)disposeTree(obj);if(cmpObj)disposeTree(cmpObj);
+ obj=buildRacket(D);obj.scale.setScalar(orb.scale);
+ cmpObj=createRacketModel({frame:D.cmp[0],accent:D.cmp[1],grip:D.grip.c0});cmpObj.traverse(n=>{if(n.isMesh)n.castShadow=true;});cmpObj.scale.setScalar(orb.scale);cmpObj.position.x=.3*orb.scale;
+ placeObjects();
+ document.getElementById('dName').textContent=`${String(i+1).padStart(2,'0')} · ${D.ko} (${D.model})`;
+ document.getElementById('dTag').textContent=D.concept;
+ const P=D.spec,rows=[['등급·컨셉',`${D.tier} · ${D.type}`],['소재',D.mat],['무게·밸런스',`${P.weight} · ${P.balance} · 샤프트 ${P.flex}`],['줄',`${P.string} · ${P.tension}${D.strings.stencil?' · 줄 위 SP 스텐실':''}`],
+  ['손잡이',`8각 반투명 나일론 손잡이(SP AIR CORE, 안으로 샤프트가 길게 들어감) · 8각 콘 · ${D.cap.metal?'8각 금속 엔드캡':'8각 엔드캡'}${D.sticker?' · 출고 라벨':''} · 오버그립: ${P.grip}${WRAP?' (감은 상태)':' ("오버그립 감기"로 보기)'}`],['기술',`<ul>${D.tech.map(([a,b])=>`<li><b>${a}</b> — ${b}</li>`).join('')}</ul>`],
+  ['디자인 포인트',D.point],['참고',D.ref],['프레임 인쇄',`SHUTTLE PARK · ${D.model} · ${P.print}`],
+  ['게임 부담',`삼각형 약 ${triCount(obj).toLocaleString()}개 (지금 게임 라켓 ${triCount(cmpObj).toLocaleString()}개). 게임에 넣을 때는 줄을 텍스처로 바꾸는 등 가볍게 만들어야 합니다.`]];
+ document.getElementById('dList').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');needs=true;}
+const unstrung=document.getElementById('unstrung');unstrung.onchange=()=>{NO_STRINGS=unstrung.checked;const i=cur;cur=-1;select(i);};
+const wrap=document.getElementById('wrap');wrap.onchange=()=>{WRAP=wrap.checked;const i=cur;cur=-1;select(i);};
+cmp.onchange=placeObjects;dark.onchange=placeObjects;shadow.onchange=placeObjects;spin.onchange=()=>needs=true;
+// orbit: drag to turn, wheel or two-finger pinch to zoom
+const ptrs=new Map();let pinch0=0,dist0=0;
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);spin.checked=false;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=orb.dist;}});
+view.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId),dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===1){orb.yaw-=dx*.008;orb.pitch=clamp(orb.pitch+dy*.006,-1.4,1.4);}else if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];orb.dist=clamp(dist0*pinch0/Math.hypot(a[0]-b[0],a[1]-b[1]),.08,14);}needs=true;});
+for(const ev of ['pointerup','pointercancel'])view.addEventListener(ev,e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;});
+view.addEventListener('wheel',e=>{e.preventDefault();orb.dist=clamp(orb.dist*Math.exp(e.deltaY*.0012),.08,14);needs=true;},{passive:false});
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;
+ if(spin.checked){orb.yaw+=dt*.35;needs=true;}
+ const w=view.clientWidth,h=view.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+ if(view.width!==Math.round(w*dpr)||view.height!==Math.round(h*dpr)){vr.setPixelRatio(dpr);vr.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();needs=true;}
+ if(needs&&w>0){const t=orb.target.clone(),cp=Math.cos(orb.pitch);if(cmp.checked)t.x+=.15*orb.scale;cam.position.set(t.x+orb.dist*Math.sin(orb.yaw)*cp,t.y+orb.dist*Math.sin(orb.pitch),t.z+orb.dist*Math.cos(orb.yaw)*cp);cam.lookAt(t);
+  vr.render(scene(),cam);needs=false;}
+ requestAnimationFrame(frame);}
+select(0);requestAnimationFrame(frame);
+drawThumbs();
+</script>
+</body>
+</html>

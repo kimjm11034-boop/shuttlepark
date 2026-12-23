@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>셔틀파크 · 체형 2종 비교</title>
+<style>
+body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif);background:var(--background,#f6f6f3);color:var(--foreground,#18181b)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:19px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted-foreground,#6b6b72);font-size:13px;margin:0 0 14px;line-height:1.55}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:14px}
+.grp{display:flex;align-items:center;gap:6px}
+.lbl{font-size:12px;color:var(--muted-foreground,#6b6b72)}
+.seg{display:inline-flex;border:1px solid var(--border,#dcdcd8);border-radius:var(--radius,8px);overflow:hidden;background:var(--card,#fff)}
+.seg button{all:unset;cursor:pointer;padding:6px 11px;font-size:13px;color:var(--foreground,#18181b);line-height:1.2}
+.seg button+button{border-left:1px solid var(--border,#dcdcd8)}
+.seg button[aria-pressed=true]{background:var(--primary,#18181b);color:var(--primary-foreground,#fff)}
+.seg button:hover:not([aria-pressed=true]){background:var(--accent,#efefec);color:var(--accent-foreground,#18181b)}
+.seg button:focus-visible,.card:focus-visible{outline:2px solid var(--ring,#3b82f6);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.card{all:unset;box-sizing:border-box;display:block;cursor:pointer;background:var(--card,#fff);color:var(--card-foreground,#18181b);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:8px 8px 10px}
+.card[aria-current=true]{border-color:var(--ring,#3b82f6);box-shadow:0 0 0 1px var(--ring,#3b82f6)}
+.card canvas{display:block;width:100%;aspect-ratio:3/4}
+.nm{font-size:13.5px;font-weight:650;margin:6px 2px 4px;display:flex;gap:6px;align-items:baseline}
+.no{font-size:11px;color:var(--muted-foreground,#6b6b72);font-weight:500;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:0 2px}
+.chip{font-size:11px;padding:2px 6px;border-radius:999px;background:var(--muted,#f0f0ed);color:var(--muted-foreground,#5f5f66);font-variant-numeric:tabular-nums}
+.chip.k{background:var(--secondary,#e9eef9);color:var(--secondary-foreground,#29407a)}
+.detail{display:grid;grid-template-columns:minmax(240px,380px) 1fr;gap:18px;margin-top:16px;background:var(--card,#fff);color:var(--card-foreground,#18181b);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:14px}
+.detail canvas{display:block;width:100%;aspect-ratio:3/4;cursor:grab;touch-action:none}
+.detail canvas:active{cursor:grabbing}
+.detail h2{font-size:17px;margin:2px 0 4px}
+.tag{font-size:13px;color:var(--muted-foreground,#6b6b72);margin:0 0 12px;line-height:1.5}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:13px;line-height:1.55}
+.detail dt{color:var(--muted-foreground,#6b6b72);white-space:nowrap}
+.detail dd{margin:0}
+.hint{font-size:11.5px;color:var(--muted-foreground,#6b6b72);margin-top:6px}
+@media (max-width:640px){.detail{grid-template-columns:1fr}.detail canvas{max-width:360px;margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>체형 2종 비교 · 롱 리치(팔 2/3) vs 슬림 러너</h1>
+<p class="sub">체형을 먼저 정하기 위한 비교판입니다. <b>A</b>는 롱 리치에서 팔 길이만 3분의 2(0.74 → 0.49)로 줄인 버전이고, <b>B</b>는 슬림 러너 4등신입니다. 오른쪽 <b>참고</b> 카드는 줄이기 전 팔입니다. 색, 유니폼, 라켓(약 0.7)은 같고, 모든 카드가 같은 배율이라 키와 팔 길이를 바로 비교할 수 있습니다. 가로선은 모델 높이 0.5 단위(경기에서는 0.88배)이고, 오른쪽 눈금은 등신입니다. <b>스매시 타점</b> 자세에서 팔 길이 차이가 가장 잘 보입니다.</p>
+<div class="bar">
+ <div class="grp"><span class="lbl">시점</span><div class="seg" id="view">
+  <button data-v="front">정면</button><button data-v="q" aria-pressed="true">3/4</button><button data-v="side">측면</button><button data-v="back">후면</button><button data-v="spin">회전</button><button data-v="game">경기 시점</button></div></div>
+ <div class="grp"><span class="lbl">자세</span><div class="seg" id="pose">
+  <button data-p="stand" aria-pressed="true">서기</button><button data-p="ready">준비 자세</button><button data-p="smash">스매시 타점</button><button data-p="loop">반복</button></div></div>
+ <div class="grp"><span class="lbl">표시</span><div class="seg" id="look">
+  <button data-s="0" aria-pressed="true">기본</button><button data-s="1">실루엣</button></div></div>
+</div>
+<div class="grid" id="grid"></div>
+<section class="detail" id="detail">
+ <div><canvas id="big"></canvas><div class="hint">드래그하면 돌려 볼 수 있습니다.</div></div>
+ <div><h2 id="dName"></h2><p class="tag" id="dTag"></p><dl id="dList"></dl></div>
+</section>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const TAU=Math.PI*2, UP=new THREE.Vector3(0,1,0);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const lerp=(a,b,t)=>a+(b-a)*t, smooth=t=>t*t*(3-2*t);
+const se=(v,n)=>Math.sign(v)*Math.pow(Math.abs(v),2/n);   // superellipse: n=2 ellipse, larger n = rounded box
+
+// Same palette as game/assets/source/build_club_player.py; only the forms differ.
+const std=(hex,rough,double)=>new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:0,side:double?THREE.DoubleSide:THREE.FrontSide});
+const M={jersey:std('#3158b7',.62),trim:std('#fbfaf4',.57),shorts:std('#191e29',.73),skin:std('#efd0ad',.54),hair:std('#2b2420',.49,true),
+ shoe:std('#f5f4ec',.53),sole:std('#dddfd8',.68),eye:std('#261d1d',.21),frame:std('#2c3340',.4),grip:std('#e8e2d2',.7),
+ string:new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false})};
+const SIL=new THREE.MeshBasicMaterial({color:'#222',side:THREE.DoubleSide});
+const SIL_STRING=new THREE.MeshBasicMaterial({color:'#222',transparent:true,opacity:.18,side:THREE.DoubleSide,depthWrite:false});
+
+// Ring surface like the Blender build script: rings bottom to top, each maps an azimuth to xyz (front is -z).
+function surfaceGeo(rings,seg,bands,capB=true,capT=true){
+ const pos=[],byMat=new Map(),R=rings.length;
+ const push=(m,...t)=>{if(!byMat.has(m))byMat.set(m,[]);byMat.get(m).push(...t);};
+ for(const f of rings)for(let i=0;i<seg;i++)pos.push(...f(i/seg*TAU));
+ for(let r=0;r<R-1;r++){const m=bands?bands[Math.min(r,bands.length-1)]:0;
+  for(let i=0;i<seg;i++){const a=r*seg+i,b=r*seg+(i+1)%seg,c=(r+1)*seg+(i+1)%seg,d=(r+1)*seg+i;push(m,a,b,c,a,c,d);}}
+ const cap=(base,m,top)=>{let cx=0,cy=0,cz=0;for(let i=0;i<seg;i++){cx+=pos[(base+i)*3];cy+=pos[(base+i)*3+1];cz+=pos[(base+i)*3+2];}
+  const ci=pos.length/3;pos.push(cx/seg,cy/seg,cz/seg);
+  for(let i=0;i<seg;i++)top?push(m,ci,base+i,base+(i+1)%seg):push(m,ci,base+(i+1)%seg,base+i);};
+ if(capB)cap(0,bands?bands[0]:0,false);
+ if(capT)cap((R-1)*seg,bands?bands[bands.length-1]:0,true);
+ const geo=new THREE.BufferGeometry(),idx=[];let start=0;
+ for(const [m,arr] of [...byMat].sort((x,y)=>x[0]-y[0])){geo.addGroup(start,arr.length,m);for(const v of arr)idx.push(v);start+=arr.length;}
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();return geo;
+}
+const rowRing=([y,rx,rz,dip=0,shift=0],n)=>a=>{const s=Math.sin(a),c=Math.cos(a);return [rx*se(s,n),y-dip*c*c,rz*se(c,n)+shift];};
+const ballPt=(R,sy,n,phi,a)=>{const r=se(Math.sin(phi),n);return [R*r*se(Math.sin(a),n),R*sy*se(Math.cos(phi),n),R*r*se(Math.cos(a),n)];};
+function ballGeo(R,sy,n,seg=36,K=20){const rings=[];for(let k=0;k<=K;k++){const phi=Math.PI*(.985-.97*k/K);rings.push(a=>ballPt(R,sy,n,phi,a));}return surfaceGeo(rings,seg,null);}
+function hairGeo(R,sy,n){const Rh=R*1.045,rings=[],lim=a=>1.18+1.05*(1+Math.cos(a))/2;
+ for(let k=0;k<=16;k++){const t=1-.985*k/16;rings.push(a=>ballPt(Rh,sy,n,lim(a)*t,a));}return surfaceGeo(rings,48,null,false,true);}
+const tubeGeo=(rows,bands,n)=>surfaceGeo(rows.map(([t,r])=>rowRing([t,r,r],n)),24,bands);
+const SHOE=[[0,.091,.135,0,-.029],[.012,.122,.159,0,-.027],[.035,.132,.172,0,-.034],[.062,.133,.173,0,-.037],[.105,.120,.158,0,-.031],[.151,.099,.111,0,-.010],[.177,.069,.073,0,0]];
+const shoeGeo=(s,n)=>surfaceGeo(SHOE.map(r=>rowRing(r.map(v=>v*s),n)),32,[1,1,0,0,0,0]);
+
+// One racket for every concept, so its length works as a scale reference.
+const RACKET=(()=>{const g=new THREE.Group();
+ const grip=new THREE.Mesh(new THREE.CylinderGeometry(.016,.014,.2,14),M.grip);grip.position.y=.05;
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,.25,8),M.frame);shaft.position.y=.275;
+ const pts=new THREE.EllipseCurve(0,0,.1,.128).getPoints(48).slice(0,-1).map(p=>V(p.x,p.y,0));
+ const hoop=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),64,.008,8,true),M.frame);hoop.position.y=.528;
+ const sh=new THREE.Shape();sh.absellipse(0,0,.097,.125,0,TAU);
+ const strings=new THREE.Mesh(new THREE.ShapeGeometry(sh,32),M.string);strings.position.y=.528;
+ g.add(grip,shaft,hoop,strings);return g;})();
+
+const BASE={n:2,head:.32,sy:.98,neckK:.91,neckW:0,torsoH:.468,chest:.25,waist:.255,bulge:.012,depth:.66,hipW:.238,hipDrop:.128,
+ thigh:.175,shin:.17,legW:.13,shinW:.085,shoe:1,hand:.068,reach:.3,arms:false,armW:.05,eye:1,legs:true,bean:false,beanH:.72,gap:.13};
+
+const CONCEPTS=[
+ {id:'reach23',no:'A',name:'롱 리치 · 팔 2/3',scope:'B 팔 추가',
+  p:{head:.26,torsoH:.5,chest:.22,waist:.185,bulge:0,depth:.62,hipW:.2,hipDrop:.118,thigh:.27,shin:.27,legW:.1,shinW:.066,shoe:.95,hand:.072,arms:true,armW:.045,reach:.74*2/3},
+  tag:'롱 리치 체형에서 팔 길이(어깨에서 손까지)만 0.74에서 0.49로 줄였습니다. 머리, 몸통, 다리는 그대로입니다.',
+  good:'팔이 몸에 비해 과하지 않아 자연스럽고, 머리(반지름 0.26)가 커서 휴대폰에서도 얼굴과 코스튬이 잘 보입니다.',
+  care:'팔이 슬림 러너(0.56)보다 짧습니다. 높은 공이나 먼 공을 칠 때 팔 대신 몸과 발이 더 많이 움직여야 합니다.',
+  work:'팔 메시를 추가하고 어깨-팔꿈치-손을 연결합니다. 스윙 키프레임은 이 팔 길이에 맞춰 다시 잡습니다.'},
+ {id:'runner',no:'B',name:'슬림 러너 4등신',scope:'B 팔 추가',
+  p:{head:.22,sy:1.04,neckK:1.05,torsoH:.56,chest:.19,waist:.15,bulge:0,depth:.6,hipW:.165,hipDrop:.105,thigh:.33,shin:.33,legW:.082,shinW:.056,shoe:.85,hand:.05,reach:.56,arms:true,armW:.04,eye:.95},
+  tag:'가는 몸통, 긴 다리, 가는 팔을 가진 빠른 풋워크형입니다. 체형 시안 04와 같습니다.',
+  good:'코트를 오가는 움직임이 가장 시원하게 보이고, 몸이 좁아 콕을 덜 가립니다. 키가 커서 타점도 높습니다.',
+  care:'머리와 손이 작아 휴대폰에서는 코스튬과 라켓 쥔 손이 잘 보이지 않습니다. 지금 머리 코스튬은 0.7배로 줄여야 합니다.',
+  work:'팔 메시와 연결을 추가하고, 다리와 몸통 비율도 바꿉니다. 콕 가림 판정 높이도 다시 맞춥니다.'},
+ {id:'reach',no:'참고',name:'롱 리치 · 원래 팔',scope:'B 팔 추가',
+  p:{head:.26,torsoH:.5,chest:.22,waist:.185,bulge:0,depth:.62,hipW:.2,hipDrop:.118,thigh:.27,shin:.27,legW:.1,shinW:.066,shoe:.95,hand:.072,arms:true,armW:.045,reach:.74},
+  tag:'앞선 스윙 시안 45종에 쓴 원래 팔 길이(0.74)입니다. 줄인 팔과 비교하는 참고용입니다.',
+  good:'라켓이 닿는 범위가 몸으로 바로 보입니다.',
+  care:'팔이 몸통보다 길어 보여 과장된 인상을 줍니다.',
+  work:'참고용이라 적용 대상이 아닙니다.'},
+];
+
+const TS=[0,.1,.22,.36,.5,.62,.66,.69,.73,.76,.8,.87,.94,1];
+function torsoW(p,t){let w=lerp(p.waist,p.chest,smooth(t))+p.bulge*Math.sin(Math.PI*t);if(t>.8){const u=(t-.8)/.2;w*=Math.sqrt(1-u*u*.72);}return w;}
+const handGeos={};
+function buildFigure(c){
+ const p={...BASE,...c.p},n=p.n,root=new THREE.Group(),pelvis=new THREE.Group();root.add(pelvis);
+ const add=(geo,mat,parent=root)=>{const m=new THREE.Mesh(geo,mat);parent.add(m);return m;};
+ const f={c,p,root,pelvis,hands:[],arms:[],legs:[],feet:[]};
+ f.ankleY=.137*p.shoe;
+ let headY;
+ if(p.bean){
+  const bottom=.177*p.shoe+p.gap;f.pelvisY0=bottom+.2;
+  const H=p.beanH,R=p.head,hs=[0,.025,.07,.13,.2,.27,.28,.40,.43,.46,.49,H-.2,H-.19,H],rr=[.4,.72,.9,.97,1,1,1,1,1,1,1,1,1,1];
+  const bands=hs.slice(1).map((_,i)=>i<6?2:(i===7||i===9)?1:i>=11?3:0);
+  add(surfaceGeo(hs.map((h,i)=>rowRing([h-.2,R*rr[i],R*rr[i]],n)),40,bands),[M.jersey,M.trim,M.shorts,M.skin],pelvis);
+  headY=H-.2;f.shX=R*.97;f.shY=headY-.24;f.chestHalf=R;
+ }else{
+  const legL=p.thigh+p.shin;f.pelvisY0=f.ankleY+legL*.975+p.hipDrop;
+  add(surfaceGeo(TS.map(t=>{const w=torsoW(p,t);return rowRing([-.07+t*p.torsoH,w,w*p.depth],n);}),40,TS.slice(1).map((_,i)=>(i===6||i===8)?1:0)),[M.jersey,M.trim],pelvis);
+  const h=p.hipW,b=-(p.hipDrop+.076),dz=.68*p.depth/.66;
+  add(surfaceGeo([[b,.8*h],[b+.017,.96*h],[b+.077,h],[-.038,.98*h],[-.02,.92*h]].map(([y,r])=>rowRing([y,r,r*dz],n)),36,null),M.shorts,pelvis);
+  const top=p.torsoH-.07,cw=torsoW(p,1);
+  const collar=add(ballGeo(1,1,n,24,10),M.jersey,pelvis);collar.position.set(0,top-.012,0);collar.scale.set(cw*1.05,.045,cw*1.05*p.depth*1.15);
+  headY=top+p.head*p.sy*p.neckK;
+  const nw=p.neckW||p.head*.33,nl=Math.max(.02,headY-top);
+  const neck=add(new THREE.CylinderGeometry(nw,nw*1.08,nl+.04,20),M.skin,pelvis);neck.position.set(0,top+nl/2-.02,0);
+  f.shX=torsoW(p,.8)*.96;f.shY=-.07+.8*p.torsoH;f.chestHalf=Math.max(...TS.map(t=>torsoW(p,t)));
+  f.hipX=p.hipW*.567;
+ }
+ // Head: face, moulded hair, eyes (radius .32 on the current model, facing -z)
+ const head=new THREE.Group();head.position.set(0,headY,-.01);pelvis.add(head);f.head=head;f.headY=headY;
+ add(ballGeo(p.head,p.sy,n),M.skin,head);
+ add(hairGeo(p.head,p.sy,n),M.hair,head);
+ for(const side of [-1,1]){const a=Math.PI+side*.36,phi=Math.PI/2+(p.bean?-.05:.04);
+  const e=add(ballGeo(1,1,2,16,8),M.eye,head);e.position.set(...ballPt(p.head*.995,p.sy,n,phi,a));e.rotation.y=a;
+  e.scale.set(p.head*.092*p.eye,p.head*.125*p.eye,p.head*.05);}
+ // Hands (mittens), racket, shoes
+ const hg=handGeos[n]||(handGeos[n]=ballGeo(1,1,n,24,12));
+ for(let i=0;i<2;i++){const h=add(hg,M.skin);h.scale.set(p.hand,p.hand*1.03,p.hand*.95);f.hands.push(h);}
+ f.racket=RACKET.clone();root.add(f.racket);
+ const sg=shoeGeo(p.shoe,n);for(let i=0;i<2;i++)f.feet.push(add(sg,[M.shoe,M.sole]));
+ f.footX=(p.bean?p.head*.5:f.hipX)+.055+.045*p.shoe;
+ if(p.legs){
+  const sL=Math.min(1,.19/p.thigh),w=p.legW,s=p.shinW;
+  const thighRows=sL>=.97?[[0,1.04*w],[.12,1.08*w],[.55,1.04*w],[.85,.98*w],[1,.94*w]]:[[0,1.04*w],[.12,1.08*w],[sL,1.02*w],[sL+.005,.9*w],[.85,.84*w],[1,.78*w]];
+  const thighBands=sL>=.97?null:[0,0,0,1,1];
+  const tg=tubeGeo(thighRows,thighBands,n),shg=tubeGeo([[0,.85*s],[.12,s],[.45,.96*s],[.85,.8*s],[1,.76*s]],null,n);
+  for(let i=0;i<2;i++)f.legs.push([add(tg,thighBands?[M.shorts,M.skin]:M.shorts),add(shg,M.skin)]);
+ }
+ if(p.arms){const w=p.armW;
+  const ug=tubeGeo([[0,.75*w],[.07,1.15*w],[.3,1.12*w],[.32,.98*w],[.6,.95*w],[.94,.9*w],[1,.6*w]],[0,0,0,1,1,1],n);
+  const fg=tubeGeo([[0,.8*w],[.06,.94*w],[.4,.95*w],[.9,.78*w],[1,.55*w]],null,n);
+  for(let i=0;i<2;i++)f.arms.push([add(ug,[M.jersey,M.skin]),add(fg,M.skin)]);
+ }
+ // soft footprint, visible from the game camera
+ const shade=add(new THREE.CircleGeometry(1,40),new THREE.MeshBasicMaterial({color:'#0d2219',transparent:true,opacity:.28,depthWrite:false}));
+ shade.rotation.x=-Math.PI/2;shade.position.y=.003;shade.scale.set(Math.max(.3,f.chestHalf*1.4),Math.max(.24,f.chestHalf),1);shade.userData.keep=true;
+ root.traverse(o=>{if(o.isMesh&&!o.userData.keep)o.userData.orig=o.material;});
+ return f;
+}
+
+function joint(a,b,l1,l2,hint){const ax=V().subVectors(b,a);let d=ax.length();ax.divideScalar(d||1);d=Math.min(Math.max(d,1e-3),l1+l2-1e-4);
+ const x=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-x*x)),perp=hint.clone().addScaledVector(ax,-hint.dot(ax)).normalize();
+ return a.clone().addScaledVector(ax,x).addScaledVector(perp,h);}
+function place(m,a,b){const d=V().subVectors(b,a),L=d.length()||1e-4;m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d.divideScalar(L));m.scale.set(1,L,1);}
+
+const POSES={
+ stand:{top:2.07,crouch:.03,lean:.04,twist:0,lift:0,wide:1,fz:[0,.03],R:{d:[.38,-.65,-.6],f:.9},L:{d:[-.45,-.8,-.4],f:.85},rk:[.3,.8,.4]},
+ ready:{top:2.07,crouch:.17,lean:.24,twist:-.12,lift:0,wide:1.45,fz:[-.13,.13],R:{d:[.6,-.1,-.8],f:.85},L:{d:[-.6,-.05,-.8],f:.8},rk:[.3,.75,-.6]},
+ smash:{top:2.95,crouch:.03,lean:-.12,twist:.42,lift:.16,wide:1.05,fz:[-.15,.17],R:{d:[.12,.98,.1],f:1},L:{d:[-.3,.45,-.85],f:.9},rk:[-.05,1,.18]},
+};
+const mix=(a,b,k)=>typeof a==='number'?lerp(a,b,k):Array.isArray(a)?a.map((v,i)=>mix(v,b[i],k)):Object.fromEntries(Object.keys(a).map(key=>[key,mix(a[key],b[key],k)]));
+
+function applyPose(f,P){
+ const p=f.p,legL=p.legs?p.thigh+p.shin:.3;
+ f.pelvis.position.set(0,f.pelvisY0-P.crouch*legL+P.lift,0);
+ f.pelvis.rotation.set(-P.lean,P.twist,0,'YXZ');f.pelvis.updateMatrix();
+ const mtx=f.pelvis.matrix,q=f.pelvis.quaternion;
+ [-1,1].forEach((side,i)=>{
+  const S=V(side*f.shX,f.shY,0).applyMatrix4(mtx),h=side>0?P.R:P.L;
+  const H=S.clone().addScaledVector(V(...h.d).normalize().applyQuaternion(q),p.reach*h.f);
+  f.hands[i].position.copy(H);
+  if(p.arms){const E=joint(S,H,p.reach/2,p.reach/2,V(side*.55,-.5,.65).applyQuaternion(q));place(f.arms[i][0],S,E);place(f.arms[i][1],E,H);}
+  if(side>0){f.racket.position.copy(H);f.racket.quaternion.setFromUnitVectors(UP,V(...P.rk).normalize().applyQuaternion(q));}
+  const fx=side*f.footX*P.wide,fy=P.lift*.75,fz=P.fz[i];
+  f.feet[i].position.set(fx,fy,fz);f.feet[i].rotation.y=-side*.15+P.twist*.35;
+  if(p.legs){const Hp=V(side*f.hipX,-p.hipDrop,0).applyMatrix4(mtx),A=V(fx,fy+f.ankleY,fz+.02);
+   const K=joint(Hp,A,p.thigh,p.shin,V(side*.12,.05,-1));place(f.legs[i][0],Hp,K);place(f.legs[i][1],K,A);}
+ });
+ f.root.updateMatrixWorld(true);
+}
+
+// Scene
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0x8d917f,1.55));
+const key=new THREE.DirectionalLight(0xffffff,1.7);key.position.set(-2.2,4,-3.2);scene.add(key);
+const rim=new THREE.DirectionalLight(0xdfe8ff,.7);rim.position.set(2,2.6,3.4);scene.add(rim);
+const floor=new THREE.Group();scene.add(floor);
+{const mb=c=>new THREE.MeshBasicMaterial({color:c});
+ const g=new THREE.Mesh(new THREE.PlaneGeometry(9,12),new THREE.MeshLambertMaterial({color:'#2f7a59'}));g.rotation.x=-Math.PI/2;g.position.set(0,0,-2.5);floor.add(g);
+ const line=(w,d,x,z)=>{const l=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mb('#eef3ea'));l.rotation.x=-Math.PI/2;l.position.set(x,.002,z);floor.add(l);};
+ for(const x of [-3.05,-2.59,2.59,3.05])line(.04,8.2,x,-2.6);line(6.14,.04,0,1.5);line(6.14,.04,0,-2.72);line(.04,4.2,0,-.6);line(6.14,.04,0,.74);
+ const net=new THREE.Mesh(new THREE.PlaneGeometry(6.1,.76),new THREE.MeshBasicMaterial({color:'#e9efe9',transparent:true,opacity:.35,side:THREE.DoubleSide}));net.position.set(0,1.14,-4.7);floor.add(net);
+ const tape=new THREE.Mesh(new THREE.PlaneGeometry(6.1,.05),mb('#ffffff'));tape.position.set(0,1.52,-4.69);floor.add(tape);}
+
+const figs=CONCEPTS.map(buildFigure);
+figs.forEach(f=>{scene.add(f.root);applyPose(f,POSES.stand);
+ const box=new THREE.Box3();f.root.traverse(o=>{if(o.isMesh&&!o.userData.keep&&!f.racket.children.includes(o))box.expandByObject(o);});
+ f.height=box.max.y;f.headH=2.045*f.p.head*f.p.sy;f.ratio=f.height/f.headH;f.width=box.max.x-box.min.x;
+ f.span=2*(f.shX+f.p.reach+f.p.hand);applyPose(f,POSES.smash);f.smashTop=f.racket.localToWorld(new THREE.Vector3(0,.528,0)).y;applyPose(f,POSES.stand);});
+
+// Cameras
+const ortho=new THREE.OrthographicCamera(-1,1,1,-1,.1,40),persp=new THREE.PerspectiveCamera(40,.75,.1,60);
+const ui={view:'q',pose:'stand',sil:false,loop:false,sel:0,dragYaw:null};
+const YAW={front:0,q:.62,side:Math.PI/2,back:Math.PI};
+const BOTTOM=-.08;
+function cam(aspect,yaw,P){
+ if(ui.view==='game'){persp.aspect=aspect;persp.position.set(.45,2.55,4.1);persp.lookAt(0,.85,-1.3);persp.updateProjectionMatrix();return persp;}
+ const h=P.top-BOTTOM,w=h*aspect,cy=(P.top+BOTTOM)/2;
+ ortho.left=-w/2;ortho.right=w/2;ortho.top=h/2;ortho.bottom=-h/2;ortho.updateProjectionMatrix();
+ ortho.position.set(Math.sin(yaw)*10,cy,-Math.cos(yaw)*10);ortho.lookAt(0,cy,0);return ortho;
+}
+
+// Theme colours read from Orca tokens (resolved through a 2D canvas so oklch() works too)
+const probe=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+function tok(name,fb){const v=getComputedStyle(document.body).getPropertyValue(name).trim();return v||fb;}
+function rgb(css){probe.clearRect(0,0,1,1);probe.fillStyle='#000';probe.fillStyle=css;probe.fillRect(0,0,1,1);const d=probe.getImageData(0,0,1,1).data;return `rgb(${d[0]},${d[1]},${d[2]})`;}
+let colors={};
+function readTheme(){const next={fg:rgb(tok('--foreground','#18181b')),muted:rgb(tok('--muted-foreground','#6b6b72')),border:rgb(tok('--border','#e2e2de'))};
+ const changed=JSON.stringify(next)!==JSON.stringify(colors);colors=next;if(changed){SIL.color.set(colors.fg);SIL_STRING.color.set(colors.fg);}return changed;}
+
+function setSilhouette(on){figs.forEach(f=>f.root.traverse(o=>{if(!o.userData.orig)return;const s=o.userData.orig===M.string?SIL_STRING:SIL;o.material=on?(Array.isArray(o.userData.orig)?o.userData.orig.map(()=>s):s):o.userData.orig;}));}
+
+// Renderers: one offscreen for all cards, one for the detail view
+const mk=()=>{const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setClearColor(0,0);r.outputColorSpace=THREE.SRGBColorSpace;r.setPixelRatio(1);return r;};
+const cardR=mk(),bigR=mk();
+const grid=document.getElementById('grid'),cards=[];
+CONCEPTS.forEach((c,i)=>{const b=document.createElement('button');b.className='card';b.type='button';
+ const f=figs[i],arms=f.p.arms?'팔 있음':f.p.bean?'다리 없음':'손만 부유';
+ b.innerHTML=`<canvas></canvas><div class="nm"><span class="no">${c.no}</span>${c.name}</div>
+ <div class="chips"><span class="chip k">${f.ratio.toFixed(1)}등신</span><span class="chip">키 ${f.height.toFixed(2)}</span><span class="chip">팔 ${f.p.reach.toFixed(2)}</span><span class="chip">스매시 타점 ${f.smashTop.toFixed(2)}</span></div>`;
+ b.addEventListener('click',()=>select(i));grid.appendChild(b);cards.push({b,canvas:b.querySelector('canvas'),ctx:b.querySelector('canvas').getContext('2d')});});
+const big=document.getElementById('big'),bigCtx=big.getContext('2d');
+
+function select(i){ui.sel=i;ui.dragYaw=null;cards.forEach((c,k)=>c.b.setAttribute('aria-current',k===i));
+ const c=CONCEPTS[i],f=figs[i];document.getElementById('dName').textContent=`${c.no} · ${c.name}`;
+ document.getElementById('dTag').textContent=c.tag;
+ const rows=[['비율',`${f.ratio.toFixed(1)}등신 · 키 ${f.height.toFixed(2)} · 어깨 폭 ${(f.chestHalf*2).toFixed(2)} · 전체 폭 ${f.width.toFixed(2)}`],
+  ['팔',`어깨에서 손까지 ${f.p.reach.toFixed(2)} (키의 ${Math.round(f.p.reach/f.height*100)}%) · 양팔 벌린 폭 ${f.span.toFixed(2)} · 스매시 자세 라켓 중심 높이 ${f.smashTop.toFixed(2)}`],
+  ['구조',`${f.p.arms?'팔(위팔·아래팔) 연결':'팔 없이 손만 부유'} · ${f.p.legs?'허벅지·정강이 2관절':'다리 없이 신발만 부유'} · ${f.p.n>2?'둥근 사각 단면':'타원 단면'}`],
+  ['장점',c.good],['주의',c.care],['구현 범위',`${c.scope} — ${c.work}`]];
+ document.getElementById('dList').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');dirty=true;}
+
+let sizes={cw:0,ch:0,bw:0,bh:0};
+function resize(){const dpr=Math.min(devicePixelRatio||1,2);
+ const cw=Math.round(cards[0].canvas.clientWidth*dpr),ch=Math.round(cw*4/3),bw=Math.round(big.clientWidth*dpr),bh=Math.round(bw*4/3);
+ if(cw&&(cw!==sizes.cw)){cardR.setSize(cw,ch,false);cards.forEach(c=>{c.canvas.width=cw;c.canvas.height=ch;});}
+ if(bw&&(bw!==sizes.bw)){bigR.setSize(bw,bh,false);big.width=bw;big.height=bh;}
+ sizes={cw,ch,bw,bh};dirty=true;}
+new ResizeObserver(resize).observe(grid);new ResizeObserver(resize).observe(big);
+
+const headW=V();
+function pass(r,ctx,W,H,f,yaw,P,large){
+ if(!W)return;
+ figs.forEach(g=>g.root.visible=g===f);floor.visible=ui.view==='game';
+ f.root.scale.setScalar(ui.view==='game'?.88:1);
+ const c=cam(W/H,yaw,P);r.render(scene,c);
+ ctx.clearRect(0,0,W,H);
+ const fs=Math.round(W/(large?34:22)),toPx=y=>(P.top-y)/(P.top-BOTTOM)*H;
+ if(ui.view!=='game'){
+  ctx.lineWidth=Math.max(1,W/300);ctx.font=`${fs}px system-ui,sans-serif`;ctx.fillStyle=colors.muted;ctx.textBaseline='bottom';
+  ctx.strokeStyle=colors.border;ctx.setLineDash([W/70,W/90]);
+  for(let y=.5;y<P.top;y+=.5){const py=toPx(y);ctx.beginPath();ctx.moveTo(0,py);ctx.lineTo(W,py);ctx.stroke();ctx.fillText(y.toFixed(1),3,py-2);}
+  ctx.setLineDash([]);ctx.strokeStyle=colors.muted;const g=toPx(0);ctx.beginPath();ctx.moveTo(0,g);ctx.lineTo(W,g);ctx.stroke();
+ }
+ ctx.drawImage(r.domElement,0,0,W,H);
+ if(ui.view!=='game'){
+  // head-count ticks on the right: head top, then one head height at a time
+  f.head.getWorldPosition(headW);const top=headW.y+f.p.head*f.p.sy*1.045,hh=f.headH,x=W-fs*1.5;
+  ctx.strokeStyle=colors.fg;ctx.fillStyle=colors.fg;ctx.lineWidth=Math.max(1,W/220);ctx.textBaseline='middle';ctx.textAlign='center';
+  ctx.beginPath();ctx.moveTo(x,toPx(top));ctx.lineTo(x,toPx(Math.max(0,top-hh*Math.floor(top/hh+.001))));ctx.stroke();
+  for(let k=0;top-k*hh>-1e-3;k++){const py=toPx(top-k*hh);ctx.beginPath();ctx.moveTo(x-fs*.4,py);ctx.lineTo(x+fs*.4,py);ctx.stroke();
+   if(top-(k+1)*hh>-hh*.6&&k<12)ctx.fillText(String(k+1),x+fs*.95,toPx(top-(k+.5)*hh));}
+  ctx.textAlign='start';
+ }
+}
+
+// Pose state
+let P=POSES.stand,from=POSES.stand,to=POSES.stand,t0=0,dirty=true,loopNext=0,loopTo='smash';
+const DUR=420;
+function goPose(name,now){from=P;to=POSES[name];t0=now;}
+function step(now){
+ let moving=false;
+ if(ui.loop&&now>loopNext){goPose(loopTo,now);loopTo=loopTo==='smash'?'ready':'smash';loopNext=now+(loopTo==='ready'?1100:1300);}
+ const k=Math.min(1,(now-t0)/DUR);
+ if(k<1||P!==to){P=k<1?mix(from,to,smooth(k)):to;figs.forEach(f=>applyPose(f,P));moving=true;}
+ return moving;
+}
+
+let lastTheme=0;
+function frame(now){
+ requestAnimationFrame(frame);
+ if(now-lastTheme>1500){lastTheme=now;if(readTheme())dirty=true;}
+ const moving=step(now),spin=ui.view==='spin';
+ if(!dirty&&!moving&&!spin)return;dirty=false;
+ const yaw=spin?now*.0006:(YAW[ui.view]??0);
+ figs.forEach((f,i)=>pass(cardR,cards[i].ctx,sizes.cw,sizes.ch,f,yaw,P,false));
+ pass(bigR,bigCtx,sizes.bw,sizes.bh,figs[ui.sel],ui.dragYaw??yaw,P,true);
+}
+
+// Controls
+const press=(box,btn)=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===btn));
+document.getElementById('view').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ui.view=b.dataset.v;ui.dragYaw=null;press(e.currentTarget,b);dirty=true;});
+document.getElementById('pose').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);const now=performance.now();
+ if(b.dataset.p==='loop'){ui.loop=true;loopTo='ready';loopNext=0;}else{ui.loop=false;goPose(b.dataset.p,now);}});
+document.getElementById('look').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;press(e.currentTarget,b);ui.sil=b.dataset.s==='1';setSilhouette(ui.sil);dirty=true;});
+let drag=null;
+big.addEventListener('pointerdown',e=>{if(ui.view==='game')return;big.setPointerCapture(e.pointerId);drag={x:e.clientX,yaw:ui.dragYaw??(ui.view==='spin'?performance.now()*.0006:YAW[ui.view])};});
+big.addEventListener('pointermove',e=>{if(!drag)return;ui.dragYaw=drag.yaw+(e.clientX-drag.x)*.012;dirty=true;});
+big.addEventListener('pointerup',()=>drag=null);big.addEventListener('pointercancel',()=>drag=null);
+
+readTheme();select(0);resize();requestAnimationFrame(frame);
+window.__concepts={figs,ui,POSES};
+</script>
+</body>
+</html>

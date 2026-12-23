@@ -647,7 +647,7 @@ if(mobile){
   b.addEventListener('pointerdown',e=>{
    e.preventDefault();e.stopPropagation();audio.activate();if(!court||menu.open||paused||!active())return;
    const a=b.dataset.shot;b.classList.add('down');
-   if(a==='jump'){if(online)net?.send({t:'jump'});else game.jump();return;}
+   if(a==='jump'){jumpNow();return;}
    keyboardShot(a);
   },{passive:false});
   const up=()=>b.classList.remove('down');
@@ -950,7 +950,7 @@ window.addEventListener('keydown',e=>{
  const mk=moveKeys(),moveCodes=Object.values(mk).flat();
  if(e.code===dashKey()&&!dashByTap()){e.preventDefault();if(!e.repeat)dashNow();return;}
  if(!moveCodes.includes(e.code)&&e.code!==jumpKey())return;
- e.preventDefault();if(e.code===jumpKey()){if(!e.repeat){if(online)net?.send({t:'jump'});else game.jump();}}else{
+ e.preventDefault();if(e.code===jumpKey()){if(!e.repeat)jumpNow();}else{
   // Dash (12-01): the same direction key twice within 0.26 s - only when that is the chosen dash input (12-15).
   if(!e.repeat&&dashByTap()){const now=performance.now();if(lastTap.code===e.code&&now-lastTap.t<260)startDash({up:{x:0,y:1},down:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[Object.keys(mk).find(a=>mk[a].includes(e.code))]);lastTap={code:e.code,t:now};}
   keys.add(e.code);if(!e.repeat)arrowDown.set(e.code,performance.now());
@@ -968,23 +968,41 @@ const aimingStill=()=>(keyboardMode()||mobile)&&performance.now()<shotStill;
 // Power comes from the timing and the distance to the shuttle (worked out by the simulation: on time and at a
 // comfortable reach = full power). The arrow held at the press picks the course: ← left, → right, ↑ or none the
 // middle - placed against where the opponents stand (game/rules/simulation.js laneX).
-function keyboardShot(type){
+function keyboardShot(type,keep=null){
  if(paused||menu.open)return;
  if(!['serve','rally'].includes(s.phase)){practiceSwing(type);return;}
  const me=s.players[0],at=s.plan?.human??s.ball,km=keymap();
  const held=(keys.has(km.right)?1:0)-(keys.has(km.left)?1:0),recent=performance.now()-lastArrow.t<160?lastArrow.lane:0;
+ // Input combos (user 12-24, docs/racket-head/pro-motion-body-a.html): dash, jump and shot are buttons pressed one
+ // after another. A shot key pressed while the dash is still running (0.3 s) or just after the take-off (JUMP_HOLD) is
+ // kept and goes the moment that motion allows; it is graded GOOD at best (simulation keptGrade). Any other press
+ // swings at once (judging B).
+ if(!keep&&s.phase==='rally'){const wait=Math.max(dash.until-s.time,jumpAt+JUMP_HOLD-s.time);
+  if(wait>0){keptShot={type,lane:mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent),at:s.time+wait};return;}}
  shotPressedAt=performance.now();
- const lane=mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent),hand=at&&at.x-me.x<-.12?'back':'fore';
+ const lane=keep?keep.lane:mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent),hand=at&&at.x-me.x<-.12?'back':'fore';
  // Arrows pressed just before the shot and still held were the aim, not a step.
  for(const [code,t] of arrowDown)if(shotPressedAt-t<AIM_MS&&[km.left,km.right,km.up].includes(code))aimKeys.add(code);
  const serve=s.phase==='serve',stroke=serve?(type==='place'?'short':'long'):type;
  shotStill=shotPressedAt+160;
- const force={type:stroke,power:serve?.75:1,aim:lane,lane:true,auto:!serve};
+ const force={type:stroke,power:serve?.75:1,aim:lane,lane:true,auto:!serve,...(keep?{kept:true}:{})};
  lastGesture={units:null,peak:null};if(tutorial&&tut.cur)Object.assign(tut.cur,{units:null});
  lastRelease={type:serve?stroke:keyStroke(type,lane),power:force.power,at:performance.now()};
  court.swingDir(0,0);
- if(online)onlineSwing(hand,{seconds:.1,force},stroke,!mobile&&!serve&&!held&&!keys.has(km.up)&&!recent);else game.swing(hand,[{x:0,y:0,t:0}],.1,{distance:0,force});
+ if(online)onlineSwing(hand,{seconds:.1,force},stroke,!keep&&!mobile&&!serve&&!held&&!keys.has(km.up)&&!recent);else game.swing(hand,[{x:0,y:0,t:0}],.1,{distance:0,force});
  hud();
+}
+// The kept shot key goes once the dash has landed / the jump has risen JUMP_HOLD; it is dropped when the rally ends.
+let keptShot=null,jumpAt=-10;const JUMP_HOLD=.15;
+function releaseKept(){
+ if(!keptShot)return;
+ if(s.phase!=='rally'||paused){keptShot=null;return;}
+ if(s.time+1e-9<keptShot.at)return;
+ const k=keptShot;keptShot=null;keyboardShot(k.type,k);
+}
+function jumpNow(){
+ const me=s.players[0];if(['serve','rally'].includes(s.phase)&&!(me.jump>0))jumpAt=s.time;
+ if(online)net?.send({t:'jump'});else game.jump();
 }
 // A shot key with no shuttle to play (a lesson between feeds, the dead ball after a point): the racket still swings so
 // the key is seen to work (12-07, user: "레슨 시작하면 키가 안 눌림 근데 어쩌다 보면 눌림" - between feeds the key did
@@ -1261,7 +1279,8 @@ function sendNetSwing(){
 let ownHit=null,shownBall=null,ballSeq=null,lastDrawn=null,lastReal=null,ballEase=null;const BALL_EASE_MS=190;const netOffsets=[];
 // 12-15: where my player was on this screen over the last 2 s ({t: performance.now(), x, y}), for reconcileLagged.
 const ownTrail=[];
-const OWN_LOCAL=['x','y','vx','vy','swing','strikeAt','hand','shot','hit'];
+// dash (12-24): my own dash leap is drawn from my local dash input at once, not from the server's copy a round trip later.
+const OWN_LOCAL=['x','y','vx','vy','swing','strikeAt','hand','shot','hit','dash'];
 function onlineStep(dt){
  if(!onlineStarted||!netState)return;
  const me=s.players[0],inp=moveInput(),pace=net?.pace??.72;   // the room always runs at .72, whatever the local speed setting
@@ -1362,7 +1381,7 @@ function onlineStep(dt){
  if((s.phase==='rally'||s.phase==='serve'&&s.server!==0&&s.receiver!==0)&&!paused){
   const n=Math.max(1,Math.hypot(inp.x,inp.y)),v=4.65*inp.boost*dt*pace,shoes=gearEffect(settings.gear);
   const half=defaults.width*.5*(settings.singles?5.18/6.10:1),deep=defaults.length*.5;
-  const beforeX=me.x,beforeY=me.y;
+  const beforeX=me.x,beforeY=me.y;me.dash=inp.boost>1;
   me.x=clamp(me.x+inp.x/n*v*shoes.lateral,-half-.36,half+.36);
   me.y=clamp(me.y+inp.y/n*v*shoes.forward,-deep-.43,-.35);
   // E-3: smooth reconciliation both when stopped (fast settle) and while moving with moderate drift (0.25..1.6m).
@@ -1469,6 +1488,7 @@ function frame(time){
   const input=moveInput();input.viewX=-Math.sin(court.yaw);
   while(acc>=1/120){captureTick();game.tick(1/120,input);acc-=1/120;if(matchId&&holdImpact(time))break;}
  }
+ releaseKept();
  {const now=performance.now();tracker.update(dt,now/1000);flickCheck(now);}
  // A swing gesture under way = backswing (court.js).
  tutTick();const pose=renderedState();court.render(pose,null,tracker.offset,Boolean(flick||drag||forceWind));placeParkLabels(pose);gauge();powerGauge();shotTag();if(mobile)showStick();if(time-lastHud>45){hud();lastHud=time;}requestAnimationFrame(frame);
@@ -1487,4 +1507,4 @@ async function startParkEntry(){
 }
 try{audio.prepare?.();court=await createCourt(canvas,settings);if(online){applyOnlineGears();if(onlineHello)startLabel('준비',true);else if(onlineParam!=='quick')startLabel('서버 연결 중…',false);}else{$('start').disabled=false;$('start').querySelector('span').textContent=tutorial?'레슨 시작':'경기 시작';}hud();requestAnimationFrame(frame);await startParkEntry();}
 catch(e){notifyPark('failed',{text:e.message});$('intro').querySelector('p').textContent='3D 코트를 열지 못했습니다. '+e.message;$('start').querySelector('span').textContent='다시 불러오기';$('start').disabled=false;$('start').onclick=()=>location.reload();console.error(e);}
-window.shuttleLab={glStats:()=>court?.glStats?.(),netStats:()=>online?{rtt:Math.round(net?.rtt??0),jitter:+(net?.jitter??0).toFixed(1),interpMs:Math.round(netInterp*1000),history:netHistory.length}:null,snapshot:()=>structuredClone({phase:s.phase,paused,score:s.score,players:s.players,server:s.server,receiver:s.receiver,last:s.last,lastShot:s.lastShot,plan:s.plan,ball:s.ball,feedback:s.feedback,rally:s.rally,swings:s.swings,time:s.time,settings,actors:court?.actorCount,quality:court?.quality?.(),lookMultiplier:lookMultiplier(),yaw:court?.yaw,pitch: court?.pitch,turn:court?.turn,turnGoal:court?.turnGoal,landing:s.landing,zoom:court?.zoom,lookUp:court?.lookUp,audioReady:audio.ready,impacts:audio.played,serveRemaining:s.phase==='serve'?s.deadline-s.time:null,grounded:court?.groundedCount,equippedSmash,smashVfx:court?.smashVfxState?.()}),project:p=>court?.project(p),setGauge:v=>{s.gauge=clamp(v,0,100);},forceWind:on=>{forceWind=Boolean(on);},ownHead:()=>court?.ownHead(),pose:()=>({twist:court?.twist,windW:court?.windW,handDistance:court?.handDistance}),triggerSmashPreview:(id=equippedSmash)=>{const p=s.players[0];const hit={x:p.x+.28,y:p.y+.45,z:2.18};const vel={x:-.5,y:16,z:-4.8};const land={x:-.6,y:3.5};court?.triggerSmashVfx?.(id,hit,vel,land,(s.lastShot?.seq??0)+999);}};
+window.shuttleLab={glStats:()=>court?.glStats?.(),netStats:()=>online?{rtt:Math.round(net?.rtt??0),jitter:+(net?.jitter??0).toFixed(1),interpMs:Math.round(netInterp*1000),history:netHistory.length}:null,snapshot:()=>structuredClone({phase:s.phase,paused,score:s.score,players:s.players,server:s.server,receiver:s.receiver,last:s.last,lastShot:s.lastShot,plan:s.plan,ball:s.ball,feedback:s.feedback,rally:s.rally,swings:s.swings,time:s.time,settings,actors:court?.actorCount,quality:court?.quality?.(),lookMultiplier:lookMultiplier(),yaw:court?.yaw,pitch: court?.pitch,turn:court?.turn,turnGoal:court?.turnGoal,landing:s.landing,zoom:court?.zoom,lookUp:court?.lookUp,audioReady:audio.ready,impacts:audio.played,serveRemaining:s.phase==='serve'?s.deadline-s.time:null,grounded:court?.groundedCount,equippedSmash,smashVfx:court?.smashVfxState?.()}),project:p=>court?.project(p),setGauge:v=>{s.gauge=clamp(v,0,100);},forceWind:on=>{forceWind=Boolean(on);},ownHead:()=>court?.ownHead(),reachState:()=>court?.reachState?.(),pose:()=>({twist:court?.twist,windW:court?.windW,handDistance:court?.handDistance}),triggerSmashPreview:(id=equippedSmash)=>{const p=s.players[0];const hit={x:p.x+.28,y:p.y+.45,z:2.18};const vel={x:-.5,y:16,z:-4.8};const land={x:-.6,y:3.5};court?.triggerSmashVfx?.(id,hit,vel,land,(s.lastShot?.seq??0)+999);}};

@@ -4,7 +4,12 @@ import {GLTFLoader} from '/vendor/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from '/vendor/jsm/libs/meshopt_decoder.module.js';
 import {clone} from '/vendor/jsm/utils/SkeletonUtils.js';
 import {analyzeLibrary,createPlayerMotion} from './player-motion.js';
-import {createFigure,poseLimbs,PELVIS,dressHead,paintFigure} from './figure.js';
+import {PELVIS,dressHead} from './figure.js';
+// User 12-15: all four players are the long-reach body A (arm 2/3) and swing by the motion study's distance rules
+// (docs/racket-head/long-reach-swing-45.html), racket path included.
+import {createReachFigure,poseReachFigure,paintReach} from './reach-figure.js';
+import {createReachMotion} from './reach-motion.js';
+import {LR,racketLength} from './reach-swings.js';
 import {MATCH_RACKET_SCALE} from './racket-model.js';
 import {createRealRacketModel} from './racket-real.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
@@ -103,10 +108,9 @@ export async function createCourt(canvas,settings){
  // Team colours on the same club player mesh.
  // 12-03 (user): the figures are smaller overall (88%; phones 97%) so they hide less of the court and the shuttle.
  const FIGURE=mobile?.97:.88;
- const figures=[0,1,2,3].map(i=>{const f=createFigure(clubAsset.scene,{jersey:JERSEY[i],shadow:false});scene.add(f.root);
-  f.body.scale.setScalar(FIGURE);for(const foot of f.feet)foot.scale.setScalar(mobile?1.05:.92);f.hand.scale.setScalar(mobile?1.1:.95);
-  f.meshes=[];
-  f.root.traverse(o=>{if(o.isMesh){o.userData.alpha=o.material.opacity;f.meshes.push(o);}});f.fade=1;return f;});
+ // Players 0 and 1 are the near side (facing -z in the world), 2 and 3 the far side.
+ const figures=[0,1,2,3].map(i=>{const f=createReachFigure({jersey:JERSEY[i]});f.root.scale.setScalar(FIGURE);scene.add(f.root);
+  f.motion=createReachMotion({scale:FIGURE,netHeading:i<2?0:Math.PI});return f;});
  // Static arena shadows are baked once. A soft footprint follows each moving athlete.
  const stamp=document.createElement('canvas');stamp.width=stamp.height=64;
  const ink=stamp.getContext('2d'),soft=ink.createRadialGradient(32,32,0,32,32,32);
@@ -118,8 +122,9 @@ export async function createCourt(canvas,settings){
   f.groundShade.rotation.x=-Math.PI/2;scene.add(f.groundShade);
  }
  // My uniform, shoes and costume (12-04, shop).
- {const u=uniformById(kit.uniform),sh=shoeById(kit.shoes);paintFigure(figures[0].root,{jersey:u.jersey,trim:u.trim,shorts:u.shorts,shoe:sh.color,shoeAccent:sh.accent});
-  dressHead(figures[0].head,[kit.head,kit.face].filter(Boolean));}
+ {const u=uniformById(kit.uniform),sh=shoeById(kit.shoes);paintReach(figures[0],{jersey:u.jersey,trim:u.trim,shorts:u.shorts,shoe:sh.color,shoeAccent:sh.accent});
+  // Costumes are made for the club player's 0.3 head; body A's head is smaller.
+  dressHead(figures[0].head,[kit.head,kit.face].filter(Boolean)).scale.setScalar(LR.head/.3);}
  // A figure standing between the camera and the shuttle turns see-through so the shuttle never disappears behind it.
  // E-2 (12-12): reuse scratch Vector3s and cached f.meshes instead of allocating ~10 Vector3s + traversing every frame.
  const shuttleW=V(),shuttleNdc=V(),figNdc=V(),figTop=V(),figFoot=V(),figMid=V(),figEdge=V();
@@ -142,7 +147,7 @@ export async function createCourt(canvas,settings){
    const next=f.fade+(want-f.fade)*.25;
    if(Math.abs(next-f.fade)<.002&&(f.fade===1||f.fade===want))continue;
    f.fade=Math.abs(next-want)<.01?want:next;
-   for(const o of f.meshes){const base=o.userData.alpha??1;o.material.transparent=f.fade<1||base<1;o.material.opacity=base*f.fade;o.material.depthWrite=f.fade>=1;}
+   for(const m of f.fadeMats){const base=m.userData.alpha??1;m.transparent=f.fade<1||base<1;m.opacity=base*f.fade;m.depthWrite=f.fade>=1;}
   }
  }
  const gait=[0,0,0];
@@ -185,7 +190,10 @@ export async function createCourt(canvas,settings){
   // Third person: the skeleton keeps running (it drives the figure parts); its meshes are hidden and a
   // scaled copy of its racket is drawn with the string bed kept on the same contact point.
   let bigRacket=null,bones=null,rest=null;
-   if(racketNode){bigRacket=racketNode.clone();scene.add(bigRacket);bigRacket.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false;}});}
+   if(racketNode){bigRacket=racketNode.clone();scene.add(bigRacket);bigRacket.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false;}});
+    // Same length as my racket: grip-to-string-bed = stringBedHeight x RS (the model's own bed sits at .49).
+    racketNode.updateWorldMatrix(true,false);const ws=V(),o0=V(),bed=racketNode.localToWorld(V(0,.49,0));racketNode.matrixWorld.decompose(o0,new T.Quaternion(),ws);
+    bigRacket.scale.copy(ws).multiplyScalar(RS*stringBedHeight/(bed.distanceTo(o0)||.49));}
    model.traverse(o=>{if(o.isMesh)o.visible=false;});
    bones={};model.traverse(o=>{if(o.isBone)bones[o.name]=o;});
    const pelvis=mid(bones.upperleg01L,bones.upperleg01R,V());rest={pelvis:pelvis.y,foot:bones.footL.getWorldPosition(V()).y};
@@ -279,14 +287,14 @@ export async function createCourt(canvas,settings){
   for(const [i,actor] of actors.entries()){
    // Singles: players 1 and 3 sit out and are not drawn.
    const q=s.players[i+1],out=Boolean(s.settings.singles)&&q.id%2===1;
-   actor.group.visible=!out;if(figures.length)figures[i+1].root.visible=!out;if(actor.bigRacket)actor.bigRacket.visible=!out;
+   // The motion-capture rig no longer drives anything on screen (user 12-15: body A swings for everyone).
+   actor.group.visible=false;figures[i+1].root.visible=!out;if(actor.bigRacket)actor.bigRacket.visible=!out;
    if(out)continue;
-   actor.group.position.set(q.x,0,-q.y);actor.group.rotation.y=i===0?Math.PI:0;
-   actor.group.updateMatrixWorld(true);
-   actor.ctl.update({me:q,now:s.time,phase:s.phase,server:s.server,receiver:s.receiver,plan:s.plan,ball:s.ball,deadline:s.deadline,length:s.settings.length},dt);
-   {poseFigure(figures[i+1],actor,s.time);
+   {const f=figures[i+1],o=f.motion.update({now:s.time,dt,me:q,s,human:Boolean(s.plan?.humans?.[q.id]),length:s.settings.length});
+    placeReach(f,o,b);f.lastO=o;
+    if(actor.bigRacket){racketWorld(f,o,actor.bigRacket.position,actor.bigRacket.quaternion);keepOffFloor(actor.bigRacket,aiRing);}
     // A partner behind us can come right up to the camera: hide it there instead of filling the screen.
-    const close=cam.position.distanceTo(figures[i+1].body.position)<2.6;figures[i+1].root.visible=!close;if(actor.bigRacket)actor.bigRacket.visible=!close;}
+    const close=cam.position.distanceTo(f.pelvis.getWorldPosition(reachTmp))<2.6;f.root.visible=!close;if(actor.bigRacket)actor.bigRacket.visible=!close;}
   }
   shuttle.visible=shadow.visible=!!b;
   if(!b)shuttleAimed=false;
@@ -300,7 +308,6 @@ export async function createCourt(canvas,settings){
   if(crowd){const on=settings.crowd!=='off';crowd.visible=on;const now=performance.now();if(on&&now>=nextCrowdUpdate){crowd.update(s.time,s.phase==='point'?1:0);nextCrowdUpdate=now+1000/(mobile?20:30);}}
    // Use the same body-relative transform for tracking, wind-up, contact and recovery.
    // Camera zoom, a partner's hit and the previous stroke cannot move the grip off the toy.
-   poseOwn(p,dt,s.phase!=='over',s.time);
    const f=figures[0];
    f.body.localToWorld(toyAnchor.set(0,.48,0));
    toyYaw.setFromAxisAngle(toyUp,yaw);toyInvYaw.copy(toyYaw).invert();
@@ -315,20 +322,17 @@ export async function createCourt(canvas,settings){
    const pose=toyMotion.update(s,p,dt,target?targetLocal:null,p.hit?inToySpace(contactLocal,p.hit):null,winding,pendingDir,{incoming:faceLook,leave:leaveLocal});
    if(p.swing!==lastToySwing){lastToySwing=p.swing;pendingDir=null;}
    twist=pose.twist;
-   q2.setFromAxisAngle(UP,yaw+twist);f.body.quaternion.multiplyQuaternions(q2,q1);
-   f.body.localToWorld(toyAnchor.set(0,.48,0));
-   f.hand.position.set(pose.x,pose.y,pose.z).applyQuaternion(toyYaw).add(toyAnchor);
-   own.position.copy(f.hand.position);eye.worldToLocal(own.position);
-   toyFace.set(pose.elevation-Math.PI/2,-pose.heading,0,'YXZ');
-   own.quaternion.setFromEuler(toyFace).multiply(q2.setFromAxisAngle(toyUp,pose.roll)).premultiply(toyYaw);
-   eye.getWorldQuaternion(eyeInv);own.quaternion.premultiply(eyeInv.invert());
+   // Body A and the study's swing place the racket (the toy controller above only keeps its timing state).
+   {const o=f.motion.update({now:s.time,dt,me:p,s,human:true,yaw,length:s.settings.length});
+    f.root.visible=s.phase!=='over';placeReach(f,o,b);f.lastO=o;
+    racketWorld(f,o,own.position,own.quaternion);eye.worldToLocal(own.position);
+    eye.getWorldQuaternion(eyeInv);own.quaternion.premultiply(eyeInv.invert());}
   own.updateMatrix();keepOffFloor(own,ownRing);
   for(const f of figures){
     f.groundShade.visible=f.root.visible;
     if(!f.root.visible)continue;
-    poseLimbs(f);
-    const [left,right]=f.feet, height=Math.max(0,Math.min(left.position.y,right.position.y));
-    f.groundShade.position.copy(left.position).lerp(right.position,.5);
+    const left=f.feet[0].getWorldPosition(footA),right=f.feet[1].getWorldPosition(footB),height=Math.max(0,Math.min(left.y,right.y));
+    f.groundShade.position.copy(left).lerp(right,.5);
     f.groundShade.position.y=.007;f.groundShade.position.x+=.072;
     f.groundShade.scale.setScalar(1+height*.4);f.groundShade.material.opacity=.74/(1+height*3);
    }
@@ -490,6 +494,22 @@ export async function createCourt(canvas,settings){
  const ownRing=headRing(stringBedHeight),aiRing=headRing(.49);
  ownRing.reach=1.27*stringBedHeight;aiRing.reach=1.27*.49;   // farthest head point from the grip, racket units
  const lowP=V(),gripW=V(),toLow=V(),tipAxis=V(),tipQ=new T.Quaternion(),worldQ=new T.Quaternion(),parentQ=new T.Quaternion();
+ // Body A: the controller's output places the figure (root on the court, turned to its heading) and the racket - the
+ // string-bed centre on the pose's racket head (0.528 figure units from the hand), the grip back along the shaft.
+ const reachTmp=V(),footA=V(),footB=V(),rkH=V(),rkA=V(),rkN=V(),rkX=V(),rkQ=new T.Quaternion(),rkBasis=new T.Matrix4(),lookW=V();
+ function placeReach(f,o,ball){
+  f.root.position.set(o.x,o.z,-o.y);f.root.rotation.set(0,o.heading,0);f.root.updateMatrixWorld(true);
+  poseReachFigure(f,o.pose,ball?lookW.set(ball.x,ball.z,-ball.y):lookW.set(0,1.5,0));
+ }
+ // The racket in the hand as deployed (user 12-15): every racket model is built from its grip (origin) along +y, the
+ // string bed RS x stringBedHeight away - the same racket the study swings with (reach-swings.js RACKET_M).
+ function racketWorld(f,o,outPos,outQ){
+  // standing hairpin (user 12-15): the hand holds higher up the handle, so the racket's origin sits below it
+  const P=o.pose;rkH.copy(P.hand).addScaledVector(P.axis,-(P.grip||0));f.root.localToWorld(rkH);
+  rkQ.setFromAxisAngle(UP,o.heading);rkA.copy(P.axis).applyQuaternion(rkQ);rkN.copy(P.normal).applyQuaternion(rkQ);
+  rkX.crossVectors(rkA,rkN);rkBasis.makeBasis(rkX,rkA,rkN);outQ.setFromRotationMatrix(rkBasis);
+  outPos.copy(rkH);
+ }
  function keepOffFloor(obj,ring){
   // Cheap test first: the whole head is out of reach of the floor in almost every frame. Only the racket's own world
   // matrix is refreshed here (not its mesh children); the renderer updates those once per frame anyway.
@@ -653,7 +673,7 @@ export async function createCourt(canvas,settings){
  try{
   const undo=[];for(const im of groundParts)im.count=1;
   scene.traverse(o=>{undo.push([o,o.visible,o.frustumCulled]);o.visible=true;o.frustumCulled=false;});
-  const faded=[];for(const f of figures)f.root.traverse(o=>{if(o.isMesh)faded.push([o.material,o.material.transparent,o.material.depthWrite,o.material.opacity]);});
+  const faded=[];for(const f of figures)for(const m of f.fadeMats)faded.push([m,m.transparent,m.depthWrite,m.opacity]);
   gl.setRenderTarget(null);
   if(gl.compileAsync)await Promise.race([gl.compileAsync(scene,cam),new Promise(r=>setTimeout(r,3000))]);
   gl.render(scene,cam);
@@ -675,6 +695,8 @@ export async function createCourt(canvas,settings){
   get handDistance(){return figures[0].hand.position.distanceTo(toyAnchor);},
   get yaw(){return mobile?0:yaw;},
   // Racket string-bed centre in court coordinates (x across, y along, z up) for the shot labels in match.js.
+  // Debug (motion lab, 12-15): each figure's racket head (court metres) and its stroke.
+  reachState(){return figures.map(f=>{const o=f.lastO;if(!o)return null;const h=V().copy(o.pose.hand).addScaledVector(o.pose.axis,racketLength(FIGURE)-(o.pose.grip||0)-(o.pose.hit||0));f.root.localToWorld(h);return {x:h.x,y:-h.z,z:h.y,t:o.t,w:o.w,label:o.label,decided:!!f.motion.stroke?.decided,contactAt:f.motion.stroke?.contactAt??null};});},
   ownHead(){const w=own.localToWorld(V(0,stringBedHeight,0));return {x:w.x,y:-w.z,z:w.y};},
   // String-face normal of the player's racket in match coordinates (checks only; the model's strings lie in local XY).
   ownNormal(){const n=V(0,0,1).applyQuaternion(own.getWorldQuaternion(new T.Quaternion()));return {x:n.x,y:-n.z,z:n.y};},
@@ -732,7 +754,7 @@ export async function createCourt(canvas,settings){
    smashVfx.trigger({effectId,contact:c,vel:v,landing,seq,now:performance.now()/1000});
   },
   smashVfxState(){return {active:smashVfx.active,effectId:smashVfx.effectId};},
-  resetView(){playerFx.reset();camReady=false;zoom=0;lift=0;holdUntil=-Infinity;toyMotion?.reset();smashVfx.reset();lastToySwing=-10;pendingDir=null;twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
+  resetView(){playerFx.reset();camReady=false;zoom=0;lift=0;holdUntil=-Infinity;toyMotion?.reset();for(const f of figures)f.motion.reset();smashVfx.reset();lastToySwing=-10;pendingDir=null;twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
   faceShuttle(p){
    const v=world(p).sub(eye.position);turnToShuttle=true;
    targetYaw=Math.atan2(-v.x,-v.z);
