@@ -5,13 +5,17 @@ export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export function integrate(b, dt = DT) {
   // Evaluate gravity and quadratic drag at the midpoint of the step.
   // Forecasts and live play can then use different tick rates with the same flight.
-  const half = dt / 2, k = b.drag ?? COURT.drag;
+  const half = dt / 2, k = b.drag ?? COURT.drag, u0 = b.dive ? b.y*(b.dir||0) - b.diveAt : 0;
   const initialDrag = k * Math.hypot(b.vx,b.vy,b.vz);
   const mx = b.vx * (1-initialDrag*half), my = b.vy * (1-initialDrag*half);
   const mz = b.vz * (1-initialDrag*half) - COURT.gravity*half;
   const drag = k * Math.hypot(mx,my,mz);
   b.x += mx*dt; b.y += my*dt; b.z += mz*dt;
   b.vx -= drag*mx*dt; b.vy -= drag*my*dt; b.vz -= (COURT.gravity+drag*mz)*dt;
+  // 12-24 (user: "a smash is a straight line - only the last part comes down, gradually, never a sudden drop"):
+  // a smash flies light and straight, then from diveAt (m along its flight, b.y*dir) a downward pull grows in
+  // step with the distance past that point - dive per metre - so it bends over smoothly instead of stalling.
+  if (b.dive) { const u = u0 + my*(b.dir||0)*half; if (u > 0) { const a = b.dive*u; b.z -= a*half*dt; b.vz -= a*dt; } }
   // 12-24 (user: "the shuttle hits an invisible wall and drops - a shot never drops like that"): the
   // brake used to switch on past the net in a single tick and kill the forward speed in mid-air. Most
   // strokes now fly on gravity and drag alone (a short one with more drag, see impactFlight). Only a
@@ -26,6 +30,8 @@ export const TURN = {before: 2, after: 1};
 const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u*u*(3-2*u);
 // Most drag a stroke may fly with to come down short (a sliced, tumbling shuttle); falls at about 4 m/s.
 export const DRAG_MAX = .6;
+// Steepest a smash may come into the floor when it bends over at the end of its straight line (12-24).
+export const FALL_MAX = 40;
 // A cut struck below the tape: air drag (light shuttle) and the most brake it may take - more would bend its
 // fall sharply again, so a cut that would need more lands a little deeper (user 12-24 drawing).
 export const CUT_DRAG = .05, CUT_BRAKE = 1.2;
@@ -141,7 +147,7 @@ export function validServiceLanding(ball,layout){return ball.y*layout.side<=-1.9
 //  cut    - below the tape a long, low rise peaking 0.2-0.7 m past the net, then a round fall (12-24 user
 //           drawing; was: braked to the floor 0.5-0.7 m past it); above the tape
 //           the attacking cut leaves nearly straight and about 20% faster than a drop (user 12-04).
-function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=false,crisp=false}){
+function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=false,crisp=false,grade='PERFECT'}){
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1;
   const side=Math.sign(dy)||1,land=Math.abs(target.y),miss=1-quality;
   const below=pos.z<COURT.net+.05,cut=type==='slice'||type==='block';
@@ -151,14 +157,17 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
   }
   // Net-crossing height, highest point and landing, as distances past the net.
   function fly(shot){
-    const b={...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dir:side};
+    const b={...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dive:shot.dive||0,diveAt:shot.diveAt||0,dir:side};
     let net=-1,top=b.z,apex=b.y*side;
+    let floor=0;
     for(let i=0;i<840&&b.z>0;i++){
       const y=b.y,z=b.z;integrate(b,1/120);
       if(y*b.y<=0&&y!==b.y)net=z+(b.z-z)*(-y/(b.y-y));
       if(b.z>top){top=b.z;apex=b.y*side;}
+      if(b.z<=0)floor=(y+(b.y-y)*z/(z-b.z))*side;
     }
-    return {net,top,apex,land:b.y*side};
+    // land: after the last step (as the other strokes were tuned); floor: where it meets the floor.
+    return {net,top,apex,land:b.y*side,floor,fall:Math.atan2(-b.vz,Math.hypot(b.vx,b.vy))*180/Math.PI};
   }
   // Lowest take-off at this pace that crosses the net at height h.
   function angleThrough(speed,drag,h,brake=0){
@@ -253,25 +262,36 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
     return finish(shot);
   }
   if(type==='smash'){
-    // One smash: power is pace. Straight and downward; flatter for a deeper landing.
-    const pace=70*(.78+.22*clamp((power-.60)/.40,0,1))*(.56+.44*quality);
-    // Flattest allowed: level, and over the net below 2.0 m.
-    const lowest=angleThrough(pace,COURT.drag,COURT.net+.08),top=Math.max(lowest,Math.min(0,angleThrough(pace,COURT.drag,2.0)));
-    let shot;
-    if(fly(launch(lowest,pace)).land>=land)shot=launch(lowest,pace);
-    else if(fly(launch(top,pace)).land>=land){
-      let low=lowest,high=top;
-      for(let i=0;i<14;i++){const a=(low+high)/2;if(fly(launch(a,pace)).land<land)low=a;else high=a;}
-      shot=launch(high,pace);
-    }else{
-      // Still short (a deep smash from far back): a cleaner, faster-travelling flight.
-      let low=.10,high=COURT.drag;
-      for(let i=0;i<12;i++){const d=(low+high)/2;if(fly(launch(top,pace,d)).land<land)high=d;else low=d;}
-      shot=launch(top,pace,low);
+    // 12-24 (user drawings): a smash is a straight line. It leaves along the steepest line that clears the tape on a
+    // light drag and runs straight; to come down where the timing and the distance put it (simulation.js) it bends
+    // over only at the end - a dive (integrate) that starts as late as it can while the fall stays gentle (at most
+    // FALL_MAX degrees at the floor), 90% of the way for a PERFECT one when the geometry allows. PERFECT: full pace,
+    // 6 cm over the tape. GOOD: 8% slower, 14 cm over, bends a little sooner - very nearly straight. BAD / EARLY /
+    // LATE: 22% slower, 30 cm over, heavier - a slight curve. An off-centre hit (quality) takes up to 20% more off. A netted smash (simulation.js, a small chance) is
+    // struck into the tape.
+    const sharp=grade==='PERFECT'?{pace:1,over:.06,drag:.14,late:.9}:grade==='GOOD'?{pace:.92,over:.14,drag:.17,late:.85}:{pace:.78,over:.3,drag:.22,late:.75};
+    const v=70*(.78+.22*clamp((power-.60)/.40,0,1))*sharp.pace*(.8+.2*quality),h=COURT.net+sharp.over;
+    if(netted)return finish(launch(angleThrough(v,sharp.drag,COURT.net-.12),v,sharp.drag));
+    const from=pos.y*side,span=land-from;
+    const line=(drag,dive=0,at=0)=>{
+      const make=a=>({...launch(a,v,drag),dive,diveAt:at});
+      let low=-60,high=20;for(let i=0;i<16;i++){const a=(low+high)/2;if(fly(make(a)).net<h)low=a;else high=a;}
+      return make(high);
+    };
+    let shot=line(sharp.drag);
+    if(fly(shot).floor<=land){
+      // Short even without a dive (a deep landing from close in): a cleaner, lighter flight carries it.
+      let low=.04,high=sharp.drag;
+      for(let i=0;i<12;i++){const d=(low+high)/2;if(fly(line(d)).floor<land)high=d;else low=d;}
+      return finish(line(low));
     }
-    // A mistimed smash opens up, but still crosses the net below 2.0 m.
-    shot=launch(Math.max(shot.angle,Math.min(shot.angle+7*miss,angleThrough(shot.speed,shot.drag,2.0))),shot.speed,shot.drag);
-    return finish(settle(d=>launch(shot.angle,shot.speed,d),shot.drag));
+    const dived=f=>{
+      const at=from+f*span;let low=0,high=4000;
+      for(let i=0;i<16;i++){const k=(low+high)/2;if(fly(line(sharp.drag,k,at)).floor>land)low=k;else high=k;}
+      return line(sharp.drag,high,at);
+    };
+    for(let f=sharp.late;f>=.45;f-=.05){shot=dived(f);if(fly(shot).fall<=FALL_MAX)break;}
+    return finish(shot);
   }
   // Drive: hard and flat. Up to 55 m/s (198 km/h) a longer drive is struck harder; past that a
   // cleaner, faster-travelling flight carries it instead.
@@ -336,7 +356,7 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
     shot=make(shot.speed,low);
   }
   return finish(lowered(settle(d=>make(shot.speed,d),shot.drag)));
-  function finish(shot){return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dir:side},1/120)};}
+  function finish(shot){return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dive:shot.dive||0,diveAt:shot.diveAt||0,dir:side},1/120)};}
 }
 // Clears - overhead, underarm (lift) and the long serve (12-24 user): the highest point is never above 5 m.
 // Power raises it from 4.2 m to 5 m. The steepest flight that peaks within that height and carries to the
@@ -356,6 +376,8 @@ function lob(pos,target,height){
   return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:0,dir:side},1/120)};
 }
 export function shotVelocity(pos, target, type, power = .7, impact = null) {
+  // The ball handed in may still carry the last smash's end bend (dive) - a new stroke starts without it.
+  if (pos.dive) pos = {...pos, dive: 0, diveAt: 0};
   type=({jump:'smash',jumpDrop:'drop',serveShort:'net',serveLong:'lift'})[type]||type;
   if(impact && ['smash','drive','slice','block','drop','clear'].includes(type))
     return impactFlight(pos,target,type,clamp(power,0,1),impact);

@@ -71,7 +71,7 @@ function pick(o, keys) {
 const PLAYER_KEYS = ['id', 'x', 'y', 'vx', 'vy', 'jump', 'swing', 'strikeAt', 'hand', 'shot', 'hit', 'aim', 'cutSign', 'dash'];
 // 12-04: grade, mishit and the rally-pressure fields travel with the shot so every client shows the same call.
 const SHOT_KEYS = ['id', 'type', 'hand', 'power', 'speed', 'angle', 'error', 'at', 'boost', 'pushed', 'grade', 'mishit', 'kill', 'pressure', 'beaten', 'seq'];
-const BALL_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'drag', 'brake', 'early', 'dir'], PLAN_KEYS = ['x', 'y', 'z', 'at', 'standX', 'standY'];
+const BALL_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'drag', 'brake', 'early', 'dive', 'diveAt', 'dir'], PLAN_KEYS = ['x', 'y', 'z', 'at', 'standX', 'standY'];
 // Proposal A (QA-05): slow-changing snapshot fields omitted on opt-in delta ticks unless changed.
 const SLOW_KEYS = ['phase', 'score', 'server', 'receiver', 'last', 'rally', 'serviceFlight', 'deadline', 'event', 'landing', 'gauge', 'gauges', 'plan', 'lastShot'];
 export {round4};

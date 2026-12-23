@@ -119,6 +119,13 @@ export function gradeFive(error,widen=1){
 }
 // Kill chance of an attack by where it is struck (user 12-04): ~95% within 1.2 m of the net, ~65% from mid-court
 // (3.3 m) with a smash or push, falling to ~30% at the back. Drives keep 80% of it, drops and cuts 35%.
+// Smash landing for a PERFECT contact struck `dist` metres from the net (12-24 user): 4.75 m from the back line (6 m),
+// 2 m from 1.5 m, straight between.
+// How much higher than the usual overhead an AI jump smash is met (12-24 user: "a little higher").
+const JUMP_REACH=.12;
+// Take-off speed of a jump (12-24 user: a jump smash a little higher - was 3.65, 0.68 m; now 0.75 m). reach-motion.js JUMP_AIR.
+export const JUMP_V=3.85;
+export const smashLanding=dist=>clamp(2+.61*(dist-1.5),2,4.9);
 export function killChance(dist,type){
  const near=dist<=1.2?.95:dist<=3.3?.95-(dist-1.2)/2.1*.30:Math.max(.2,.65-(dist-3.3)/2.2*.35);
  return near*({smash:1,push:1,drive:.8,drop:.35,slice:.35}[type]??0);
@@ -319,7 +326,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const reach=assisted?1.43:1.23;
   const guard=defending?gearOf(p.id).reach:1;
   const lateral=defending?1.95*guard:reach,forward=defending?1.60*guard:reach/1.05;
-  const behind=defending?.72:assisted?.54:.43,height=assisted?2.67:2.54;
+  const behind=defending?.72:assisted?.54:.43,height=(assisted?2.67:2.54)+(!assisted&&s.plan?.jumpSmash&&s.plan.actor===p.id?JUMP_REACH:0);
   const dy=b.y-p.y;
   return side(p.id)*b.y>.04&&b.z>.12+p.jump*.55&&b.z<height+p.jump
    &&side(p.id)*dy<behind&&Math.hypot((b.x-p.x)/lateral,dy/forward)<1;
@@ -387,7 +394,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    // A player still running at the takeoff instant plays the grounded stroke instead.
    for(const b of options){
     if(b.at>s.plan.target.at)break;
-    if(b.vz>=0||b.z<2.18||b.z>2.48||dir*b.y<rotation.rear*scale())continue;
+    // 12-24 user: a jump smash is met a little higher (up to JUMP_REACH above the usual 2.48 m) - straighter.
+    if(b.vz>=0||b.z<2.18||b.z>2.48+JUMP_REACH||dir*b.y<rotation.rear*scale())continue;
     const backhand=(b.x-athlete.x)*-dir<-.65;
     const standX=clamp(b.x+dir*(backhand?-.32:.32),-half()-.25,half()+.25);
     const standY=dir*clamp(dir*b.y+.35,.34,deep()+.38);
@@ -399,7 +407,11 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
     s.plan.overhead=roll<attack?'smash':variation<.35?'drop':variation<.58?'slice':'clear';
     s.plan.jumpSmash=s.plan.overhead==='smash'&&!backhand;
     s.plan.hand=backhand?'back':'fore';
-    s.plan.target={...b,standX,standY};
+    // Any other overhead is met at the usual height, further down the same flight.
+    const met=s.plan.jumpSmash||b.z<=2.48?b:options.find(o=>o.at>b.at&&o.at<=s.plan.target.at&&o.vz<0&&o.z>=2.18&&o.z<=2.48)??b;
+    const meetX=met===b?standX:clamp(met.x+dir*(backhand?-.32:.32),-half()-.25,half()+.25);
+    const meetY=met===b?standY:dir*clamp(dir*met.y+.35,.34,deep()+.38);
+    s.plan.target={...met,standX:meetX,standY:meetY};
     break;
    }
   }
@@ -421,16 +433,18 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const grade=isHuman(id)&&!serve?gradeFive(error,gearOf(id).window):'PERFECT',soft=mapped==='drive'&&!['PERFECT','GOOD'].includes(grade);
   // 12-24 user: a drive met low (under 1.0 m) in the front court (within 2.5 m of the net) often catches the net -
   // 30% PERFECT, 50% GOOD, 70% off-time (human strokes; the AI does not play it).
-  const netted=mapped==='drive'&&isHuman(id)&&!serve&&b.z<1&&Math.abs(b.y)<=2.5&&random()<({PERFECT:.3,GOOD:.5}[grade]??.7);
+  // 12-24 user: any smash can catch the net now and then - 2% PERFECT (and the AI's), 3% GOOD, 6% off-time.
+  const netted=mapped==='drive'&&isHuman(id)&&!serve&&b.z<1&&Math.abs(b.y)<=2.5&&random()<({PERFECT:.3,GOOD:.5}[grade]??.7)
+   ||mapped==='smash'&&!serve&&random()<({PERFECT:.02,GOOD:.03}[grade]??.06);
   // 12-24 user: a PERFECT drop from the rear court (within 1.2 m of the back line) comes off a little faster.
   const crisp=mapped==='drop'&&grade==='PERFECT'&&Math.abs(b.y)>=deep()-1.2;
-  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted,crisp}:null);
+  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted,crisp,grade}:null);
   if(!shaped&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
    const loft=shotVelocity(origin,targetWithTiming,'block');
    if((loft.prediction.netHeight??0)>(v.prediction.netHeight??0))v=loft;
   }
   if(boost)v=boosted(origin,v,targetWithTiming,POWER_SHOT.smash);
-  Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,drag:v.drag??COURT.drag,brake:v.brake??0,early:v.early??false,dir:v.dir??0});
+  Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,drag:v.drag??COURT.drag,brake:v.brake??0,early:v.early??false,dive:v.dive??0,diveAt:v.diveAt??0,dir:v.dir??0});
   const hitterSide=team(id),shot=formationAfter(type,p,s.players[id^1],scale());
   // Remember the rear stroke's course through the opponent's reply and the flat exchange.
   const rearStroke=['smash','drop','slice','clear'].includes(type)&&Math.abs(p.y)>=rotation.rear*scale();
@@ -466,14 +480,15 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
  // Power shot: the same direction k times faster, then lowered step by step until it lands back near the planned
  // depth while still clearing the net - faster and harder, but a well-timed defence can still reach it.
  function boosted(origin,v,target,K){
-  const fly=(k,vz,brake)=>{const q={...origin,vx:v.vx*k,vy:v.vy*k,vz,drag:v.drag??COURT.drag,brake,early:v.early??false,dir:v.dir??Math.sign(v.vy)};let net=Infinity;
+  const fly=(k,vz,brake)=>{const q={...origin,vx:v.vx*k,vy:v.vy*k,vz,drag:v.drag??COURT.drag,brake,early:v.early??false,dive:(v.dive??0)*k*k,diveAt:v.diveAt??0,dir:v.dir??Math.sign(v.vy)};let net=Infinity;
    for(let i=0;i<1600&&q.z>0;i++){const y0=q.y;integrate(q,1/240);if(y0*q.y<=0&&y0!==q.y)net=q.z;}return {x:q.x,y:q.y,net};};
   const ok=r=>r.net>=COURT.net+.05&&Math.abs(r.y)<=Math.min(deep(),Math.abs(target.y)+.3)&&Math.abs(r.x)<=half();
   for(let k=K;k>=1.1-1e-9;k-=.05)for(let i=0;i<=24;i++){
    const vz=v.vz*k-i*.3;let brake=v.brake??0,r=fly(k,vz,brake);if(r.net<COURT.net+.05)break;
    // A braked stroke (drive) turns over sooner with a stronger brake, as the physics solver does.
    if(!ok(r)&&brake>0){let lo=brake,hi=brake+8;for(let n=0;n<18;n++){const m=(lo+hi)/2;if(Math.abs(fly(k,vz,m).y)>Math.abs(target.y))lo=m;else hi=m;}brake=hi;r=fly(k,vz,brake);}
-   if(ok(r)){const vx=v.vx*k,vy=v.vy*k;return {...v,vx,vy,vz,brake,speed:Math.hypot(vx,vy,vz)};}
+   // A smash's end bend (dive) grows with the square of the pace, so the faster one bends over at the same place.
+   if(ok(r)){const vx=v.vx*k,vy=v.vy*k;return {...v,vx,vy,vz,brake,dive:(v.dive??0)*k*k,speed:Math.hypot(vx,vy,vz)};}
   }
   return v;
  }
@@ -731,7 +746,9 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   // within 4.5 m - BAD up to 4.4, EARLY / LATE up to 4.1 (was: clear 4-6 m by power and impact, underarm 3.8-6.4 m).
   const clearDepth=(graded==='PERFECT'?6+.6*power:graded==='GOOD'?4.5+.5*power:graded==='BAD'?3.5+.9*power:3.2+.9*power)/6.7;
   const depth={push:span(2.5,4.5,power),net:.11+.10*power,crossNet:.12+.12*power,lift:clearDepth,
-   smash:span(4,6,(power-smashThreshold)/(1-smashThreshold)),clear:clearDepth,drop:span(1,2,power/smashThreshold),
+   // Smash (12-24 user): by where it is struck and the timing - PERFECT from the back line 4.75 m, shorter the closer
+   // in (2 m from 1.5 m); GOOD 0.9 m and the rest 1.3 m deeper, up to the back line (was 4-6 m by power).
+   smash:Math.min(6.6,smashLanding(Math.abs(b.y)/scale())+(graded==='PERFECT'?0:graded==='GOOD'?.9:1.3))*scale()/6.7,clear:clearDepth,drop:span(1,2,power/smashThreshold),
    // Drive by timing (12-24 user): PERFECT and full power to the back line, GOOD about 5 m, BAD / EARLY / LATE
    // about 4 m - from anywhere in the court.
    // From 2.0 m up (a weak swing that is not a smash) it stays 4-6 m.
@@ -762,7 +779,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const dx=x-p.x,dy=y-p.y,n=Math.hypot(dx,dy),step=Math.min(n,speed*dt);
   p.vx=n>1e-5?dx/n*step/dt:0;p.vy=n>1e-5?dy/n*step/dt:0;p.x+=p.vx*dt;p.y+=p.vy*dt;
  }
- function jump(id=0){const p=s.players[id];if(['serve','rally'].includes(s.phase)&&p.jump<=0)p.jumpV=3.65;}
+ function jump(id=0){const p=s.players[id];if(['serve','rally'].includes(s.phase)&&p.jump<=0)p.jumpV=JUMP_V;}
  function tick(dt,input={},others={}){
   if(!Number.isFinite(dt)||dt<=0)return;
   if(s.phase==='ready'||s.phase==='over')return;s.time+=dt;
@@ -852,7 +869,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    const cpuPower=type==='smash'?.62+.37*(skill?.attack??.35):.40+.47*(skill?.placement??.5);
    // 12-24 (user): an AI drive goes deep and flat (about 5.4 m), a defensive cut to the usual 4 m.
    // 12-24 user: clears reach the back line (were .89 / .88).
-   const depth={net:.16,drop:.21,smash:.83,drive:.8,lift:.95,clear:.97,block:.6,slice:.30}[type];
+   // 12-24 user: an AI smash lands by where it is struck, like a human PERFECT one plus 0.3 m (was .83 from anywhere).
+   const depth=type==='smash'?Math.min(6.6,smashLanding(Math.abs(b.y)/scale())+.3)*scale()/deep():{net:.16,drop:.21,drive:.8,lift:.95,clear:.97,block:.6,slice:.30}[type];
    a.jumpStroke=type==='smash'&&!!s.plan.jumpSmash;
    const hand=s.plan.overhead&&b.z>=2?s.plan.hand:(b.x-a.x)*-dir<0?'back':'fore';
    launch(a.id,type,{x:clamp(destX,-half()+.12,half()-.12),y:-dir*deep()*depth},hand,0,false,cpuPower);break;

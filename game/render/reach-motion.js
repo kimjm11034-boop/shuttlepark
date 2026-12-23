@@ -23,7 +23,7 @@ const HOLD_HUMAN=.4, HOLD_AI=.5, FADE=.06, ABORT=.25, REPLAN=.12;
 const group=id=>GROUPS.find(g=>g.id===id);
 const READY_G=group('drive'),READY_V=READY_G.items[0];
 const LFOOT=[-.2,.06],RFOOT=[.2,.02];
-const LOAD=.135,PRESS_HIT=.065,DASH=.3,DASH_BACK=.18,JUMP_AIR=2*3.65/9.81,LAND=.24,SPLIT=.22;   // jump: simulation.js jump()
+const LOAD=.135,PRESS_HIT=.065,DASH=.3,DASH_BACK=.18,JUMP_AIR=2*3.85/9.81,LAND=.24,SPLIT=.22;   // jump: simulation.js jump()
 const team=id=>id>>1;
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 

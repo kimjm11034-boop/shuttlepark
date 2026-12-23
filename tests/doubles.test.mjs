@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,defaults,readSwing,contactQuality} from '../game/rules/simulation.js';
+import {createMatch,defaults,readSwing,contactQuality,smashLanding} from '../game/rules/simulation.js';
 import {trace,integrate,shotVelocity} from '../game/rules/physics.js';
 const stroke=(dx,dy,z,net=false)=>readSwing([{x:0,y:0,t:0},{x:dx,y:dy,t:150}],.15,z,net);
-function strikeAt(type,power,error,y=-3,z=2.4){
- const game=createMatch({...defaults},()=>.99),s=game.s;game.start();   // .99: no mishit (12-04) - flight shapes only
+function strikeAt(type,power,error,y=-3,z=2.4,roll=.99){
+ const game=createMatch({...defaults},()=>roll),s=game.s;game.start();   // .99: no mishit (12-04) - flight shapes only
  Object.assign(s.players[0],{x:0,y:y-.45});
  Object.assign(s,{phase:'rally',last:2,ball:{x:0,y,z,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065-error}}});
  const radius=60*power;
@@ -89,8 +89,14 @@ test('every clear peaks at 5 m at most and lands where it was aimed',()=>{
 });
 test('smash, clear and drop from -6 to -4 m reach both ends of their landing ranges',()=>{
  for(const y of [-6,-5,-4]){
-  const weak=strikeAt('smash',.6,0,y,2.3),full=strikeAt('smash',1,0,y,2.3);
-  within(weak.landing.y,[4,4.1],`weak smash ${y}`);within(full.landing.y,[5.9,6],`full smash ${y}`);
+  // 12-24 user: a smash lands by where it is struck - PERFECT 4.75 m from the back line, closer in shorter (2 m from
+  // 1.5 m); GOOD 0.9 m and off-time 1.3 m deeper, slower. Power sets the pace, not the length.
+  const weak=strikeAt('smash',.6,0,y,2.3),full=strikeAt('smash',1,0,y,2.3),good=strikeAt('smash',1,-.15,y,2.3),late=strikeAt('smash',1,.3,y,2.3);
+  const at=smashLanding(-y);
+  within(full.landing.y,[at-.05,at+.05],`full smash ${y}`);within(weak.landing.y,[at-.05,at+.05],`weak smash ${y}`);
+  within(good.landing.y,[at+.85,at+.95],`good smash ${y}`);within(late.landing.y,[Math.min(6.55,at+1.25),Math.min(6.6,at+1.35)],`late smash ${y}`);
+  assert.ok(full.shot.speed>good.shot.speed&&good.shot.speed>late.shot.speed&&weak.shot.speed<full.shot.speed,`smash pace ${y}`);
+  assert.ok(full.landing.netHeight>1.524&&full.landing.netHeight<1.62,`perfect smash skims the tape ${y}`);
   const short=strikeAt('clear',.1,0,y,2.25),long=strikeAt('clear',1,0,y,2.25);
   assert.equal(long.shot.type,'clear');
   // 12-24 user: clears by timing - PERFECT to the back line (power 0.1 still 6 m), GOOD 4.5-5 m, the rest within 4.5 m.
@@ -106,6 +112,21 @@ test('smash, clear and drop from -6 to -4 m reach both ends of their landing ran
    assert.ok((power<.3||drop.shot.angle<=0)&&drop.landing.apex<=2.3+(power<.3?.3:1e-9)&&drop.landing.netHeight>1.524&&drop.landing.netHeight<1.9,`${y} ${power}: ${drop.shot.angle} ${drop.landing.apex}`);
   }
  }
+});
+// 12-24 user: a smash is a straight line - only the end bends over, gradually (no stall and drop); now and then
+// even a good one catches the net.
+test('a smash runs straight and bends over gently at the end; a small share are netted',()=>{
+ for(const [y,z] of [[-6,2.3],[-6,2.65],[-4,2.3]]){
+  const r=strikeAt('smash',1,0,y,z),b={...r.game.s.ball},slope=b.vz/b.vy,y0=b.y,z0=b.z,pts=[];
+  while(b.z>0){integrate(b,1/480);pts.push({...b});}
+  const end=pts.at(-1),span=end.y-y0,off=f=>{const p=pts.find(p=>p.y>=y0+f*span);return z0+slope*(p.y-y0)-p.z;};
+  assert.ok(off(.5)<.08,`straight first half ${y} ${z}: ${off(.5)}`);
+  const fall=Math.atan2(-end.vz,end.vy)*180/Math.PI;
+  assert.ok(fall<=(y<-5?42:55),`gentle fall ${y} ${z}: ${fall}`);
+  assert.ok(Math.hypot(end.vx,end.vy,end.vz)*3.6>=50,`no stall ${y} ${z}`);
+ }
+ const caught=strikeAt('smash',1,0,-5,2.3,.01);
+ assert.ok(caught.landing.netHeight<1.524,`netted smash ${caught.landing.netHeight}`);
 });
 // 12-24 (user): a drive is a hard, nearly flat stroke from 3-5 m that lands from 4.5 m to the back line (was 3-6 m).
 // 12-24 (user): the timing sets a drive's length from anywhere - PERFECT at full power to the back line, GOOD about
