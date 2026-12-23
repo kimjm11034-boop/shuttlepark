@@ -414,8 +414,11 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const targetWithTiming=shaped?target:{x:target.x,y:target.y*(.70+.30*quality)};
   const origin={...b,drag:COURT.drag};
   // 12-24 user: a drive off the PERFECT / GOOD window comes off weak (physics.js `soft`).
-  const soft=mapped==='drive'&&isHuman(id)&&!serve&&!['PERFECT','GOOD'].includes(gradeFive(error,gearOf(id).window));
-  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft}:null);
+  const grade=isHuman(id)&&!serve?gradeFive(error,gearOf(id).window):'PERFECT',soft=mapped==='drive'&&!['PERFECT','GOOD'].includes(grade);
+  // 12-24 user: a drive met low (under 1.0 m) in the front court (within 2.5 m of the net) often catches the net -
+  // 30% PERFECT, 50% GOOD, 70% off-time (human strokes; the AI does not play it).
+  const netted=mapped==='drive'&&isHuman(id)&&!serve&&b.z<1&&Math.abs(b.y)<=2.5&&random()<({PERFECT:.3,GOOD:.5}[grade]??.7);
+  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted}:null);
   if(!shaped&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
    const loft=shotVelocity(origin,targetWithTiming,'block');
    if((loft.prediction.netHeight??0)>(v.prediction.netHeight??0))v=loft;
@@ -713,7 +716,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    smash:span(4,6,(power-smashThreshold)/(1-smashThreshold)),clear:span(4,6,power),drop:span(1,2,power/smashThreshold),
    // Drive by timing (12-24 user): PERFECT and full power to the back line, GOOD about 5 m, BAD / EARLY / LATE
    // about 4 m - from anywhere in the court.
-   drive:(graded==='PERFECT'?5+1.6*power:graded==='GOOD'?4.4+.7*power:3.6+.6*power)/6.7,
+   // From 2.0 m up (a weak swing that is not a smash) it stays 4-6 m.
+   drive:Math.min(b.z>=smashHeight?6:6.6,graded==='PERFECT'?5+1.6*power:graded==='GOOD'?4.4+.7*power:3.6+.6*power)/6.7,
    // The smallest semicircle the game reads as a cut is about 20% power.
    slice:span(1,3.5,(power-.2)/.8),block:span(2.6,5,(power-.2)/.8)}[g.type]*(pushed&&['clear','lift','smash','drive','push'].includes(g.type)?1-.3*Math.min(1,-zone):1)
    *(mishit?.74+.14*random():1);

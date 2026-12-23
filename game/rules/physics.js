@@ -32,6 +32,7 @@ export const CUT_DRAG = .05, CUT_BRAKE = 1.2;
 // Most drag for a drop: it leaves flat from the contact (its highest point); a soft one that would still
 // land long rises a little instead (user 12-24).
 export const DROP_DRAG = .3;
+export const DRIVE_TOP = 2.2;   // 12-24 user: a rising drive peaks no higher than this
 export function trace(initial, dt = DT, maxTime = 7) {
   const b = { ...initial }; let netHeight = null, apex = b.z, t = 0, intercept = null;
   for (; t < maxTime && b.z > 0; t += dt) {
@@ -140,7 +141,7 @@ export function validServiceLanding(ball,layout){return ball.y*layout.side<=-1.9
 //  cut    - below the tape a long, low rise peaking 0.2-0.7 m past the net, then a round fall (12-24 user
 //           drawing; was: braked to the floor 0.5-0.7 m past it); above the tape
 //           the attacking cut leaves nearly straight and about 20% faster than a drop (user 12-04).
-function impactFlight(pos,target,type,power,{quality,error,soft=false}){
+function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=false}){
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1;
   const side=Math.sign(dy)||1,land=Math.abs(target.y),miss=1-quality;
   const below=pos.z<COURT.net+.05,cut=type==='slice'||type==='block';
@@ -275,17 +276,21 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false}){
   }
   // Drive: hard and flat. Up to 55 m/s (198 km/h) a longer drive is struck harder; past that a
   // cleaner, faster-travelling flight carries it instead.
-  // 12-24 (user drawings, by contact height): from 1.8 m up it leaves flat or a little downward; lower, it
-  // rises and peaks further along its own flight - about 30% of the way from 1.4 m, 55% from 0.9 m and
-  // below - at roughly 1.6-1.85 m. The length comes from the timing (simulation.js: PERFECT to the back
+  // 12-24 (user drawings, by contact height): from 1.5 m up it leaves flat (1.5-1.6 m: level, then falls late)
+  // or downward (1.75 m and up: a falling line; from 2.0 m a weak drive curving down to 4-6 m); lower, it rises
+  // and peaks further along its own flight - about 25% of the way from 1.4 m, 45% from 1.0 m, 50% from 0.9 m
+  // and below - at roughly 1.6-2.2 m. The length comes from the timing (simulation.js: PERFECT to the back
   // line, GOOD about 5 m, off-time about 4 m); a weak one is slower and heavier and fades out of the air.
   const pace=(25+17*power)*(.6+.4*quality);
-  const rise=.5*clamp((1.8-pos.z)/.9,0,1)**.7,from=pos.y*side;
+  // Netted (simulation.js: a low drive from the front court often catches the tape): it meets the net below the top.
+  if(netted)return finish(launch(angleThrough(pace,COURT.drag,COURT.net-.12),pace));
+  const rise=.5*clamp((1.5-pos.z)/.6,0,1)**.4,from=pos.y*side;
   let make;
   if(rise<.04){
     // Flat or downward. 12-24 user: a mistimed drive no longer floats up - it keeps the shape, only weaker and shorter.
     const attack=clamp((pos.z-COURT.net-.03)/.45,0,1);
-    make=(v,d)=>launch(Math.max(-.6-3.8*power*attack,angleThrough(v,d,COURT.net+.11)),v,d);
+    // 12-24 user drawing: from 1.5-1.6 m it skims the tape at about 1.55 m rather than lifting to clear it.
+    make=(v,d)=>launch(Math.max(-.6-3.8*power*attack,angleThrough(v,d,COURT.net+.04)),v,d);
   }else make=(v,d)=>{
     // Lowest take-off whose highest point is `rise` of the way along the flight, still clearing the net.
     const part=a=>{const f=fly(launch(a,v,d));return (f.apex-from)/Math.max(.1,f.land-from);};
@@ -296,11 +301,27 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false}){
     return fly(shot).net<COURT.net+.06?launch(angleThrough(v,d,COURT.net+.06),v,d):shot;
   };
   const ok=shot=>fly(shot).land>=land,ceilingOf=q=>55*(.9+.1*q);
+  // 12-24 user: a rising drive peaks no higher than 2.2 m. Met low close to the net it must climb steeply to clear
+  // the tape, and at drive pace that climb carries it to 2.5 m; the drawn flight is a slower, lighter one
+  // (about 55-75 km/h) that lifts over the tape and turns over by 2.2 m. Lightest drag from the normal one
+  // down that can do it, at the pace that carries it to the landing.
+  function lowered(shot){
+    if(rise<.04||fly(shot).top<=DRIVE_TOP+.05)return shot;
+    for(let d=COURT.drag;d>=.08;d-=.02){
+      const at=v=>launch(angleThrough(v,d,COURT.net+.04),v,d);
+      let low=6,high=shot.speed;if(fly(at(high)).land<land)continue;
+      for(let i=0;i<14;i++){const v=(low+high)/2;if(fly(at(v)).land<land)low=v;else high=v;}
+      const best=at(high);if(fly(best).top<=DRIVE_TOP+.05)return best;
+    }
+    return shot;
+  }
   if(soft){
     // 12-24 user: an off-time drive (BAD / EARLY / LATE) comes off weak - the slowest pace from its own, at most 30 m/s (108 km/h),
     // that carries to its landing opened from its shape by no more than 0.2 m above a high contact (or the tape),
-    // so it neither floats nor flies hard; a lower contact keeps its rising shape, up to 1.95 m. Then settled with drag.
-    const cap=rise<.04?Math.max(pos.z,COURT.net+.1)+.2:1.95;
+    // so it neither floats nor flies hard. Then settled with drag.
+    // A rising (low-contact) drive keeps its own shape and is only struck as hard as that shape needs.
+    if(rise>=.04){const v=slowest(Math.min(pace,30),ceilingOf(quality),v=>ok(make(v,COURT.drag)));return finish(lowered(settle(d=>make(v,d))));}
+    const cap=Math.max(pos.z,COURT.net+.1)+.2;
     const opened=v=>{let a=make(v,COURT.drag).angle;
       if(!ok(launch(a,v))){let low=a,high=45;for(let i=0;i<14;i++){const m=(low+high)/2;if(ok(launch(m,v)))high=m;else low=m;}a=high;}
       return launch(a,v);};
@@ -315,7 +336,7 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false}){
     for(let i=0;i<12;i++){const d=(low+high)/2;if(ok(make(shot.speed,d)))low=d;else high=d;}
     shot=make(shot.speed,low);
   }
-  return finish(settle(d=>make(shot.speed,d),shot.drag));
+  return finish(lowered(settle(d=>make(shot.speed,d),shot.drag)));
   function finish(shot){return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dir:side},1/120)};}
 }
 export function shotVelocity(pos, target, type, power = .7, impact = null) {

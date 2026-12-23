@@ -87,6 +87,20 @@ test('drives: PERFECT to the back line, GOOD about 5 m, off-time about 4 m, from
   if(z>=1.85)assert.ok(perfect.shot.angle<=0);else assert.ok(f.apex>0,`apex ${y} ${z}: ${f.apex}`);
  }
 });
+// 12-24 (user drawings, front court and high contacts): from 1.57 m a drive skims the tape level; from 2.0 m a weak
+// (non-smash) drive curves down to 4-6 m; met under 1.0 m within 2.5 m of the net it often catches the net.
+test('drives from the front court: level from 1.57 m, 4-6 m from 2.0 m, and a low one often netted',()=>{
+ // Keyboard drive key: in the front court a mouse swing reads as other strokes, the key always plays a drive.
+ const key=(error,y,z,rng=.99)=>{const game=createMatch({...defaults},()=>rng),s=game.s;game.start();Object.assign(s.players[0],{x:0,y:y-.45});
+  Object.assign(s,{phase:'rally',last:2,ball:{x:0,y,z,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065-error}}});
+  game.swing('fore',[],.1,{force:{type:'drive',power:1}});for(let i=0;i<12&&!s.lastShot;i++)game.tick(1/120);
+  assert.equal(s.lastShot.type,'drive');return {game,landing:trace(s.ball)};};
+ const level=key(0,-1,1.57),f=flightOf(level.game.s.ball);
+ assert.ok(f.net>1.524&&f.net<1.6&&f.top<1.62,`level: net ${f.net} top ${f.top}`);within(level.landing.y,[6.4,6.65],'level');
+ for(const error of [0,-.15,.3]){const high=key(error,-1.9,2.05);assert.ok(high.game.s.lastShot.angle<=0);within(high.landing.y,[3.8,6.05],`high ${error}`);}
+ assert.ok(key(0,-2,.8,.1).landing.netHeight<1.524,'netted');const over=key(0,-2,.8,.99);assert.ok(over.landing.netHeight>1.524,'over');
+ {const f=flightOf(over.game.s.ball);assert.ok(f.top<=2.3&&over.landing.y>6.3,`low front drive peaks by 2.2 m: ${f.top} -> ${over.landing.y}`);}
+});
 // 12-24 (user's drawings): a long, low rise whose highest point is just past the net (0.2-0.7 m), then a round fall
 // that still carries the shuttle forward at least a metre - not braked to the floor right after the top.
 test('cuts struck below the tape are slow, peak just past the net and come down in one round curve',()=>{
