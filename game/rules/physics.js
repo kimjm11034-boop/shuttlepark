@@ -402,6 +402,7 @@ export function shotVelocity(pos, target, type, power = .7, impact = null) {
   if(impact && ['smash','drive','slice','block','drop','clear'].includes(type))
     return impactFlight(pos,target,type,clamp(power,0,1),impact);
   if(type==='clear'||type==='lift')return lob(pos,target,clearTop(power));
+  if(type==='net'&&impact?.hairpin)return hairpinFlight(pos,target,impact);
   // 같은 항력 적분기로 사전 궤적을 계산합니다. 단순 직선 에임으로 인한 상시 네트/아웃을 방지하며,
   // 도달 거리와 네트 여유를 함께 평가합니다. 파워는 목표 깊이와 출발 속도/각도 선택에 반영합니다.
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy);
@@ -429,6 +430,27 @@ export function shotVelocity(pos, target, type, power = .7, impact = null) {
     if(!best||score<best.score) best={...velocity,speed,score,prediction:result,angle:deg};
   }
   return best;
+}
+// 12-24 user: a hairpin by timing. PERFECT hugs the tape (3 cm over) and drops off it; GOOD stays close (10 cm); BAD /
+// EARLY / LATE float a little (22 cm) - from low down (simulation.js HAIRPIN_LOW) and struck hard (power over 0.6),
+// high (45 cm). It crosses at the top of its arc - the lowest take-off that clears that height - at the slowest pace
+// that still reaches its landing (power sets that, 0.8-1.5 m; unchanged).
+export const HAIRPIN_OVER = {PERFECT: .03, GOOD: .10, rest: .22, high: .45};
+function hairpinFlight(pos, target, {grade='PERFECT', power=.5, low=false}) {
+  const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1,side=Math.sign(dy)||1,land=Math.abs(target.y);
+  const over=grade==='PERFECT'?HAIRPIN_OVER.PERFECT:grade==='GOOD'?HAIRPIN_OVER.GOOD:low&&power>.6?HAIRPIN_OVER.high:HAIRPIN_OVER.rest;
+  const h=COURT.net+over;
+  const make=(a,v,dive=0)=>{const r=a*Math.PI/180,hz=v*Math.cos(r);return {vx:hz*dx/distance,vy:hz*dy/distance,vz:v*Math.sin(r),speed:v,angle:a,drag:COURT.drag,brake:0,early:false,dive,diveAt:0,dir:side};};
+  const fly=s=>{const b={...pos,...s};let net=-1,floor=0;
+    for(let i=0;i<1200&&b.z>0;i++){const y=b.y,z=b.z;integrate(b,1/120);if(y*b.y<=0&&y!==b.y)net=z+(b.z-z)*(-y/(b.y-y));if(b.z<=0)floor=(y+(b.y-y)*z/(z-b.z))*side;}
+    return {net,floor};};
+  const through=(v,dive=0)=>{let lo=-30,hi=85;for(let i=0;i<18;i++){const a=(lo+hi)/2;if(fly(make(a,v,dive)).net<h)lo=a;else hi=a;}return make(hi,v,dive);};
+  let lo=1,hi=20;for(let i=0;i<18;i++){const v=(lo+hi)/2;if(fly(through(v)).floor<land)lo=v;else hi=v;}
+  let shot=through(hi);
+  // Still deep at its slowest (over the tape from low down): it drops off the tape (dive from the net) - not a quicker
+  // take-off on more drag, which would make a soft one leave faster than a firm one.
+  if(fly(shot).floor>land+.03){let a=0,b=400;for(let i=0;i<16;i++){const k=(a+b)/2;if(fly(through(hi,k)).floor>land)a=k;else b=k;}shot=through(hi,b);}
+  return {...shot,prediction:trace({...pos,...shot},1/120)};
 }
 export function groundWinner(ball, lastHit) {
   const inside=Math.abs(ball.x)<=COURT.halfWidth+.02 && Math.abs(ball.y)<=COURT.halfLength+.02;

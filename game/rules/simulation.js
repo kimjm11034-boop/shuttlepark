@@ -121,6 +121,8 @@ export function gradeFive(error,widen=1){
 // (3.3 m) with a smash or push, falling to ~30% at the back. Drives keep 80% of it, drops and cuts 35%.
 // Smash landing for a PERFECT contact struck `dist` metres from the net (12-24 user): 4.75 m from the back line (6 m),
 // 2 m from 1.5 m, straight between.
+// A hairpin met below this height (m) and struck hard floats high when it is not PERFECT or GOOD (12-24 user).
+const HAIRPIN_LOW=.8;
 // How much higher than the usual overhead an AI jump smash is met (12-24 user: "a little higher").
 const JUMP_REACH=.12;
 // Take-off speed of a jump (12-24 user: a jump smash a little higher - was 3.65, 0.68 m; now 0.75 m). reach-motion.js JUMP_AIR.
@@ -438,8 +440,12 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    ||mapped==='smash'&&!serve&&random()<({PERFECT:.02,GOOD:.03}[grade]??.06);
   // 12-24 user: a PERFECT drop from the rear court (within 1.2 m of the back line) comes off a little faster.
   const crisp=mapped==='drop'&&grade==='PERFECT'&&Math.abs(b.y)>=deep()-1.2;
-  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted,crisp,grade}:null);
-  if(!shaped&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
+  // 12-24 user: a hairpin by timing - PERFECT hugs the tape and drops, GOOD close to it, the rest float a little (a hard
+  // one from low down floats high). Serves keep their own flight.
+  const hairpin=mapped==='net'&&!serve;
+  let v=hairpin?shotVelocity(origin,targetWithTiming,'net',power*quality,{hairpin:true,grade,power,low:b.z<HAIRPIN_LOW})
+   :shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted,crisp,grade}:null);
+  if(!shaped&&!hairpin&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
    const loft=shotVelocity(origin,targetWithTiming,'block');
    if((loft.prediction.netHeight??0)>(v.prediction.netHeight??0))v=loft;
   }

@@ -138,6 +138,22 @@ test('a smash runs straight and bends over gently at the end; a small share are 
  const caught=strikeAt('smash',1,0,-5,2.3,.01);
  assert.ok(caught.landing.netHeight<1.524,`netted smash ${caught.landing.netHeight}`);
 });
+// 12-24 user: a PERFECT hairpin hugs the tape and drops off it, GOOD stays close, the rest float a little - and from low
+// down struck hard, high. Its length (power) is unchanged.
+test('hairpins by timing: PERFECT hugs the tape, GOOD close, the rest float (high when hard from low down)',()=>{
+ const pin=(power,error,y,z)=>{const game=createMatch({...defaults},()=>.99),s=game.s;game.start();Object.assign(s.players[0],{x:0,y:y-.45});
+  Object.assign(s,{phase:'rally',last:2,ball:{x:0,y,z,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065-error}}});
+  game.swing('fore',[],.1,{force:{type:'net',power}});for(let i=0;i<12&&!s.lastShot;i++)game.tick(1/120);
+  assert.equal(s.lastShot.type,'net');return trace(s.ball);};
+ for(const [y,z] of [[-1,1],[-1.5,.5],[-.6,1.2]])for(const power of [.2,.9]){
+  const over=error=>pin(power,error,y,z).netHeight-1.524;
+  const perfect=over(0),good=over(-.2),late=over(.3);
+  assert.ok(perfect>.01&&perfect<.05,`perfect ${y} ${z} ${power}: ${perfect}`);
+  assert.ok(good>.08&&good<.12,`good ${y} ${z} ${power}: ${good}`);
+  assert.ok(late>(z<.8&&power>.6?.4:.2)&&late<(z<.8&&power>.6?.5:.25),`late ${y} ${z} ${power}: ${late}`);
+  const l=pin(power,0,y,z).y;assert.ok(l>.7&&l<1.45,`length ${l}`);
+ }
+});
 // 12-24 (user): a drive is a hard, nearly flat stroke from 3-5 m that lands from 4.5 m to the back line (was 3-6 m).
 // 12-24 (user): the timing sets a drive's length from anywhere - PERFECT at full power to the back line, GOOD about
 // 5 m, BAD / EARLY / LATE about 4 m. The contact height sets its shape: from 1.85 m flat or downward, lower it rises
