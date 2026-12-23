@@ -195,7 +195,10 @@ export async function createCourt(canvas,settings){
  const samples=[],trailGeometry=new T.BufferGeometry();
  const trailPositions=new T.Float32BufferAttribute(new Float32Array(12*3),3);
  trailGeometry.setAttribute('position',trailPositions);
- const trail=new T.Line(trailGeometry,new T.LineBasicMaterial({color:'#e3f5e1',transparent:true,opacity:.36,depthWrite:false}));
+ // 12-24: the streak fades out towards its tail (vertex alpha) instead of ending in a hard cut.
+ const trailColors=new T.Float32BufferAttribute(new Float32Array(12*4),4),TRAIL_RGB=new T.Color('#e3f5e1');
+ trailGeometry.setAttribute('color',trailColors);
+ const trail=new T.Line(trailGeometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.36,depthWrite:false}));
  trail.frustumCulled=false;scene.add(trail);
  let trailShot=null;
  function updateTrail(s){
@@ -206,7 +209,8 @@ export async function createCourt(canvas,settings){
   if(!samples.length||s.time-samples.at(-1).time>=1/55)samples.push({time:s.time,x:s.ball.x,y:s.ball.z,z:-s.ball.y});
   samples.forEach((p,i)=>trailPositions.setXYZ(i,p.x,p.y,p.z));
   trailPositions.setXYZ(samples.length,s.ball.x,s.ball.z,-s.ball.y);
-  trailGeometry.setDrawRange(0,samples.length+1);trailPositions.needsUpdate=true;
+  for(let i=0;i<=samples.length;i++){const a=samples.length?i/samples.length:1;trailColors.setXYZW(i,TRAIL_RGB.r,TRAIL_RGB.g,TRAIL_RGB.b,a*a*(3-2*a));}
+  trailGeometry.setDrawRange(0,samples.length+1);trailPositions.needsUpdate=true;trailColors.needsUpdate=true;
  }
  const playerFx=createPlayerEffects(canvas,cam);
  const effectRackets=[own,...actors.map(a=>a.bigRacket)];
@@ -227,6 +231,16 @@ export async function createCourt(canvas,settings){
  let lastSurface,lastInReach=null,lastCourtW=0,lastCourtL=0;
  const COLOR_REACH=new T.Color('#d7f65a'),COLOR_IDLE=new T.Color('#81efd2'),shuttleVelTmp=V(),serviceTmp=V(),aimTmp=V();
  // E-2 (12-12): removed duplicate adaptResolution() which fought with adaptQuality() below and ignored ?quality=.
+ // 12-24: the shuttle turns to its flight like a real one - it flips over just after the hit (skirt first to cork
+ // first) and swings round as it turns over at the end of a flight, faster the faster it flies, instead of snapping
+ // to the new direction in a single frame.
+ const shuttleAim=new T.Quaternion();let shuttleAimed=false;
+ function aimShuttle(b,dt){
+  shuttleVelTmp.set(-b.vx,-b.vz,b.vy);if(shuttleVelTmp.lengthSq()<=.01)return;
+  shuttleAim.setFromUnitVectors(UP,shuttleVelTmp.normalize());
+  if(!shuttleAimed){shuttle.quaternion.copy(shuttleAim);shuttleAimed=true;return;}
+  shuttle.quaternion.slerp(shuttleAim,1-Math.exp(-T.MathUtils.clamp(4+1.1*Math.hypot(b.vx,b.vy,b.vz),6,40)*dt));
+ }
  function render(s,held,_handOffset,winding=false){
   const renderStart=performance.now();
   if(settings.surface!==lastSurface){
@@ -275,11 +289,12 @@ export async function createCourt(canvas,settings){
     const close=cam.position.distanceTo(figures[i+1].body.position)<2.6;figures[i+1].root.visible=!close;if(actor.bigRacket)actor.bigRacket.visible=!close;}
   }
   shuttle.visible=shadow.visible=!!b;
+  if(!b)shuttleAimed=false;
   updateTrail(s);
   if(b){shuttle.position.set(b.x,b.z,-b.y);const distance=shuttle.position.distanceTo(cam.position);
    const metresPerPixel=2*distance*Math.tan(T.MathUtils.degToRad(cam.fov/2))/Math.max(1,canvas.clientHeight);
    const visibilityScale=T.MathUtils.clamp(12*metresPerPixel/.065,1,4);
-   shuttle.scale.setScalar(settings.bird*(mobile?4:3)*T.MathUtils.clamp(visibilityScale/2,1,1.6));shuttleVelTmp.set(-b.vx,-b.vz,b.vy);if(shuttleVelTmp.lengthSq()>.01)shuttle.quaternion.setFromUnitVectors(UP,shuttleVelTmp.normalize());
+   shuttle.scale.setScalar(settings.bird*(mobile?4:3)*T.MathUtils.clamp(visibilityScale/2,1,1.6));aimShuttle(b,dt);
    shadow.position.set(b.x,.012,-b.y);shadow.scale.setScalar(2.2);}
   showLanding(s);groundShuttles(s,b);
   if(crowd){const on=settings.crowd!=='off';crowd.visible=on;const now=performance.now();if(on&&now>=nextCrowdUpdate){crowd.update(s.time,s.phase==='point'?1:0);nextCrowdUpdate=now+1000/(mobile?20:30);}}

@@ -67,28 +67,35 @@ test('smash, clear and drop from -6 to -4 m reach both ends of their landing ran
   for(const power of [.15,.55]){
    const drop=strikeAt('drop',power,0,y,2.3);assert.equal(drop.shot.type,'drop');
    within(drop.landing.y,[1,2],`drop ${y}`);
-   // The contact is the highest point of a drop.
-   assert.ok(drop.shot.angle<=0&&drop.landing.apex<=2.3+1e-9&&drop.landing.netHeight>1.524&&drop.landing.netHeight<1.9);
+   // The contact is the highest point of a drop; a soft one from deep may rise up to 0.3 m (user 12-24, no brake).
+   assert.ok((power<.3||drop.shot.angle<=0)&&drop.landing.apex<=2.3+(power<.3?.3:1e-9)&&drop.landing.netHeight>1.524&&drop.landing.netHeight<1.9,`${y} ${power}: ${drop.shot.angle} ${drop.landing.apex}`);
   }
  }
 });
-test('drives: 3-6 m from above the tape, 4-6 m from below it, rising to 1.55-2.0 m at the net and peaking past it',()=>{
- for(const y of [-5,-2]){
-  for(const [z,near] of [[1.85,3],[1.4,4]]){
-   const soft=strikeAt('drive',0,0,y,z),hard=strikeAt('drive',1,0,y,z);
-   within(soft.landing.y,[near,near+.2],`soft drive ${y} ${z}`);within(hard.landing.y,[5.9,6],`hard drive ${y} ${z}`);
-   assert.ok(hard.shot.speed<200);
-  }
-  const low=strikeAt('drive',.6,0,y,1.4),f=flightOf(low.game.s.ball);
-  assert.ok(f.net>=1.55&&f.net<=2.0&&f.apex>0,`low drive ${y}: net ${f.net} apex ${f.apex}`);
+// 12-24 (user): a drive is a hard, nearly flat stroke from 3-5 m that lands from 4.5 m to the back line (was 3-6 m).
+// 12-24 (user): the timing sets a drive's length from anywhere - PERFECT at full power to the back line, GOOD about
+// 5 m, BAD / EARLY / LATE about 4 m. The contact height sets its shape: from 1.85 m flat or downward, lower it rises
+// and peaks past the net.
+test('drives: PERFECT to the back line, GOOD about 5 m, off-time about 4 m, from any position and height',()=>{
+ for(const y of [-5,-3,-2])for(const z of [1.85,1.4,1.1]){
+  const at=error=>strikeAt('drive',1,error,y,z);
+  const perfect=at(0);within(perfect.landing.y,[6.4,6.65],`perfect ${y} ${z}`);assert.ok(perfect.shot.speed<200);
+  within(at(-.15).landing.y,[4.7,5.3],`good ${y} ${z}`);
+  for(const error of [.15,.3])within(at(error).landing.y,[3.8,4.4],`off ${y} ${z} ${error}`);
+  const f=flightOf(perfect.game.s.ball);
+  assert.ok(f.net>=1.55&&f.net<=2.0,`net ${y} ${z}: ${f.net}`);
+  if(z>=1.85)assert.ok(perfect.shot.angle<=0);else assert.ok(f.apex>0,`apex ${y} ${z}: ${f.apex}`);
  }
 });
-test('cuts struck below the tape are slow, climb over the net and turn over 0.5-0.7 m past it',()=>{
+// 12-24 (user's drawings): a long, low rise whose highest point is just past the net (0.2-0.7 m), then a round fall
+// that still carries the shuttle forward at least a metre - not braked to the floor right after the top.
+test('cuts struck below the tape are slow, peak just past the net and come down in one round curve',()=>{
  for(const y of [-5,-4,-3])for(const z of [1.0,1.4])for(const power of [.22,.6,1]){
   const cut=strikeAt('cut',power,0,y,z),f=flightOf(cut.game.s.ball);
-  assert.ok(cut.shot.speed<115,`speed ${cut.shot.speed}`);
-  assert.ok(f.net>=1.55&&f.net<=2.0&&f.apex>=.45&&f.apex<=.75,`${y} ${z} ${power}: net ${f.net} apex ${f.apex}`);
-  within(cut.landing.y,z<1.25?[1,3]:[1,3.5],`cut ${y} ${z} ${power}`);
+  // A cut loses speed all the way (its brake fades in from 2 m before the net), so it may leave up to 130 km/h.
+  assert.ok(cut.shot.speed<130,`speed ${cut.shot.speed}`);
+  assert.ok(f.net>=1.55&&f.net<=2.0&&f.apex>=.15&&f.apex<=.9&&f.land-f.apex>=1&&f.bend<=1.8,`${y} ${z} ${power}: net ${f.net} apex ${f.apex} land ${f.land} bend ${f.bend}`);
+  within(cut.landing.y,z<1.25?[2.6,5]:[1,3.5],`cut ${y} ${z} ${power}`);
  }
 });
 test('an early cut graded GOOD floats but stays at or below 2.0 m over the net, even from a high contact',()=>{
@@ -107,32 +114,37 @@ test('a smash swung at a shuttle at or above 2.0 m stays a smash at a lower cont
  assert.equal(s.lastShot.type,'smash');assert.ok(s.players[0].hit.z<2.0&&s.lastShot.angle<=0);
  const r=trace(s.ball);assert.ok(r.netHeight>1.524&&r.y>=3.9&&r.y<=6.1);
 });
+// bend: the sharpest turn of the path against gravity alone (1 = a free flight; a brake past the net bent it 3-7 times harder).
 function flightOf(ball){
- const b={...ball},side=Math.sign(b.vy)||1;let net=null,top=b.z,apex=b.y*side;
- for(let i=0;i<900&&b.z>0;i++){const y=b.y,z=b.z;integrate(b,1/120);if(y*b.y<=0&&y!==b.y)net=z+(b.z-z)*(-y/(b.y-y));if(b.z>top){top=b.z;apex=b.y*side;}}
- return {net,top,apex};
+ const b={...ball},side=Math.sign(b.vy)||1;let net=null,top=b.z,apex=b.y*side,bend=0;
+ for(let i=0;i<900&&b.z>0;i++){const y=b.y,z=b.z,vh=Math.hypot(b.vx,b.vy),vz=b.vz;integrate(b,1/120);if(y*b.y<=0&&y!==b.y)net=z+(b.z-z)*(-y/(b.y-y));if(b.z>top){top=b.z;apex=b.y*side;}
+  const ah=(Math.hypot(b.vx,b.vy)-vh)*120,az=(b.vz-vz)*120;bend=Math.max(bend,Math.abs(vh*az-vz*ah)/Math.max(Math.hypot(vh,vz),.5)/9.81);}
+ return {net,top,apex,land:b.y*side,bend};
 }
-test('drives from 2-5 m land 3-6 m past the net at any power or timing',()=>{
+test('drives from 2-5 m land 3.6-6.6 m past the net at any power or timing',()=>{
  for(const y of [-5,-3.5,-2])for(const z of [1.4,1.85])for(const power of [.3,.85])for(const error of [0,.28]){
   const d=strikeAt('drive',power,error,y,z);assert.equal(d.shot.type,'drive');
-  assert.ok(d.landing.netHeight>1.524&&d.landing.y>=2.95&&d.landing.y<=6.05,`${y} ${z} ${power} ${error} -> ${d.landing.y}`);
+  assert.ok(d.landing.netHeight>1.524&&d.landing.y>=3.6&&d.landing.y<=6.65,`${y} ${z} ${power} ${error} -> ${d.landing.y}`);
  }
 });
 test('drive trajectory responds to impact timing, racket power and a low defensive contact',()=>{
  // Drive band 1.25-2.0 m: above the tape a clean drive leaves flat or downward.
  const clean=strikeAt('drive',.85,0,-3,1.9),mistimed=strikeAt('drive',.85,.45,-3,1.9),soft=strikeAt('drive',.3,0,-3,1.9);
- assert.ok(clean.shot.angle<=0&&mistimed.shot.angle>0);
+ // 12-24 user: a mistimed drive does not float up - same flat shape, weaker and shorter.
+ assert.ok(clean.shot.angle<=0&&mistimed.shot.angle<=0&&mistimed.landing.y<clean.landing.y-1);
  assert.ok(clean.shot.speed>mistimed.shot.speed&&clean.shot.speed>soft.shot.speed);
  const defensive=strikeAt('drive',.85,0,-3,1.1);assert.ok(defensive.shot.angle>0&&defensive.landing.netHeight>1.524);
 });
-test('cuts from three to five metres land 1-3.5 m (attacking) or 1-3 m (defensive) and can float or lose the point at the net',()=>{
+test('cuts from three to five metres land 1-3.5 m (attacking) or 2.6-5 m (defensive) and can float or lose the point at the net',()=>{
  for(const y of [-3,-4,-5])for(const z of [1.1,1.8]){
   const short=strikeAt('cut',.30,0,y,z),deep=strikeAt('cut',.85,0,y,z);
   assert.equal(short.shot.type,z<1.25?'block':'slice');
-  assert.ok(short.landing.y>=.95&&deep.landing.y<=(z<1.25?3.05:3.55)&&deep.landing.y-short.landing.y>1);
+  // 12-24 (user): a defensive cut lands 2.6 m when short, 4 m usually and 5 m when long (was 1-3 m).
+  assert.ok(short.landing.y>=(z<1.25?2.55:.95)&&deep.landing.y<=(z<1.25?5.05:3.55)&&deep.landing.y-short.landing.y>1);
   assert.ok(short.landing.netHeight>1.524&&deep.landing.netHeight>1.524);
   // Defensive cut climbs over the tape; the attacking cut (1.25-2.0 m) leaves nearly straight.
-  assert.ok(z<1.25?deep.shot.angle>10:Math.abs(deep.shot.angle)<6);
+  // (12-24: the defensive cut's rise is long and low, about 10-16 degrees)
+  assert.ok(z<1.25?deep.shot.angle>8:Math.abs(deep.shot.angle)<6);
   const early=strikeAt('cut',.85,-.45,y,z),late=strikeAt('cut',.85,.45,y,z);
   assert.ok(early.landing.netHeight>deep.landing.netHeight+.25);
   // 12-04 five grades: a slightly late cut (BAD, up to 0.18 s) still clears the tape.
@@ -224,15 +236,17 @@ test('defence covers either sideline against an attack and can intercept a smash
 
 // 12-04 five grades: GOOD (early) and BAD (late) within 0.18 s keep the course (without a mishit) and most of the
 // pace; EARLY / LATE beyond that are clearly weaker.
-test('an 80% drive keeps its chosen lateral course and most of its pace 180 ms either side of contact',()=>{
+test('an 80% drive keeps its chosen lateral course 180 ms either side of contact; early (GOOD) keeps most of its pace',()=>{
  const clean=strikeAt('drive',.8,0,-4,1.9);
- for(const error of [-.3,.3])assert.ok(strikeAt('drive',.8,error,-4,1.9).shot.speed<strikeAt('drive',.8,error>0?.18:-.18,-4,1.9).shot.speed);
+ // EARLY / LATE are no faster than 180 ms off (both weak, about 4 m - 12-24 user).
+ for(const error of [-.3,.3])assert.ok(strikeAt('drive',.8,error,-4,1.9).shot.speed<=1.05*strikeAt('drive',.8,error>0?.18:-.18,-4,1.9).shot.speed);
  for(const error of [-.18,.18]){
   const shot=strikeAt('drive',.8,error,-4,1.9);
   assert.equal(shot.shot.power,clean.shot.power);
-  assert.ok(shot.shot.speed>=.80*clean.shot.speed&&shot.shot.speed<clean.shot.speed);
+  // 12-24 user: GOOD keeps a fair pace (about 5 m), BAD is weak (about 4 m).
+  assert.ok(shot.shot.speed>=(error<0?.80:.5)*clean.shot.speed&&shot.shot.speed<clean.shot.speed);
   assert.ok(Math.abs(shot.landing.x-clean.landing.x)<.05);
-  assert.ok(Math.abs(shot.landing.y-clean.landing.y)<.55);
+  assert.ok(shot.landing.y<clean.landing.y-1);   // 12-24 user: off the PERFECT window a drive falls well short
  }
 });
 

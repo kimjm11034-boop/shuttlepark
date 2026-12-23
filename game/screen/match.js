@@ -1065,7 +1065,7 @@ function powerHud(){
  const hint=serve?'클릭 쇼트 · 위로 끌면 롱 서브':hints[swing?.type]??(smashable?'↑ 클리어　↓ 드롭·스매시　반원 커트'
   :high?'↑ 클리어　↓ 드롭·공격 드라이브　반원 공격 커트':cutHigh?'수평 드라이브 · 반원 공격 커트 · ↑ 언더':'수평 드라이브 · 반원 수비 커트 · ↑ 언더');
  // Third person: hints by the row the shuttle is in now (same rows as readFlick and the guide).
- const rowHint=s.ball?(s.ball.z>=overheadHeight?'↑ 클리어 · ↓ 드롭/스매시 · 옆 작게 커트 · 옆 크게 드라이브 · 네트 앞 ↓ 푸시':s.ball.z>=.8?'옆 작게 커트 · 옆 크게 드라이브 · ↑ 언더 · 네트 앞 작게 헤어핀':'↑ 언더 리프트 · 그 외 수비 커트'):'';
+ const rowHint=s.ball?(s.ball.z>=overheadHeight?'↑ 클리어 · ↓ 드롭/스매시 · 옆 작게 커트 · 옆 크게 드라이브 · 네트 앞 ↓ 푸시':s.ball.z>=.8?'옆 작게 커트 · 옆 크게 드라이브 · ↑ 언더 · 네트 앞 작게 헤어핀':'↑ 언더 리프트 · 옆 크게 드라이브 · 그 외 수비 커트'):'';
  const word=mobile?'드래그':'흔들';$('power-hint').textContent=!serve&&!swing?rowHint:hint.replace('클릭 쇼트','짧게 '+word+(mobile?'하면':'면')+' 쇼트').replace('위로 끌면','위로 크게 '+word+(mobile?'하면':'면')).replace(/드래그/g,mobile?'드래그':'흔들기');
  $('power-meter').value=percent;$('power-value').textContent=percent+'%';
  panel.classList.toggle('charging',Boolean(held||flick));

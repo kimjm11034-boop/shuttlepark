@@ -12,12 +12,26 @@ export function integrate(b, dt = DT) {
   const drag = k * Math.hypot(mx,my,mz);
   b.x += mx*dt; b.y += my*dt; b.z += mz*dt;
   b.vx -= drag*mx*dt; b.vy -= drag*my*dt; b.vz -= (COURT.gravity+drag*mz)*dt;
-  // Once past the net (dir = travel direction along y) and falling (or at once for an
-  // `early` stroke), a stroke's brake damps the forward speed: the shuttle turns over and
-  // drops where power and impact sent it.
-  if (b.brake && (b.vz < 0 || b.early) && b.y*(b.dir||0) > 0) { const f = 1/(1+b.brake*Math.hypot(b.vx,b.vy)*dt); b.vx *= f; b.vy *= f; }
+  // 12-24 (user: "the shuttle hits an invisible wall and drops - a shot never drops like that"): the
+  // brake used to switch on past the net in a single tick and kill the forward speed in mid-air. Most
+  // strokes now fly on gravity and drag alone (a short one with more drag, see impactFlight). Only a
+  // cut struck from below the tape keeps a brake (user's drawing: a long, low rise that peaks just past
+  // the net, then a round fall), and it fades in smoothly along the flight - from nothing TURN.before m
+  // short of the net to full TURN.after m past it - so the arc rounds over its top instead of stopping.
+  if (b.brake) { const f = Math.exp(-b.brake*smooth((b.y*(b.dir||0)+TURN.before)/(TURN.before+TURN.after))*Math.hypot(b.vx,b.vy)*dt); b.vx *= f; b.vy *= f; }
   return b;
 }
+// Where a cut's brake fades in (m before and after the net along its flight).
+export const TURN = {before: 2, after: 1};
+const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u*u*(3-2*u);
+// Most drag a stroke may fly with to come down short (a sliced, tumbling shuttle); falls at about 4 m/s.
+export const DRAG_MAX = .6;
+// A cut struck below the tape: air drag (light shuttle) and the most brake it may take - more would bend its
+// fall sharply again, so a cut that would need more lands a little deeper (user 12-24 drawing).
+export const CUT_DRAG = .05, CUT_BRAKE = 1.2;
+// Most drag for a drop: it leaves flat from the contact (its highest point); a soft one that would still
+// land long rises a little instead (user 12-24).
+export const DROP_DRAG = .3;
 export function trace(initial, dt = DT, maxTime = 7) {
   const b = { ...initial }; let netHeight = null, apex = b.z, t = 0, intercept = null;
   for (; t < maxTime && b.z > 0; t += dt) {
@@ -119,13 +133,14 @@ export function serviceLayout(server,points){
 export function validServiceLanding(ball,layout){return ball.y*layout.side<=-1.98&&ball.y*layout.side>=-6.72&&ball.x*layout.receiver.x>=0&&Math.abs(ball.x)<=2.61;}
 // Stroke shapes (user 2026-11-28). The landing distance past the net comes from power and
 // impact (game/rules/simulation.js); each stroke keeps its own shape before the net and its
-// brake (see integrate) sets where it comes down:
+// drag (settle in impactFlight, 12-24: no brake) sets where it comes down - always one smooth curve:
 //  smash  - straight and downward, power = pace;     clear - apex 6-8 m, natural flight;
-//  drop   - contact is the highest point, skims the tape and dies;
+//  drop   - contact is the highest point, skims the tape and dies (a soft one from deep rises 0.15-0.3 m, 12-24);
 //  drive  - hard and flat; below the tape it rises to 1.55-2.0 m at the net, peaks past it;
-//  cut    - below the tape it rises slowly over the net and turns over 0.5-0.7 m past it; above the tape
+//  cut    - below the tape a long, low rise peaking 0.2-0.7 m past the net, then a round fall (12-24 user
+//           drawing; was: braked to the floor 0.5-0.7 m past it); above the tape
 //           the attacking cut leaves nearly straight and about 20% faster than a drop (user 12-04).
-function impactFlight(pos,target,type,power,{quality,error}){
+function impactFlight(pos,target,type,power,{quality,error,soft=false}){
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1;
   const side=Math.sign(dy)||1,land=Math.abs(target.y),miss=1-quality;
   const below=pos.z<COURT.net+.05,cut=type==='slice'||type==='block';
@@ -145,17 +160,31 @@ function impactFlight(pos,target,type,power,{quality,error}){
     return {net,top,apex,land:b.y*side};
   }
   // Lowest take-off at this pace that crosses the net at height h.
-  function angleThrough(speed,drag,h){
+  function angleThrough(speed,drag,h,brake=0){
     let low=-45,high=75;
-    for(let i=0;i<16;i++){const a=(low+high)/2;if(fly(launch(a,speed,drag)).net<h)low=a;else high=a;}
+    for(let i=0;i<16;i++){const a=(low+high)/2;if(fly(launch(a,speed,drag,brake)).net<h)low=a;else high=a;}
     return high;
   }
-  // Brake that brings the stroke down at the landing distance (none if it already falls short).
-  function settle(shot){
+  // Brings a stroke down at the landing distance. 12-24 (user: no stroke ever drops like that): with
+  // drag, not a brake past the net. make(drag) builds the stroke's own shape at that drag; the lightest
+  // drag from d0 up that lands in time is used, so a short stroke flies like a cut, tumbling shuttle -
+  // it slows all the way and its curve steepens smoothly into the landing. Past DRAG_MAX it is struck
+  // softer, still clearing the net - or, for a stroke whose shape must stay (keep: a drop leaves flat
+  // from its highest point), it lands a little deeper.
+  function settle(make,d0=COURT.drag,max=DRAG_MAX,keep=false){
+    const shot=make(d0);
     if(fly(shot).land<=land)return shot;
-    let low=0,high=60;
-    for(let i=0;i<18;i++){const k=(low+high)/2;if(fly({...shot,brake:k}).land>land)low=k;else high=k;}
-    return {...shot,brake:high};
+    const heavy=make(max);
+    if(fly(heavy).land<=land){
+      let low=d0,high=max;
+      for(let i=0;i<14;i++){const d=(low+high)/2;if(fly(make(d)).land>land)low=d;else high=d;}
+      return make(high);
+    }
+    if(keep)return heavy;
+    const soft=v=>launch(Math.max(heavy.angle,angleThrough(v,max,COURT.net+.08)),v,max,0,heavy.early);
+    let low=1,high=heavy.speed;
+    for(let i=0;i<16;i++){const v=(low+high)/2;if(fly(soft(v)).land>land)high=v;else low=v;}
+    return soft(low);
   }
   // Slowest pace from `from` up to `max` that satisfies ok(speed).
   function slowest(from,max,ok){
@@ -181,8 +210,12 @@ function impactFlight(pos,target,type,power,{quality,error}){
     return finish(shot);
   }
   if(type==='drop'){
-    const shot=skim(COURT.net+.10+.12*(1-power)+.30*miss,COURT.drag,40);
-    return finish(settle(shot));
+    const h=COURT.net+.10+.12*(1-power)+.30*miss;
+    let shot=settle(d=>skim(h,d,45),COURT.drag,DROP_DRAG,true);
+    // 12-24 (user's choice): a soft drop that still lands long rises a little over the contact (a slow
+    // drop, 0.15-0.3 m) and lands where it should, instead of being braked to the floor past the net.
+    if(fly(shot).land>land+.15){const at=v=>launch(angleThrough(v,DROP_DRAG,h),v,DROP_DRAG);shot=at(slowest(3,45,v=>fly(at(v)).land>=land));}
+    return finish(shot);
   }
   if(cut){
     const clean=(type==='slice'?.065:.10)+.10*(1-power);
@@ -195,21 +228,28 @@ function impactFlight(pos,target,type,power,{quality,error}){
     const climb=good&&pos.z+.25>1.98?false:pos.z<h;
     if(good)h=Math.min(h,1.98);
     if(climb){
-      // Struck below the crossing height: a slow, light flight that rises over the net and
-      // turns over 0.5-0.7 m past it (the shorter the cut, the sooner). It always climbs a
-      // little, which keeps a cut from just under the tape slow instead of flat and fast.
+      // Struck below the crossing height: a slow, light flight that climbs over the net (it always
+      // climbs a little, which keeps a cut from just under the tape slow instead of flat and fast).
+      // 12-24 (user's drawing): a long, low rise whose highest point is just past the net - 0.2 m for
+      // the shortest cut up to 0.7 m - then a round fall. The smooth brake (integrate) sets the landing,
+      // up to CUT_BRAKE; a cut that would need more keeps its shape and lands a little deeper.
       h=Math.max(h,pos.z+.25);
-      const drag=.05,turn=.5+.2*clamp((land-1)/2.5,0,1);
-      const v=slowest(3,45,v=>fly(launch(angleThrough(v,drag,h),v,drag)).apex>=turn);
-      shot=launch(angleThrough(v,drag,h),v,drag);
+      const turn=.2+.5*clamp((land-1)/2.5,0,1);
+      // Slowest pace that peaks at turn and still reaches the landing; the brake then brings a longer one down.
+      const at=brake=>{const make=v=>launch(angleThrough(v,CUT_DRAG,h,brake),v,CUT_DRAG,brake);return make(slowest(3,45,v=>{const f=fly(make(v));return f.apex>=turn&&(brake>0||f.land>=land);}));};
+      shot=at(0);
+      if(fly(shot).land>land){
+        let low=0,high=CUT_BRAKE;
+        if(fly(at(high)).land<=land)for(let i=0;i<12;i++){const k=(low+high)/2;if(fly(at(k)).land>land)low=k;else high=k;}
+        shot=at(high);
+      }
     }else if(type==='slice'){
-      // 12-04 (user): an attacking cut is quick - about a fifth faster than a drop from the same contact - and
-      // still dies after the net (settle brakes it to the landing).
-      const drop=settle(skim(COURT.net+.10+.12*(1-power)+.30*miss,COURT.drag,40)),pace=Math.min(75,drop.speed*1.2);
-      shot=launch(angleThrough(pace,COURT.drag,h),pace,COURT.drag,0,true);
-    }else shot=skim(h,.05,30,true);   // above it: nearly straight, dies after the net
-    shot=settle(shot);
-    if(error>0&&!good)shot=launch(shot.angle-12*miss,shot.speed*(1-.16*miss),shot.drag,shot.brake,shot.early);
+      // 12-04 (user): an attacking cut is quick - about a fifth faster than a drop from the same contact.
+      // 12-24 (user's drawing): it leaves nearly flat and its curve steepens smoothly into the landing.
+      const hDrop=COURT.net+.10+.12*(1-power)+.30*miss,drop=settle(d=>skim(hDrop,d,40),COURT.drag,DROP_DRAG,true),pace=Math.min(75,drop.speed*1.2);
+      shot=settle(d=>launch(angleThrough(pace,d,h),pace,d,0,true));
+    }else shot=settle(d=>skim(h,d,30,true));   // above it: nearly straight, slowing into the landing
+    if(error>0&&!good)shot=launch(shot.angle-12*miss,shot.speed*(1-.16*miss),shot.drag,0,shot.early);
     return finish(shot);
   }
   if(type==='smash'){
@@ -231,30 +271,51 @@ function impactFlight(pos,target,type,power,{quality,error}){
     }
     // A mistimed smash opens up, but still crosses the net below 2.0 m.
     shot=launch(Math.max(shot.angle,Math.min(shot.angle+7*miss,angleThrough(shot.speed,shot.drag,2.0))),shot.speed,shot.drag);
-    return finish(settle(shot));
+    return finish(settle(d=>launch(shot.angle,shot.speed,d),shot.drag));
   }
   // Drive: hard and flat. Up to 55 m/s (198 km/h) a longer drive is struck harder; past that a
   // cleaner, faster-travelling flight carries it instead.
+  // 12-24 (user drawings, by contact height): from 1.8 m up it leaves flat or a little downward; lower, it
+  // rises and peaks further along its own flight - about 30% of the way from 1.4 m, 55% from 0.9 m and
+  // below - at roughly 1.6-1.85 m. The length comes from the timing (simulation.js: PERFECT to the back
+  // line, GOOD about 5 m, off-time about 4 m); a weak one is slower and heavier and fades out of the air.
   const pace=(25+17*power)*(.6+.4*quality);
-  let make,ok;
-  if(below){
-    // Rises to the net (1.55-2.0 m, higher when mistimed), peaks past it, then runs on and falls.
-    const h=COURT.net+.12+.25*miss,peak=.4+.8*clamp((land-4)/2,0,1);
-    make=(v,d)=>launch(angleThrough(v,d,h),v,d);
-    ok=shot=>{const f=fly(shot);return f.apex>=peak&&f.land>=land;};
-  }else{
-    // Above the tape a clean drive leaves flat or downward; a mistimed one opens up.
+  const rise=.5*clamp((1.8-pos.z)/.9,0,1)**.7,from=pos.y*side;
+  let make;
+  if(rise<.04){
+    // Flat or downward. 12-24 user: a mistimed drive no longer floats up - it keeps the shape, only weaker and shorter.
     const attack=clamp((pos.z-COURT.net-.03)/.45,0,1);
-    make=(v,d)=>launch(Math.max(-.6-3.8*power*attack+14*miss,angleThrough(v,d,COURT.net+.11)),v,d);
-    ok=shot=>fly(shot).land>=land;
+    make=(v,d)=>launch(Math.max(-.6-3.8*power*attack,angleThrough(v,d,COURT.net+.11)),v,d);
+  }else make=(v,d)=>{
+    // Lowest take-off whose highest point is `rise` of the way along the flight, still clearing the net.
+    const part=a=>{const f=fly(launch(a,v,d));return (f.apex-from)/Math.max(.1,f.land-from);};
+    let low=-6,high=40;
+    if(part(low)<rise)for(let i=0;i<12;i++){const a=(low+high)/2;if(part(a)<rise)low=a;else high=a;}
+    else high=low;
+    const shot=launch(high,v,d);
+    return fly(shot).net<COURT.net+.06?launch(angleThrough(v,d,COURT.net+.06),v,d):shot;
+  };
+  const ok=shot=>fly(shot).land>=land,ceilingOf=q=>55*(.9+.1*q);
+  if(soft){
+    // 12-24 user: an off-time drive (BAD / EARLY / LATE) comes off weak - the slowest pace from its own, at most 30 m/s (108 km/h),
+    // that carries to its landing opened from its shape by no more than 0.2 m above a high contact (or the tape),
+    // so it neither floats nor flies hard; a lower contact keeps its rising shape, up to 1.95 m. Then settled with drag.
+    const cap=rise<.04?Math.max(pos.z,COURT.net+.1)+.2:1.95;
+    const opened=v=>{let a=make(v,COURT.drag).angle;
+      if(!ok(launch(a,v))){let low=a,high=45;for(let i=0;i<14;i++){const m=(low+high)/2;if(ok(launch(m,v)))high=m;else low=m;}a=high;}
+      return launch(a,v);};
+    const v=slowest(Math.min(pace,30),ceilingOf(quality),v=>fly(opened(v)).top<=cap),a=opened(v).angle;
+    return finish(settle(d=>launch(a,v,d)));
   }
-  let shot=make(slowest(pace,Math.max(pace,55),v=>ok(make(v,COURT.drag))),COURT.drag);
+  // 12-24: drives now reach the back line, so many meet the 55 m/s ceiling - a less clean contact meets a lower one.
+  const ceiling=ceilingOf(quality);
+  let shot=make(slowest(Math.min(pace,ceiling),ceiling,v=>ok(make(v,COURT.drag))),COURT.drag);
   if(!ok(shot)){
     let low=.02,high=COURT.drag;
     for(let i=0;i<12;i++){const d=(low+high)/2;if(ok(make(shot.speed,d)))low=d;else high=d;}
     shot=make(shot.speed,low);
   }
-  return finish(settle(shot));
+  return finish(settle(d=>make(shot.speed,d),shot.drag));
   function finish(shot){return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dir:side},1/120)};}
 }
 export function shotVelocity(pos, target, type, power = .7, impact = null) {

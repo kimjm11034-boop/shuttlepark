@@ -45,7 +45,7 @@ export function readSwing(points,seconds,height,front,release=height){
 //                       push (down at the net), cut (small sideways/diagonal)
 //   middle (>= 0.8 m):  cut (small sideways/diagonal; cross hairpin at the net), drive (big sideways/diagonal),
 //                       under (up), hairpin (small at the net, not downward)
-//   bottom (< 0.8 m):   defence - under lift (up) and defensive cut (anything else)
+//   bottom (< 0.8 m):   defence - under lift (up), drive (big sideways/diagonal, 12-24 user), defensive cut (anything else)
 // "Sideways or diagonal" is more than ~27 degrees off vertical; small = under 50% power.
 export const LOW_ROW=.8;
 // Keyboard controls (user 2026-12-02): one key per shot. A shot that cannot be played at this contact turns into
@@ -74,8 +74,9 @@ export function keyShot(type,height,front,release=height,aim=0,rear=false){
  if(type==='push')return front&&height>=attackCutHeight?'push':height>=attackCutHeight?'drive':'block';
  // 12-02 keyboard D (net key): in front of the net a high shuttle is pushed down, a low one is a hairpin.
  if(type==='net'||type==='crossNet')return front?(height>=attackCutHeight?'push':type):'block';
- // keyboard A (drive) on a shuttle below the waist row is a flat block.
- if(type==='drive')return height>=.8?'drive':'block';
+ // keyboard A (drive): a drive at any height (12-24 user: low drives too - they rise and peak past the net;
+ // was a flat block below 0.8 m).
+ if(type==='drive')return 'drive';
  return type;   // block
 }
 // Stroke families for the sensitivity profile (tutorial drills -> in-game strokes).
@@ -99,7 +100,7 @@ export function readFlick(points,seconds,height,front,release=height){
   else if(front&&small&&!down)type='net';
   else if(up)type='lift';
   else type=g.power>=.45?'drive':front?'net':'block';
- }else type=up?'lift':'block';
+ }else type=up?'lift':lateral&&!small?'drive':'block';
  return {...g,type,row};
 }
 // Use the same forgiving clock for the aiming ring, scoring and shot flight.
@@ -412,7 +413,9 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const shaped=['drive','smash','slice','block','drop','clear'].includes(mapped);
   const targetWithTiming=shaped?target:{x:target.x,y:target.y*(.70+.30*quality)};
   const origin={...b,drag:COURT.drag};
-  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error)}:null);
+  // 12-24 user: a drive off the PERFECT / GOOD window comes off weak (physics.js `soft`).
+  const soft=mapped==='drive'&&isHuman(id)&&!serve&&!['PERFECT','GOOD'].includes(gradeFive(error,gearOf(id).window));
+  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft}:null);
   if(!shaped&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
    const loft=shotVelocity(origin,targetWithTiming,'block');
    if((loft.prediction.netHeight??0)>(v.prediction.netHeight??0))v=loft;
@@ -700,16 +703,19 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   if(isHuman(id))power=gear.power>0?power+(1-power)*.3*gear.power:power*(1+.12*gear.power);
   // Landing past the net (user 2026-11-28), in metres on a 6.7 m half court. Power and a clean
   // impact spread every stroke over its whole range from any contact position:
-  // smash / clear 4-6, drop 1-2, drive 3-6 (4-6 from below the tape), attacking cut 1-3.5,
-  // defensive cut 1-3. A weak or mistimed stroke lands at the short end.
+  // smash / clear 4-6, drop 1-2, drive by timing (12-24 user: PERFECT back line, GOOD ~5, off ~4;
+  // was 3-6), attacking cut 1-3.5, defensive cut 2.6-5 (12-24 user: short 2.6, usual 4, long 5; was 1-3).
+  // A weak or mistimed stroke lands at the short end.
   const impact=(.35+.65*clamp((contactQuality(error)-.58)/.42,0,1))*aim;
   const span=(near,far,amount)=>(near+(far-near)*clamp(amount,0,1)*impact)/6.7;
   // Push (third person): a flat downward push from the net into the mid court, 2.5-4.5 m.
   const depth={push:span(2.5,4.5,power),net:.11+.10*power,crossNet:.12+.12*power,lift:.57+.38*power,
    smash:span(4,6,(power-smashThreshold)/(1-smashThreshold)),clear:span(4,6,power),drop:span(1,2,power/smashThreshold),
-   drive:span(b.z<COURT.net+.05?4:3,6,power),
+   // Drive by timing (12-24 user): PERFECT and full power to the back line, GOOD about 5 m, BAD / EARLY / LATE
+   // about 4 m - from anywhere in the court.
+   drive:(graded==='PERFECT'?5+1.6*power:graded==='GOOD'?4.4+.7*power:3.6+.6*power)/6.7,
    // The smallest semicircle the game reads as a cut is about 20% power.
-   slice:span(1,3.5,(power-.2)/.8),block:span(1,3,(power-.2)/.8)}[g.type]*(pushed&&['clear','lift','smash','drive','push'].includes(g.type)?1-.3*Math.min(1,-zone):1)
+   slice:span(1,3.5,(power-.2)/.8),block:span(2.6,5,(power-.2)/.8)}[g.type]*(pushed&&['clear','lift','smash','drive','push'].includes(g.type)?1-.3*Math.min(1,-zone):1)
    *(mishit?.74+.14*random():1);
   // Power gauge (third person, user 2026-11-30): smash and drive timing fills it (BAD a little, GOOD more,
   // PERFECT most); when full, the next smash is a power shot and empties it.
@@ -822,7 +828,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
     }else destX=destX*skill.placement+defenders[0].x*(1-skill.placement);
    }
    const cpuPower=type==='smash'?.62+.37*(skill?.attack??.35):.40+.47*(skill?.placement??.5);
-   const depth={net:.16,drop:.21,smash:.83,drive:.65,lift:.88,clear:.89,block:.24,slice:.30}[type];
+   // 12-24 (user): an AI drive goes deep and flat (about 5.4 m), a defensive cut to the usual 4 m.
+   const depth={net:.16,drop:.21,smash:.83,drive:.8,lift:.88,clear:.89,block:.6,slice:.30}[type];
    a.jumpStroke=type==='smash'&&!!s.plan.jumpSmash;
    const hand=s.plan.overhead&&b.z>=2?s.plan.hand:(b.x-a.x)*-dir<0?'back':'fore';
    launch(a.id,type,{x:clamp(destX,-half()+.12,half()-.12),y:-dir*deep()*depth},hand,0,false,cpuPower);break;

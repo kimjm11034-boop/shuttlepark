@@ -56,7 +56,8 @@ test('third person: seven strokes from the swing direction and the shuttle heigh
   assert.equal(read(path(-90,70),1.8),'drive');              // drive: big diagonal
   assert.equal(read(path(0,60),2.0,true),'push');            // push: top row at the net, downward
   assert.equal(read(path(0,-90),.5),'lift');                 // bottom row: under lift
-  assert.equal(read(path(100,10),.5),'block');               // bottom row: no drive, defensive cut
+  assert.equal(read(path(100,10),.5),'drive');               // bottom row: a big sideways swing is a low drive (12-24 user)
+  assert.equal(read(path(40,30),.5),'block');                // small diagonal there: defensive cut
   assert.equal(readFlick(path(0,-90),.15,.5,false).row,2);   // rows by contact height
   assert.equal(readFlick(path(0,-90),.15,1.2,false).row,1);
   assert.equal(readFlick(path(0,-90),.15,2.2,false).row,0);
@@ -155,7 +156,7 @@ test('12-02 keyboard: one key per shot, impossible shots fall back, a forced swi
   assert.equal(keyShot('clear', 1.0, false), 'lift'); assert.equal(keyShot('drop', 1.0, false), 'block');
   assert.equal(keyShot('net', 1.0, false), 'block'); assert.equal(keyShot('net', .6, true), 'net');
   assert.equal(keyShot('push', 1.8, true), 'push'); assert.equal(keyShot('push', 1.8, false), 'drive');
-  assert.equal(keyShot('net', 1.4, true), 'push'); assert.equal(keyShot('drive', .5, false), 'block'); assert.equal(keyShot('drive', 1.1, false), 'drive');
+  assert.equal(keyShot('net', 1.4, true), 'push'); assert.equal(keyShot('drive', .5, false), 'drive'); assert.equal(keyShot('drive', 1.1, false), 'drive');
   const g = createMatch({...defaults, view: 'third', singles: true}, () => .5, false), s = g.s; g.start(0);
   Object.assign(s.players[0], {x: 0, y: -3});
   Object.assign(s, {phase: 'rally', last: 2, serviceFlight: false, ball: {x: .3, y: -2.6, z: 2.5, vx: 0, vy: -1, vz: 0}, plan: {actor: 0, human: {at: s.time + .065}}});

@@ -31,7 +31,7 @@ const STROKES = [
 const ZONES = [
   ['스매시 · 드롭 · 클리어 · 드라이브 · 푸시 · 커트', '1.55m 이상'],
   ['커트 · 드라이브 · 언더 · 헤어핀', '0.8~1.55m'],
-  ['수비 · 언더 리프트 · 수비 커트', '0.8m 아래'],
+  ['수비 · 언더 리프트 · 낮은 드라이브 · 수비 커트', '0.8m 아래'],
 ];
 const zoneArt = () => {
   const rk = (x1, y1, x2, y2) => `<path class="g3-racket" d="M${x1} ${y1}L${x2} ${y2}"/><circle class="g3-zhead" cx="${x2}" cy="${y2}" r="7"/>`;

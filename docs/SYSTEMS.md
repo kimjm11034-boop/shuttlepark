@@ -9,8 +9,8 @@
 
 | 시스템 | 폴더 | 파일 | 맡는 일 | 관련 테스트 |
 |---|---|---|---|---|
-| 경기 규칙·AI·물리 | `game/rules/` | `simulation.js` | 득점·서브 순서, 타구 판정(readFlick·**keyShot 3키**), 타이밍 5단계·삑샷(`gradeFive`), 코스(`laneX`·`aimShot`), **랠리 압박**(`pressure`·`killChance`), 장비 효과(`gearEffect`), 착지 계산, AI 이동·로테이션·타구, **레슨 코치**(`feed`·`lesson`·`coachReturn`) | `doubles`, `rotation`, `focus`, `multiplayer`, `three-keys`, `pressure` |
-| | | `physics.js` | 셔틀 비행(항력·적분), 샷별 발사 조건 | `physics`, `controls-v2`, `v6` |
+| 경기 규칙·AI·물리 | `game/rules/` | `simulation.js` | 득점·서브 순서, 타구 판정(readFlick·**keyShot 3키**), 타이밍 5단계·삑샷(`gradeFive`), 코스(`laneX`·`aimShot`), **랠리 압박**(`pressure`·`killChance`), 장비 효과(`gearEffect`), 착지 계산(12-24: 드라이브는 타이밍 등급별 6.6/5/4m, 수비 커트 2.6~5m), AI 이동·로테이션·타구, **레슨 코치**(`feed`·`lesson`·`coachReturn`) | `doubles`, `rotation`, `focus`, `multiplayer`, `three-keys`, `pressure` |
+| | | `physics.js` | 셔틀 비행(항력·적분, 12-24부터 급제동 없음 - 수비 커트만 위치 따라 서서히 감속), 샷별 발사 조건·착지를 맞추는 공기저항 | `physics`, `controls-v2`, `v6` |
 | | | `ranks.js` | 8단계 등급, 승급 포인트·강등(`applyResult`·`replay`, 싱글 정규전과 대회 출전), AI 연습 강화(`practiceSkill`) | `ranks` |
 | | | `gear.js` | 상점 장비 목록: 라켓·신발 능력치, 유니폼, 그립 색, 코스튬 (서버도 id로 조회) | `gear` |
 | | | `masters.js` | 개발자 마스터 계정 이름 | `lobby` |
