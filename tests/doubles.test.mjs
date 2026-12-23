@@ -215,18 +215,26 @@ test('drive trajectory responds to impact timing, racket power and a low defensi
  assert.ok(clean.shot.speed>mistimed.shot.speed&&clean.shot.speed>soft.shot.speed);
  const defensive=strikeAt('drive',.85,0,-3,1.1);assert.ok(defensive.shot.angle>0&&defensive.landing.netHeight>1.524);
 });
-test('cuts from three to five metres land 1-3.5 m (attacking) or 2.6-5 m (defensive) and can float or lose the point at the net',()=>{
+test('cuts from three to five metres: attacking by timing, defensive 2.6-5 m; a defensive one can float, a late BAD one nets',()=>{
  for(const y of [-3,-4,-5])for(const z of [1.1,1.8]){
   const short=strikeAt('cut',.30,0,y,z),deep=strikeAt('cut',.85,0,y,z);
   assert.equal(short.shot.type,z<1.25?'block':'slice');
   // 12-24 (user): a defensive cut lands 2.6 m when short, 4 m usually and 5 m when long (was 1-3 m).
-  assert.ok(short.landing.y>=(z<1.25?2.55:.95)&&deep.landing.y<=(z<1.25?5.05:3.55)&&deep.landing.y-short.landing.y>1);
+  // 12-24 (user): an attacking cut lands by timing - PERFECT close to the net (0.7-1.2 m), GOOD about the service
+  // line (1.6-2.1 m), the rest past it (2.3-2.8 m); power within each (was 1-3.5 m by power).
+  if(z<1.25)assert.ok(short.landing.y>=2.55&&deep.landing.y<=5.05&&deep.landing.y-short.landing.y>1);
+  else{
+   within(short.landing.y,[.65,1.25],`perfect cut ${y}`);within(deep.landing.y,[.65,1.25],`perfect cut ${y}`);assert.ok(deep.landing.y>short.landing.y+.15);
+   within(strikeAt('cut',.85,-.2,y,z).landing.y,[1.55,2.15],`good cut ${y}`);
+  }
   assert.ok(short.landing.netHeight>1.524&&deep.landing.netHeight>1.524);
   // Defensive cut climbs over the tape; the attacking cut (1.25-2.0 m) leaves nearly straight.
   // (12-24: the defensive cut's rise is long and low, about 10-16 degrees)
   assert.ok(z<1.25?deep.shot.angle>8:Math.abs(deep.shot.angle)<6);
   const early=strikeAt('cut',.85,-.45,y,z),late=strikeAt('cut',.85,.45,y,z);
-  assert.ok(early.landing.netHeight>deep.landing.netHeight+.25);
+  // A BAD early defensive cut floats; an attacking one never climbs or floats (12-24 user) - it lands past the service line.
+  if(z<1.25)assert.ok(early.landing.netHeight>deep.landing.netHeight+.25);
+  else{within(early.landing.y,[2.25,2.85],`bad cut ${y}`);assert.ok(early.landing.netHeight<1.524+.25&&early.landing.apex<=z+.1,`bad cut flat ${y}`);}
   // 12-04 five grades: a slightly late cut (BAD, up to 0.18 s) still clears the tape.
   for(const error of [.08,.12,.18]){const fair=strikeAt('cut',.85,error,y,z);assert.ok(fair.landing.netHeight>1.524,`${y} ${z} ${error}`);}
   const {game}=late;

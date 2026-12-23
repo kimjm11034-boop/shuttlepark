@@ -35,6 +35,8 @@ export const FALL_MAX = 40;
 // A drop's base pace (m/s) and the most it may climb off the racket (degrees) - 12-24 user: drops off sharply. Level (0)
 // was tried: 0.58 s from the back and the AI returned only 53% of drops (98% before); 4 degrees: 0.7 s, 86%.
 export const DROP_PACE = [8, 30], DROP_RISE = 4;
+// How far before the net an attacking cut starts to bend down (m, 12-24 user drawing: a round fall).
+export const CUT_BEND = 1;
 // A cut struck below the tape: air drag (light shuttle) and the most brake it may take - more would bend its
 // fall sharply again, so a cut that would need more lands a little deeper (user 12-24 drawing).
 export const CUT_DRAG = .05, CUT_BRAKE = 1.2;
@@ -221,20 +223,23 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
     // it (simulation.js: PERFECT just over the net, GOOD nearer the short service line, the rest a little past it).
     // Pace by timing, slightly apart: PERFECT 100%, GOOD 95%, the rest 90% (lower clearance for the cleaner one);
     // a PERFECT one from the rear court (crisp) another 15% (was 15% on a pre-adjusted pace - up to 83%).
-    const h=COURT.net+(grade==='PERFECT'?.08:grade==='GOOD'?.12:.2);
-    const line=(v,dive=0)=>{let low=-60,high=40;for(let i=0;i<16;i++){const a=(low+high)/2;if(fly({...launch(a,v,COURT.drag),dive,diveAt:0}).net<h)low=a;else high=a;}return {...launch(high,v,COURT.drag),dive,diveAt:0};};
-    // Base pace: the slowest that leaves at most DROP_RISE degrees up (no visible float), within DROP_PACE.
-    const base=slowest(DROP_PACE[0],DROP_PACE[1],v=>line(v).angle<=DROP_RISE);
-    const v=base*(grade==='PERFECT'?1:grade==='GOOD'?.95:.9)*(crisp?1.15:1);
+    return finish(overNet(COURT.net+(grade==='PERFECT'?.08:grade==='GOOD'?.12:.2),0,(grade==='PERFECT'?1:grade==='GOOD'?.95:.9)*(crisp?1.15:1)));
+  }
+  // A drop or an attacking cut: leaves nearly level (at most DROP_RISE degrees up at the base pace), skims the tape at
+  // h and, from bendAt (m along its flight, 0 = the net) on, the pull (dive) brings it down to its landing. pace
+  // scales the base pace (the slowest at that rise, within DROP_PACE); one that would not reach its mark even
+  // without the pull is just quick enough to.
+  function overNet(h,bendAt,pace){
+    const line=(v,dive=0)=>{let low=-60,high=40;for(let i=0;i<16;i++){const a=(low+high)/2;if(fly({...launch(a,v,COURT.drag),dive,diveAt:bendAt}).net<h)low=a;else high=a;}return {...launch(high,v,COURT.drag),dive,diveAt:bendAt};};
+    const v=slowest(DROP_PACE[0],DROP_PACE[1],u=>line(u).angle<=DROP_RISE)*pace;
     let shot=line(v);
-    // Short of its mark even without the pull (a long drop from close in): just quick enough to reach it.
     if(fly(shot).floor<land)shot=line(slowest(v,45,u=>fly(line(u)).floor>=land));
     else if(fly(shot).floor>land){
       let low=0,high=5000;
       for(let i=0;i<18;i++){const k=(low+high)/2;if(fly(line(v,k)).floor>land)low=k;else high=k;}
       shot=line(v,high);
     }
-    return finish(shot);
+    return shot;
   }
   if(cut){
     const clean=(type==='slice'?.065:.10)+.10*(1-power);
@@ -244,7 +249,8 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
     let shot;
     // GOOD timing never floats a cut above 2.0 m at the net (user 2026-11-28); from a high
     // contact that leaves no room to climb, so it goes nearly straight instead.
-    const climb=good&&pos.z+.25>1.98?false:pos.z<h;
+    // An attacking cut struck over the tape never climbs either (12-24 user: a BAD early one used to float 0.7 m over).
+    const climb=good&&pos.z+.25>1.98||type==='slice'&&pos.z>COURT.net+.1?false:pos.z<h;
     if(good)h=Math.min(h,1.98);
     if(climb){
       // Struck below the crossing height: a slow, light flight that climbs over the net (it always
@@ -264,9 +270,13 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
       }
     }else if(type==='slice'){
       // 12-04 (user): an attacking cut is quick - about a fifth faster than a drop from the same contact.
-      // 12-24 (user's drawing): it leaves nearly flat and its curve steepens smoothly into the landing.
-      const hDrop=COURT.net+.10+.12*(1-power)+.30*miss,drop=settle(d=>skim(hDrop,d,40),COURT.drag,DROP_DRAG,true),pace=Math.min(75,drop.speed*1.2);
-      shot=settle(d=>launch(angleThrough(pace,d,h),pace,d,0,true));
+      // 12-24 (user's drawings): it leaves nearly level - never a climb over the contact, never a float over the net
+      // that then drops straight down (a BAD early one used to) - and bends round from a metre before the net into
+      // its landing, which the timing sets (simulation.js). Pace as a drop's (by timing, slightly apart) x1.2; was:
+      // the pace of a drop slowed by drag, so a soft cut left faster than a firm one (169 vs 124 km/h).
+      shot={...overNet(COURT.net+(grade==='PERFECT'?.07:grade==='GOOD'?.12:.2),-CUT_BEND,1.2*(grade==='PERFECT'?1:grade==='GOOD'?.95:.9)),early:true};
+      if(error>0&&!good)shot=launch(shot.angle-12*miss,shot.speed*(1-.16*miss),shot.drag,0,shot.early);   // BAD late still nets
+      return finish(shot);
     }else shot=settle(d=>skim(h,d,30,true));   // above it: nearly straight, slowing into the landing
     if(error>0&&!good)shot=launch(shot.angle-12*miss,shot.speed*(1-.16*miss),shot.drag,0,shot.early);
     return finish(shot);

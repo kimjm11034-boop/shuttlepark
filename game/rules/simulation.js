@@ -757,7 +757,9 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    // From 2.0 m up (a weak swing that is not a smash) it stays 4-6 m.
    drive:Math.min(b.z>=smashHeight?6:6.6,graded==='PERFECT'?5+1.6*power:graded==='GOOD'?4.4+.7*power:3.6+.6*power)/6.7,
    // The smallest semicircle the game reads as a cut is about 20% power.
-   slice:span(1,3.5,(power-.2)/.8),block:span(2.6,5,(power-.2)/.8)}[g.type]*(pushed&&['clear','lift','smash','drive','push'].includes(g.type)?1-.3*Math.min(1,-zone):1)
+   // Attacking cut by timing (12-24 user): PERFECT close to the net, GOOD about the short service line, the rest past it
+   // (was 1-3.5 m by power); power within each.
+   slice:graded==='PERFECT'?span(.7,1.2,(power-.2)/.8):graded==='GOOD'?span(1.6,2.1,(power-.2)/.8):span(2.3,2.8,(power-.2)/.8),block:span(2.6,5,(power-.2)/.8)}[g.type]*(pushed&&['clear','lift','smash','drive','push'].includes(g.type)?1-.3*Math.min(1,-zone):1)
    *(mishit?.74+.14*random():1);
   // Power gauge (third person, user 2026-11-30): smash and drive timing fills it (BAD a little, GOOD more,
   // PERFECT most); when full, the next smash is a power shot and empties it.
