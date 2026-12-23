@@ -9,22 +9,40 @@ export const RACKET_STATS = [['power', '파워'], ['control', '컨트롤'], ['de
 export const SHOE_STATS = [['stability', '안정감'], ['forward', '전진 속도'], ['lateral', '좌우 속도']];
 export const STRING_STATS = [['durability', '내구성'], ['repulsion', '탄력성'], ['speed', '스피드'], ['control', '컨트롤']];
 
-const racket = (id, name, type, [power, control, defense, speed], frame, accent, price = 0, owned = false) =>
-  ({id, name, type, stats: {power, control, defense, speed}, frame, accent, price, owned});
+export const SHAFT_FLEX = {
+  flexible: {label: '플렉시블', level: 1, bend: 11, color: '#16a34a'},
+  medium:   {label: '미디엄',   level: 2, bend: 6.8, color: '#d97706'},
+  stiff:    {label: '스티프',   level: 3, bend: 3.4, color: '#ea580c'},
+  xstiff:   {label: '초강성',   level: 4, bend: 1.0, color: '#dc2626'},
+};
+
+const racket = (id, name, type, [power, control, defense, speed], frame, accent, price = 0, owned = false, {note = '', weight = '4U', balance = '이븐', flex = 'medium', material = '고탄성 카본'} = {}) =>
+  ({id, name, type, stats: {power, control, defense, speed}, frame, accent, price, owned, note, spec: {weight, balance, flex, material}});
 export const RACKETS = [
   // 12-04 (user): the starter racket every new player begins with - all white, modest stats across the board.
-  racket('starter', '스타터 화이트', '입문용', [40, 42, 40, 40], '#f3f4f1', '#ffffff', 0, true),
-  racket('thunder', '썬더 스트라이크', '공격형', [86, 36, 30, 74], '#15161b', '#ff3b3b', 1800),
-  racket('blaze', '블레이즈 X', '공격형', [92, 40, 34, 58], '#3a0f12', '#ff8a2a', 1900),
-  racket('bolt', '볼트 제트', '공격형', [72, 42, 40, 90], '#f2f4f7', '#2f7dff', 1800),
-  racket('phoenix', '피닉스 엣지', '공격형', [80, 64, 34, 56], '#141414', '#f5c542', 1700),
-  racket('ironwall', '아이언 월', '수비형', [34, 80, 92, 40], '#173326', '#5ff2b0', 1700),
-  racket('mist', '미스트 가드', '수비형', [40, 86, 80, 46], '#2b2140', '#c9a7ff', 1600),
-  racket('shield', '실드 카운터', '수비형', [36, 60, 82, 74], '#103b44', '#f4fbff', 1600),
-  racket('silk', '실크 터치', '컨트롤형', [46, 92, 60, 54], '#f5f1e8', '#d4a017', 1600),
-  racket('airwave', '에어 웨이브', '스피드형', [50, 60, 56, 86], '#7fc8f5', '#ffffff', 1500),
-  racket('core', '코어 올라운드', '올라운드', [60, 60, 60, 58], '#4b5563', '#3fe0e0', 1200),
-  racket('balance', '밸런스 프로', '올라운드', [66, 66, 66, 66], '#1a2340', '#d7f65a', 2400),
+  racket('starter', '스타터 화이트', '입문용', [40, 42, 40, 40], '#f3f4f1', '#ffffff', 0, true, {note: '부담 없이 익히는 기본 입문 라켓', weight: '4U', balance: '이븐', flex: 'flexible', material: '알루미늄 + 카본'}),
+  racket('thunder', '썬더 스트라이크', '공격형', [86, 36, 30, 74], '#15161b', '#ff3b3b', 1800, false, {note: '빠른 스윙과 강한 스매시 겸비', weight: '4U', balance: '헤드헤비', flex: 'stiff', material: '고탄성 카본 30T'}),
+  racket('blaze', '블레이즈 X', '공격형', [92, 40, 34, 58], '#3a0f12', '#ff8a2a', 1900, false, {note: '묵직한 한 방을 노리는 강타형', weight: '3U', balance: '헤드헤비', flex: 'xstiff', material: '고탄성 카본 30T'}),
+  racket('bolt', '볼트 제트', '공격형', [72, 42, 40, 90], '#f2f4f7', '#2f7dff', 1800, false, {note: '빠른 연타·드라이브 특화 공격형', weight: '4U', balance: '이븐', flex: 'stiff', material: '고탄성 카본 24T'}),
+  racket('phoenix', '피닉스 엣지', '공격형', [80, 64, 34, 56], '#141414', '#f5c542', 1700, false, {note: '정교한 코스 공략이 가능한 공격형', weight: '4U', balance: '헤드헤비', flex: 'medium', material: '고탄성 카본 24T'}),
+  racket('ironwall', '아이언 월', '수비형', [34, 80, 92, 40], '#173326', '#5ff2b0', 1700, false, {note: '강스매시도 안정적으로 받아내는 수비형', weight: '4U', balance: '헤드라이트', flex: 'medium', material: '고탄성 카본 24T'}),
+  racket('mist', '미스트 가드', '수비형', [40, 86, 80, 46], '#2b2140', '#c9a7ff', 1600, false, {note: '헤어핀·리시브 제어에 강한 수비형', weight: '4U', balance: '헤드라이트', flex: 'flexible', material: '고탄성 카본 24T'}),
+  racket('shield', '실드 카운터', '수비형', [36, 60, 82, 74], '#103b44', '#f4fbff', 1600, false, {note: '빠른 전환으로 역습하는 카운터형', weight: '4U', balance: '헤드라이트', flex: 'medium', material: '고탄성 카본 24T'}),
+  racket('silk', '실크 터치', '컨트롤형', [46, 92, 60, 54], '#f5f1e8', '#d4a017', 1600, false, {note: '섬세한 드롭·네트 플레이 특화', weight: '4U', balance: '이븐', flex: 'flexible', material: '고탄성 카본 24T'}),
+  racket('airwave', '에어 웨이브', '스피드형', [50, 60, 56, 86], '#7fc8f5', '#ffffff', 1500, false, {note: '공기 저항을 줄인 경쾌한 초고속 스윙', weight: '5U', balance: '헤드라이트', flex: 'medium', material: '고탄성 카본 24T'}),
+  racket('core', '코어 올라운드', '올라운드', [60, 60, 60, 58], '#4b5563', '#3fe0e0', 1200, false, {note: '공수 어디서나 무난한 표준 밸런스', weight: '4U', balance: '이븐', flex: 'medium', material: '일체형 카본'}),
+  racket('balance', '밸런스 프로', '올라운드', [66, 66, 66, 66], '#1a2340', '#d7f65a', 2400, false, {note: '전 영역 고성능 상급 올라운드', weight: '4U', balance: '이븐', flex: 'stiff', material: '고탄성 카본 30T'}),
+  // 12-16 / 12-24 (user): 실사형 라켓 10종 (game/render/racket-real.js) · 무게/밸런스/샤프트 강도/소재 스펙
+  racket('school100', '스쿨 100', '입문용', [46, 46, 46, 46], '#1d4fb0', '#f4f6f8', 800, false, {note: '튼튼하고 오래 쓰는 입문 연습용', weight: '2U', balance: '이븐', flex: 'stiff', material: '알루미늄 + 스틸'}),
+  racket('flare300', '플레어 300', '공격형', [72, 42, 38, 58], '#121214', '#d4161e', 1300, false, {note: '스매시 입문에 알맞은 공격형 카본', weight: '4U', balance: '헤드헤비', flex: 'medium', material: '일체형 카본'}),
+  racket('spark330', '스파크 330', '올라운드', [56, 56, 56, 54], '#111214', '#e3272c', 1300, false, {note: '공수 모두 편한 첫 카본 올라운드', weight: '4U', balance: '이븐', flex: 'medium', material: '일체형 카본'}),
+  racket('airstream200', '에어스트림 200', '스피드형', [60, 54, 50, 84], '#0b0c0f', '#2f6fff', 1800, false, {note: '빠른 드라이브·수비 전환 스피드형', weight: '4U', balance: '헤드라이트', flex: 'stiff', material: '고탄성 카본 24T'}),
+  racket('petal5u', '페탈 5U', '스피드형', [48, 60, 52, 88], '#f6f5f2', '#e58ab0', 1800, false, {note: '적은 힘으로도 경쾌한 초경량 라켓', weight: '5U', balance: '헤드라이트', flex: 'flexible', material: '고탄성 카본 24T'}),
+  racket('blaze800', '블레이즈 800', '공격형', [92, 44, 36, 66], '#131315', '#d0161c', 2400, false, {note: '파워 그로밋 상급 풀스매시 공격형', weight: '4U', balance: '헤드헤비', flex: 'stiff', material: '고탄성 카본 30T'}),
+  racket('mintguard70', '민트 가드 70', '수비형', [38, 82, 90, 52], '#0f1113', '#5fe0c8', 2400, false, {note: '끝까지 받아내는 상급 수비·컨트롤', weight: '4U', balance: '헤드라이트', flex: 'medium', material: '고탄성 카본 30T'}),
+  racket('novapro99', '노바 프로 99', '공격형', [96, 50, 38, 72], '#1b2430', '#ff4f8b', 3000, false, {note: '강력한 반발의 대회용 프로 공격형', weight: '3U', balance: '헤드헤비', flex: 'xstiff', material: '초고탄성 카본 40T'}),
+  racket('carbonx', '카본 X 제로', '올라운드', [70, 70, 68, 70], '#1b1c1f', '#d6b25e', 3200, false, {note: '3K 카본 결 노출 · 투어 최상급', weight: '4U', balance: '이븐', flex: 'stiff', material: '3K 카본 + 40T'}),
+  racket('aurora', '오로라 시그니처', '올라운드', [70, 68, 70, 68], '#f3f1ec', '#d4ae5a', 3600, false, {note: '무지개빛 펄 코팅 · 한정판 컬렉션', weight: '4U', balance: '이븐', flex: 'stiff', material: '40T 카본 + 펄 코팅'}),
 ];
 
 const shoe = (id, name, type, [stability, forward, lateral], color, accent, price = 0, owned = false) =>

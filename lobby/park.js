@@ -3,7 +3,7 @@ import {ready,user,currentStanding,currentRanking,refreshStanding,accountPanel,g
 import {queueSync} from './sync.js';
 import {initSeason, destArt} from './park-season.js';
 import {showMatchLoading, hideMatchLoading} from './park-vs.js';
-import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_PRICE, STENCIL_WIDTHS, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, DASH_EFFECTS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
+import {RACKETS, SHOES, UNIFORMS, COSTUMES, GRIP_COLORS, RACKET_STATS, SHOE_STATS, STRINGS, STRING_STATS, SHAFT_FLEX, stringById, STRING_COLORS, STRING_COLOR_PRICE, STENCIL_PRICE, STENCIL_WIDTHS, STENCIL_COLORS, STENCIL_PRESETS, sanitizeStencil, BANNER_LOOKS, PROFILE_LOOKS, DASH_EFFECTS, SMASH_EFFECTS, RENAME_TICKET} from '/game/rules/gear.js';
 import {renderStencilToContext} from '/game/render/racket-model.js';
 import {cleanNickname, nicknameProblem, MASTER_NICKNAME} from '/game/rules/nickname.js';
 import {catalogItem, ownsItem, benefitUnlocked} from '/game/rules/gold.js';
@@ -908,12 +908,14 @@ function updateShopStagePreview() {
     box.innerHTML = '';
     avatar?.setMode?.(isRacketOnly ? (shopSub === 'stencil' ? 'stencil' : 'racket') : 'character');
     const capB = stage.querySelector('.stage-cap b'), capSpan = stage.querySelector('.stage-cap span');
-    if (capB) {
-      const rSpec = RACKETS.find(r => r.id === (fitting.racket || me.equip.racket)) ?? RACKETS[0];
-      capB.textContent = isRacketOnly ? rSpec.name : me.name;
-    }
+    const rSpec = RACKETS.find(r => r.id === (fitting.racket || me.equip.racket)) ?? RACKETS[0];
+    if (capB) capB.textContent = isRacketOnly ? rSpec.name : me.name;
     if (capSpan) {
-      capSpan.textContent = shopSub === 'stencil' ? '실시간 스텐실 · 드래그로 회전' : '드래그해서 돌려 보기';
+      capSpan.textContent = shopSub === 'stencil'
+        ? '실시간 스텐실 · 드래그로 회전'
+        : isRacketOnly && rSpec.spec
+          ? `${rSpec.spec.weight} · ${rSpec.spec.balance} · ${rSpec.spec.material}`
+          : '드래그해서 돌려 보기';
     }
     if (wasPreview && !$('shop-ui').hidden) { avatar?.start(); requestAnimationFrame(() => avatar?.resize()); }
     return;
@@ -1033,9 +1035,23 @@ function renderShop() {
     const sub = it.unlockTier ? tierName(it.unlockTier) + ' 무료 혜택' : (it.type ?? '');
     return `<span class="price">🪙 ${it.price.toLocaleString()}<span>${sub}</span></span>`;
   };
+  const svgShaftFlex = key => {
+    const f = SHAFT_FLEX[key] ?? SHAFT_FLEX.medium;
+    const cy = (14 - f.bend).toFixed(1), ey = (14 - f.bend * 1.12).toFixed(1), rot = (-f.bend * 2.2).toFixed(1);
+    return `<div class="rk-flex" title="샤프트 강도: ${f.label}">
+      <span>샤프트</span>
+      <svg class="flex-svg" viewBox="0 0 66 18" aria-hidden="true">
+        <line x1="11" y1="14" x2="58" y2="14" stroke="#b9a37b" stroke-width="1" stroke-dasharray="2 2"/>
+        <rect x="2" y="12.2" width="9" height="3.6" rx="1.4" fill="#4a3723"/>
+        <path d="M11 14 Q36 ${cy} 56 ${ey}" fill="none" stroke="${f.color}" stroke-width="2.2" stroke-linecap="round"/>
+        <ellipse cx="60" cy="${ey}" rx="3.4" ry="2.2" transform="rotate(${rot} 60 ${ey})" fill="none" stroke="${f.color}" stroke-width="1.5"/>
+      </svg>
+      <b style="color:${f.color}">${f.label}</b>
+    </div>`;
+  };
   const cur = RACKETS.find(r => r.id === me.equip.racket);
   let body = '';
-  if (shopSub === 'racket') body = `<div class="items">${RACKETS.map(r => `<button class="item${me.equip.racket === r.id ? ' equipped' : ''}" data-eq="racket:${r.id}"><span class="pic rk">${svgRacket(r.frame, r.accent, fitting.grip)}</span><strong>${r.name}</strong>${statBars(r.stats, RACKET_STATS)}${price(r, 'racket:' + r.id)}</button>`).join('')}</div>`;
+  if (shopSub === 'racket') body = `<div class="items">${RACKETS.map(r => `<button class="item rk-item${me.equip.racket === r.id ? ' equipped' : ''}" data-eq="racket:${r.id}"><span class="pic rk">${svgRacket(r.frame, r.accent, fitting.grip)}</span><strong>${r.name}</strong>${r.note ? `<small class="rk-note">${esc(r.note)}</small>` : ''}${r.spec ? `<div class="rk-meta"><span>${r.spec.weight}</span><span>${r.spec.balance}</span></div><div class="rk-mat">${esc(r.spec.material)}</div>${svgShaftFlex(r.spec.flex)}` : ''}${statBars(r.stats, RACKET_STATS)}${price(r, 'racket:' + r.id)}</button>`).join('')}</div>`;
   if (shopSub === 'string') {
     const ss = me.stringState ?? {id: 'basic', durability: 100, brokenCount: 0};
     const activeSpec = stringById(ss.id);

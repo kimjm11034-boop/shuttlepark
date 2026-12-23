@@ -5,7 +5,8 @@ import {MeshoptDecoder} from '/vendor/jsm/libs/meshopt_decoder.module.js';
 import {clone} from '/vendor/jsm/utils/SkeletonUtils.js';
 import {analyzeLibrary,createPlayerMotion} from './player-motion.js';
 import {createFigure,poseLimbs,PELVIS,dressHead,paintFigure} from './figure.js';
-import {createRacketModel,MATCH_RACKET_SCALE} from './racket-model.js';
+import {MATCH_RACKET_SCALE} from './racket-model.js';
+import {createRealRacketModel} from './racket-real.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
 import {createRacketMotion,floatGrip,LEAVE} from '../racket/swing.js';
 import {createCrowd} from './crowd.js';
@@ -89,7 +90,7 @@ export async function createCourt(canvas,settings){
  // 12-04, 12-14: the player's racket is drawn from the equipped racket, grip colour, string colour and custom stencil.
  const kit=settings.equipment??{},myRacket=racketById(kit.racket);
  own.traverse(o=>{if(o.isMesh)o.visible=false;});
- own.add(createRacketModel({bed:stringBedHeight,frame:myRacket.frame,accent:myRacket.accent,grip:kit.grip||myRacket.frame,stringColor:kit.stringColor||null,stencil:kit.stencil||null}));
+ own.add(createRealRacketModel({bed:stringBedHeight,racket:myRacket,grip:kit.grip||null,stringColor:kit.stringColor||null,stencil:kit.stencil||null}));
  eye.add(own);own.scale.setScalar(RS);
  // Landing marker (third-person only): shown for the whole flight so the player can take position early.
  const landing=new T.Group(),landRing=new T.Mesh(new T.RingGeometry(.3,.4,56),new T.MeshBasicMaterial({color:'#ffe14d',transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide}));
@@ -706,7 +707,7 @@ export async function createCourt(canvas,settings){
    a.bigRacket.traverse(o=>{if(o.isMesh)o.visible=!visual;});
    if(!visual)return;
    const r=racketById(visual.racket);
-   const m=createRacketModel({bed:.49,frame:r.frame,accent:r.accent,grip:visual.grip||r.frame,stringColor:visual.stringColor||null,stencil:visual.stencil||null});
+   const m=createRealRacketModel({bed:.49,racket:r,grip:visual.grip||null,stringColor:visual.stringColor||null,stencil:visual.stencil||null});
    m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=false;}});
    a.bigRacket.add(m);a.customRacket=m;
   },

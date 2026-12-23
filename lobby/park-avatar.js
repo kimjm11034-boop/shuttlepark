@@ -2,7 +2,8 @@
 // 장비를 바꾸면 게임과 같은 함수(paintFigure·dressHead)로 바로 칠한다. 드래그로 돌리고, 손을 떼면 천천히 돈다.
 import * as THREE from 'three';
 import {createFigure, poseLimbs, paintFigure, dressHead, PELVIS} from '/game/render/figure.js';
-import {createRacketModel,MATCH_RACKET_SCALE} from '/game/render/racket-model.js';
+import {MATCH_RACKET_SCALE} from '/game/render/racket-model.js';
+import {createRealRacketModel} from '/game/render/racket-real.js';
 import {racketById, shoeById, uniformById, smashEffectById} from '/game/rules/gear.js';
 
 import {GLTFLoader} from '/vendor/jsm/loaders/GLTFLoader.js';
@@ -100,7 +101,7 @@ export function createAvatar(canvas) {
       for (const material of materials) { material.map?.dispose(); material.dispose(); }
     }
     const r = racketById(equip.racket);
-    racket = createRacketModel({frame: r.frame, accent: r.accent, grip: equip.grip || r.frame, stringColor: equip.stringColor || null, stencil: equip.stencil || null});
+    racket = createRealRacketModel({racket: r, grip: equip.grip || null, stringColor: equip.stringColor || null, stencil: equip.stencil || null});
     racket.traverse(o => { if (o.isMesh && !o.userData?.isStencil) o.castShadow = true; });
     mountRacket();
   }
