@@ -58,6 +58,17 @@ test('one smash from the rear court: power scales pace, clean contact beats the 
 const within=(v,[a,b],why)=>assert.ok(v>=a-.06&&v<=b+.06,`${why}: ${v.toFixed(2)} not in ${a}-${b}`);
 // 12-24 user: every clear - overhead, underarm, long serve, human or AI, any timing - peaks at 5 m at most, and
 // a mistimed underarm clear from defence is no longer a 247 km/h shot up to 9.3 m.
+// 12-24 user: a PERFECT drop from the rear court (within 1.2 m of the back line) comes off a little faster, same landing.
+test('a PERFECT drop from the back of the court is a little faster and lands at the same spot',()=>{
+ const drop=(error,y)=>{const game=createMatch({...defaults},()=>.99),s=game.s;game.start();Object.assign(s.players[0],{x:0,y:y-.45});
+  Object.assign(s,{phase:'rally',last:2,ball:{x:0,y,z:2.4,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065-error}}});
+  game.swing('fore',[],.1,{force:{type:'drop',power:1}});for(let i=0;i<12&&!s.lastShot;i++)game.tick(1/120);
+  assert.equal(s.lastShot.type,'drop');return {speed:s.lastShot.speed,landing:trace(s.ball)};};
+ for(const y of [-6.3,-5.8]){const perfect=drop(0,y),good=drop(-.15,y);
+  assert.ok(perfect.speed>1.08*good.speed&&perfect.speed<1.25*good.speed,`${y}: ${perfect.speed} vs ${good.speed}`);
+  assert.ok(Math.abs(perfect.landing.y-good.landing.y)<.15&&perfect.landing.netHeight>1.54);}
+ const mid=drop(0,-4.2),midGood=drop(-.15,-4.2);assert.ok(Math.abs(mid.speed-midGood.speed)<3);   // only from the rear court
+});
 // 12-24 user: the shorter the clear, the likelier the smash that answers it wins.
 test('a smash off a short clear has a higher kill chance than one off a clear to the back line',()=>{
  const after=(depth,type='clear')=>{const game=createMatch({...defaults},()=>.99),s=game.s;game.start();Object.assign(s.players[0],{x:0,y:-4.65});

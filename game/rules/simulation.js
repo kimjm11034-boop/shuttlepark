@@ -422,7 +422,9 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   // 12-24 user: a drive met low (under 1.0 m) in the front court (within 2.5 m of the net) often catches the net -
   // 30% PERFECT, 50% GOOD, 70% off-time (human strokes; the AI does not play it).
   const netted=mapped==='drive'&&isHuman(id)&&!serve&&b.z<1&&Math.abs(b.y)<=2.5&&random()<({PERFECT:.3,GOOD:.5}[grade]??.7);
-  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted}:null);
+  // 12-24 user: a PERFECT drop from the rear court (within 1.2 m of the back line) comes off a little faster.
+  const crisp=mapped==='drop'&&grade==='PERFECT'&&Math.abs(b.y)>=deep()-1.2;
+  let v=shotVelocity(origin,targetWithTiming,mapped,shaped?power:power*quality,shaped?{quality,error:adjustedError(error),soft,netted,crisp}:null);
   if(!shaped&&(v.prediction.netHeight??0)<1.58&&mapped!=='drop'){
    const loft=shotVelocity(origin,targetWithTiming,'block');
    if((loft.prediction.netHeight??0)>(v.prediction.netHeight??0))v=loft;

@@ -13,6 +13,7 @@ import {LR,racketLength} from './reach-swings.js';
 import {MATCH_RACKET_SCALE} from './racket-model.js';
 import {createRealRacketModel} from './racket-real.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
+import {integrate} from '../rules/physics.js';
 import {createRacketMotion,floatGrip,LEAVE} from '../racket/swing.js';
 import {createCrowd} from './crowd.js';
 import {createPlayerEffects} from './player-effects.js';
@@ -448,6 +449,9 @@ export async function createCourt(canvas,settings){
  // came in, then lies there until the next serve (in a lesson: the coach's next feed). 12-07 (user): lessons no longer
  // keep every shuttle on the floor. Drawn instanced from a simplified copy of the model (shuttle-lite.glb).
  const grounded=[],SLIDE_DECEL=7,MAX_GROUND=8;const lastAirBuf={x:0,y:0,z:0,vx:0,vy:0};let hasLastAir=false,groundClock=performance.now(),groundDirty=false;
+ // 12-24 user: a shuttle caught by the net falls from the tape to the floor on the hitter's side (it used to vanish at
+ // the net and appear lying at its foot). Drawn only - the point is already decided.
+ let netFall=null;
  const groundParts=[];liteShuttleAsset.scene.updateMatrixWorld(true);
  liteShuttleAsset.scene.traverse(o=>{if(!o.isMesh)return;const im=new T.InstancedMesh(o.geometry,o.material,MAX_GROUND);im.count=0;im.castShadow=false;im.frustumCulled=false;
   im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.userData.local=o.matrixWorld.clone();scene.add(im);groundParts.push(im);});
@@ -463,12 +467,15 @@ export async function createCourt(canvas,settings){
   else if(hasLastAir){
    const a=lastAirBuf;hasLastAir=false;
    const vh=Math.hypot(a.vx,a.vy),dir=vh>1e-3?{x:a.vx/vh,y:a.vy/vh}:{x:0,y:1};
-   // Down on the floor: slide in its travel direction; caught by the net: drops at the foot of the net.
+   // Down on the floor: slide in its travel direction; caught by the net: falls down the net (netFall), then lies at its foot.
    const floor=a.z<.6,quat=new T.Quaternion().setFromUnitVectors(UP,shuttleVelTmp.set(-dir.x,.12,dir.y).normalize());
-   const at={x:a.x,y:floor?a.y:a.y-Math.sign(a.vy||1)*.12};
-   grounded.push({pos:V(at.x,.03,-at.y),quat,v:floor?Math.min(5,vh*.32):0,dir});
-   while(grounded.length>MAX_GROUND)grounded.shift();
-   groundDirty=true;
+   if(floor){grounded.push({pos:V(a.x,.03,-a.y),quat,v:Math.min(5,vh*.32),dir});while(grounded.length>MAX_GROUND)grounded.shift();groundDirty=true;}
+   else{const back=-Math.sign(a.vy||1);netFall={x:a.x,y:back*.06,z:Math.min(a.z,1.52),vx:a.vx*.04,vy:back*.5,vz:0,drag:.22,quat,dir};}
+  }
+  if(netFall){
+   const n=netFall;if(b){netFall=null;}
+   else{integrate(n,dt);if(n.z<=.03){grounded.push({pos:V(n.x,.03,-(n.y)),quat:n.quat,v:0,dir:n.dir});while(grounded.length>MAX_GROUND)grounded.shift();groundDirty=true;netFall=null;}
+    else{shuttle.visible=shadow.visible=true;shuttle.position.set(n.x,n.z,-n.y);aimShuttle(n,dt);shadow.position.set(n.x,.012,-n.y);}}
   }
   if((s.phase==='serve'||s.phase==='feed')&&grounded.length)clearGrounded();
   for(const g of grounded){
@@ -730,7 +737,7 @@ export async function createCourt(canvas,settings){
    const rate=Math.min(.0022*settings.sensitivity,.45/Math.hypot(dx,dy));
    targetYaw=wrap(targetYaw-dx*rate);targetPitch=T.MathUtils.clamp(targetPitch-dy*rate,-1.44,1.54);
   },
-  clearShuttles(){clearGrounded();hasLastAir=false;},get groundedCount(){return grounded.length;},
+  clearShuttles(){clearGrounded();hasLastAir=false;netFall=null;},get groundedCount(){return grounded.length;},
   // Online opponent/partner visual racket (12-14): applies their racket frame, grip, string colour and custom stencil.
   setPlayerRacket(localId,visual){
    const a=actors[localId-1];if(!a?.bigRacket)return;

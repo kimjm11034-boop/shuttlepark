@@ -141,7 +141,7 @@ export function validServiceLanding(ball,layout){return ball.y*layout.side<=-1.9
 //  cut    - below the tape a long, low rise peaking 0.2-0.7 m past the net, then a round fall (12-24 user
 //           drawing; was: braked to the floor 0.5-0.7 m past it); above the tape
 //           the attacking cut leaves nearly straight and about 20% faster than a drop (user 12-04).
-function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=false}){
+function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=false,crisp=false}){
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1;
   const side=Math.sign(dy)||1,land=Math.abs(target.y),miss=1-quality;
   const below=pos.z<COURT.net+.05,cut=type==='slice'||type==='block';
@@ -206,6 +206,12 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
   if(type==='drop'){
     const h=COURT.net+.10+.12*(1-power)+.30*miss;
     let shot=settle(d=>skim(h,d,45),COURT.drag,DROP_DRAG,true);
+    // 12-24 user: a PERFECT drop from the rear court (simulation.js `crisp`) comes off a little faster - 15% more
+    // pace, 6 cm lower over the tape, landing at the same spot on more drag.
+    if(crisp){
+      const v=shot.speed*1.15,fast=d=>launch(angleThrough(v,d,h-.06),v,d);
+      if(fly(fast(DRAG_MAX)).land<=land){let lo=shot.drag,hi=DRAG_MAX;for(let i=0;i<14;i++){const d=(lo+hi)/2;if(fly(fast(d)).land>land)lo=d;else hi=d;}shot=fast(hi);}
+    }
     // 12-24 (user's choice): a soft drop that still lands long rises a little over the contact (a slow
     // drop, 0.15-0.3 m) and lands where it should, instead of being braked to the floor past the net.
     if(fly(shot).land>land+.15){const at=v=>launch(angleThrough(v,DROP_DRAG,h),v,DROP_DRAG);shot=at(slowest(3,45,v=>fly(at(v)).land>=land));}
