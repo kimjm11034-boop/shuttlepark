@@ -2814,7 +2814,8 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - 배포(사용자 "배포해줘"): origin/main과 차이 없음 → 커밋 `748c701`, Worker `5a0675d6`, main·staging push, `/api/health` ok, shuttlepark.vercel.app `physics.js`(`CUT_BEND`) 반영 확인.
 - 사용자 "헤어핀 궤적 보여줘" → 측정(`.cache/traj/netfig.mjs`, 그림 `hairpins-now-2c8d.html`): 타이밍 차이 없음, 낮은 타점(0.5m) 세게 치면 PERFECT도 네트 위 0.46m·최고 2m, 거리 파워로 0.8~1.5m.
 - 사용자 "퍼펙트는 네트에 붙어서 떨어지고 나머지는 살짝 뜨게, 낮은 타점에서 세게 친 헤어핀이 퍼펙트면 붙어서, good은 살짝 붙어, 나머지는 붕, 거리는 괜찮아": `physics.js` `hairpinFlight`·`HAIRPIN_OVER`(PERFECT 0.03·GOOD 0.10·그 밖 0.22·낮은 타점 세게 0.45m), `simulation.js` `launch`가 서브가 아닌 헤어핀만 `{hairpin,grade,power,low}`로 넘김(`HAIRPIN_LOW` 0.8m), 낮은 헤어핀을 수비 커트로 바꾸던 보정에서 제외. 너무 길면 공기저항 대신 `dive`(약한 헤어핀이 빨라지던 문제 방지). 결과: 시속 13~31km, 0.8~1.2초, 최고점은 네트 근처(±0.25m). AI 대 AI 헤어핀 반환 98%(예전 97%), 쇼트 서브 100%. 그림 `hairpins-new-6a1f.html`.
-- 검증: `tests/doubles.test.mjs` "헤어핀 타이밍별 높이" 테스트 추가. `npm run check` 243/243, `npm run test:e2e` 1/1. 미배포. writer: Claude.
+- 검증: `tests/doubles.test.mjs` "헤어핀 타이밍별 높이" 테스트 추가. `npm run check` 243/243, `npm run test:e2e` 1/1. writer: Claude.
+- 배포(사용자 "배포해줘"): origin/main과 차이 없음 → 커밋 `ec3174e`, Worker `d8f5ef2b`, main·staging push, `/api/health` ok, shuttlepark.vercel.app `physics.js`(`HAIRPIN_OVER`) 반영 확인.
 
 ## 2026-12-15 샷 모션 시안 45종 (Codex)
 - 목표와 기준선. fb13a35의 실제 경기 경로인 game/racket/swing.js, game/render/court.js, game/render/motion-rules.js, game/rules/simulation.js를 확인했다. 기존 SportArc 관찰 기록과 racket-head 자료도 참고했다. 현재 내 선수는 몸통 기준 오른손 라켓과 콕 추적·타점·팔로스루를 사용한다. 기존 스매시와 클리어·드롭의 임팩트 기울기는 다르며, 수비 커트는 block으로 처리한다.
