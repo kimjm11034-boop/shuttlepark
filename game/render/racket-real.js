@@ -82,7 +82,7 @@ const STRING_LAYOUT = (() => {
 // frame.art paints the arm: f = along the arm (0 at the throat, ~.5 at 3 o'clock, 1 at the top), lengths in mm,
 // v = across the half section (0 inner face .. .25 front face .. .5 outer groove); the back face is mirrored.
 const NEW = {
-  school100: {model: 'SCHOOL 100', print: '3U G5 · ALUMINIUM · MAX 22 LBS',
+  school100: {model: 'SCHOOL 100', print: '3U · EVEN · ALUMINIUM',
     frame: {base: '#1d4fb0', finish: 'metal', art: (g, D) => {
       g.band(.2, .44, '#f4f6f8', {v0: .165, v1: .335, sk0: 6, sk1: 6}); g.text('SCHOOL 100', .32, 30, '#1d4fb0', {weight: 900});
       g.pin(.47, .82, .185, '#f4f6f8', .5); g.pin(.47, .82, .315, '#f4f6f8', .5);
@@ -90,7 +90,7 @@ const NEW = {
     shaft: {stops: [[0, '#c3c8cf'], [1, '#eef1f4']], finish: 'chrome', art: s => { s.ring(.96, 3, '#1d4fb0'); s.ring(.06, 2, '#1d4fb0'); s.text('SCHOOL 100', .55, 40, '#1d4fb0'); }},
     cone: {c: '#1b1c1f', t: '#ffffff', finish: 'gloss'}, collar: {c: '#c9ced5', finish: 'chrome'},
     bumper: '#1a1a1c', grommet: '#1a1a1c', strings: {color: '#f4f2ea', stencil: null}, grip: '#1a1a1c', cap: {c: '#18181a', logo: '#ffffff'}},
-  flare300: {model: 'FLARE 300', print: '4U G5 · HEAD HEAVY · MAX 24 LBS',
+  flare300: {model: 'FLARE 300', print: '4U · HEAD HEAVY · CARBON',
     frame: {base: '#121214', finish: 'gloss', art: (g, D) => {
       g.band(.12, .7, '#d4161e', {sk0: 12, sk1: -16}); g.shard(.4, 30, '#121214', {v0: .06, v1: .2, sk: 10});
       g.chev(.55, 6, '#121214', {v0: .16, v1: .34}); g.chev(.575, 6, '#121214', {v0: .16, v1: .34});
@@ -99,7 +99,7 @@ const NEW = {
     shaft: {stops: [[0, '#141416'], [1, '#1c1c1f']], finish: 'gloss', art: s => { s.ring(.92, 2, '#e2262d'); s.streak(.8, 40, '#e2262d'); s.text('FLARE 300', .42, 40, '#e2262d', {italic: true}); }},
     cone: {c: '#141416', t: '#e2262d', finish: 'gloss'},
     bumper: '#141416', grommet: '#141416', strings: {color: '#f2f2ee', stencil: '#141416'}, grip: '#dc2a2e', cap: {c: '#141416', logo: '#e0262c'}},
-  spark330: {model: 'SPARK 330', print: '4U G5 · EVEN · MAX 25 LBS',
+  spark330: {model: 'SPARK 330', print: '4U · EVEN · CARBON',
     frame: {base: '#111214', finish: 'gloss', art: (g, D) => {
       for (let k = 0; k < 7; k++) g.shard(.36 + k * .048, 26 - k * 2, k % 2 ? '#d8b36a' : '#e3272c', {v0: .06 + .025 * (k % 2), v1: .44, sk: 14});
       g.shard(.33, 10, '#e3272c', {v0: .18, v1: .32, sk: 5}); g.pin(.04, .18, .25, '#e3272c', .5);
@@ -107,7 +107,7 @@ const NEW = {
     shaft: {stops: [[0, '#121315'], [1, '#1a1b1e']], finish: 'gloss', art: s => { s.streak(.85, 30, '#e3272c'); s.ring(.06, 2, '#d8b36a'); s.text('SPARK 330', .5, 40, '#d8b36a'); }},
     cone: {c: '#111214', t: '#d8b36a', finish: 'gloss'},
     bumper: '#111214', grommet: '#111214', strings: {color: '#f6f6f2', stencil: '#121212', big: true}, grip: '#151517', cap: {c: '#111214', logo: '#d8b36a'}},
-  airstream200: {model: 'AIRSTREAM 200', print: '4U G5 · SPEED · MAX 28 LBS', sticker: true,
+  airstream200: {model: 'AIRSTREAM 200', print: '4U · HEAD LIGHT · 24T CARBON', sticker: true,
     frame: {base: '#0b0c0f', finish: 'gloss', art: g => { const B = '#1f5fe0', B2 = '#3f86ff';
       g.shard(.05, 26, B, {v0: .2, v1: .32, sk: 9}); g.shard(.12, 18, B2, {v0: .13, v1: .25, sk: 7}); g.shard(.21, 30, B, {v0: .24, v1: .4, sk: 12});
       g.shard(.45, 22, B, {v0: .09, v1: .21, sk: 8}); g.shard(.51, 34, B2, {v0: .2, v1: .34, sk: 12}); g.shard(.61, 16, B, {v0: .29, v1: .42, sk: 6});
@@ -117,7 +117,7 @@ const NEW = {
     shaft: {stops: [[0, '#0d0e11'], [1, '#121317']], finish: 'gloss', art: s => { s.streak(.72, 40, '#1f5fe0'); s.streak(.5, 18, '#3f86ff', {sk: 8}); s.ring(.97, 1.5, '#d9b35b'); s.text('AIRSTREAM 200', .6, 34, '#d9b35b'); s.text('HIGH MODULUS 24T', .26, 20, '#8b8f98', {weight: 600}); }},
     cone: {c: '#0d0e11', t: '#d9b35b', finish: 'gloss'},
     bumper: '#0b0c0f', grommet: '#0b0c0f', strings: {color: '#f6f6f2', stencil: '#1f5fe0'}, grip: '#121214', cap: {c: '#111214', logo: '#c0c4ca'}},
-  petal5u: {model: 'PETAL 5U', print: '5U G6 · HEAD LIGHT · MAX 26 LBS',
+  petal5u: {model: 'PETAL 5U', print: '5U · HEAD LIGHT · 24T CARBON',
     frame: {base: '#f6f5f2', finish: 'gloss', art: g => {
       g.band(.58, 1.01, '#f3b6cb', {sk0: -14}); g.chev(.24, 5, '#b48ae6', {v0: .18, v1: .32}); g.chev(.265, 5, '#cfa8f0', {v0: .18, v1: .32});
       g.shard(.36, 26, '#b48ae6', {v0: .07, v1: .3, sk: 10}); g.shard(.44, 18, '#cfa8f0', {v0: .2, v1: .43, sk: 8}); g.shard(.52, 14, '#f5d870', {v0: .15, v1: .28, sk: 6});
@@ -126,7 +126,7 @@ const NEW = {
     shaft: {stops: [[0, '#f2f1ee'], [1, '#ffffff']], finish: 'gloss', art: s => { s.streak(.86, 30, '#f3b6cb'); s.streak(.18, 20, '#b48ae6', {sk: 8}); s.text('PETAL 5U', .55, 40, '#b48ae6', {italic: true}); }},
     cone: {c: '#f2f1ee', t: '#b48ae6', finish: 'gloss'},
     bumper: '#f0a9c1', grommet: '#18181b', strings: {color: '#fbfbf8', stencil: '#2a3350'}, grip: '#f5f5f3', cap: {c: '#f5f5f3', logo: '#b48ae6'}},
-  blaze800: {model: 'BLAZE 800', print: '4U G5 · HEAD HEAVY · MAX 30 LBS', power: true,
+  blaze800: {model: 'BLAZE 800', print: '4U · HEAD HEAVY · 30T CARBON', power: true,
     frame: {base: '#131315', finish: 'gloss', art: g => {
       g.band(.3, .64, '#caa24a', {sk0: 12, sk1: -16}); g.band(.62, 1.01, '#d0161c', {sk0: -16});
       g.shard(.36, 20, '#131315', {v0: .1, v1: .3, sk: 9}); g.shard(.46, 26, '#131315', {v0: .22, v1: .42, sk: 10}); g.shard(.56, 14, '#131315', {v0: .07, v1: .22, sk: 6});
@@ -136,7 +136,7 @@ const NEW = {
     shaft: {stops: [[0, '#d21d1f'], [.45, '#d21d1f'], [.55, '#151517'], [1, '#151517']], finish: 'gloss', art: s => { s.ring(.5, 1.5, '#caa24a'); s.streak(.28, 25, '#caa24a'); s.text('BLAZE 800', .76, 36, '#caa24a', {italic: true}); s.text('30T CARBON', .2, 22, '#ffd9a0', {weight: 700}); }},
     cone: {c: '#cf1d1f', t: '#f0cf7a', finish: 'gloss'},
     bumper: '#131315', grommet: '#131315', strings: {color: '#f6f6f2', stencil: '#1b1b1d'}, grip: '#2a2b2f', cap: {c: '#d8344a', logo: '#ffffff'}},
-  mintguard70: {model: 'MINT GUARD 70', print: '4U G5 · HEAD LIGHT · MAX 29 LBS',
+  mintguard70: {model: 'MINT GUARD 70', print: '4U · HEAD LIGHT · 30T CARBON',
     frame: {base: '#0f1113', finish: 'gloss', art: g => {
       g.fade(.24, .44, '#5fe0c8'); g.band(.44, .72, '#5fe0c8'); g.fade(.72, .82, '#5fe0c8', {rev: true});
       g.shard(.5, 20, '#0f1113', {v0: .06, v1: .2, sk: 8}); g.shard(.6, 24, '#0f1113', {v0: .28, v1: .44, sk: 10}); g.shard(.55, 8, '#ffffff', {v0: .3, v1: .4, sk: 4});
@@ -146,7 +146,7 @@ const NEW = {
     shaft: {stops: [[0, '#101214'], [1, '#15181b']], finish: 'gloss', art: s => { s.streak(.82, 34, '#5fe0c8'); s.ring(.06, 1.5, '#8a6ad8'); s.text('MINT GUARD 70', .5, 32, '#5fe0c8'); }},
     cone: {c: '#f2f3f2', t: '#0f1113', finish: 'gloss'},
     bumper: '#0f1113', grommet: '#0f1113', strings: {color: '#f6f6f2', stencil: '#1d2a3a'}, grip: '#f3f4f3', cap: {c: '#f3f4f3', logo: '#3cc7ad'}},
-  novapro99: {model: 'NOVA PRO 99', print: '3U G5 · EXTRA STIFF · MAX 31 LBS', power: true,
+  novapro99: {model: 'NOVA PRO 99', print: '3U · HEAD HEAVY · 40T CARBON', power: true,
     frame: {base: '#1b2430', finish: 'matte', art: g => {
       g.band(.66, 1.01, '#ff5a7a', {sk0: -18, grad: ['#ff7a2a', '#ff4f8b']});
       g.shard(.74, 18, '#1b2430', {v0: .06, v1: .2, sk: 8}); g.shard(.87, 14, '#1b2430', {v0: .3, v1: .44, sk: 6});
@@ -157,7 +157,7 @@ const NEW = {
     shaft: {stops: [[0, '#e8331f'], [1, '#ff7a1a']], finish: 'gloss', art: s => { s.ring(.96, 3, '#1b2430'); s.streak(.2, 18, '#9cf05a'); s.text('NOVA PRO 99', .6, 36, '#f1d27a', {italic: true}); s.text('40T ULTRA CARBON', .3, 20, '#1b2430', {weight: 700}); }},
     cone: {c: '#d92a1d', t: '#f1d27a', finish: 'gloss'},
     bumper: '#141a24', grommet: '#141a24', strings: {color: '#f6f6f2', stencil: '#1b2430'}, grip: '#141518', cap: {c: '#141518', logo: '#ff7a2a'}},
-  carbonx: {model: 'CARBON X ZERO', print: '4U G5 · TOUR · MAX 32 LBS',
+  carbonx: {model: 'CARBON X ZERO', print: '4U · EVEN · 3K CARBON 40T',
     frame: {base: '#16171a', carbon: ['#141518', '#3a3c42'], finish: 'gloss', art: g => {
       g.pin(.05, .95, .165, '#d6b25e', .35); g.pin(.05, .95, .335, '#d6b25e', .35);
       g.chev(.49, 4, '#d6b25e', {v0: .19, v1: .31}); g.chev(.505, 4, '#d6b25e', {v0: .19, v1: .31});
