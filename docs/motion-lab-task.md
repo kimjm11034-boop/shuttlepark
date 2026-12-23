@@ -2810,7 +2810,8 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - 배포(사용자 "배포해줘"): origin/main과 차이 없음 → 커밋 `7db76be`, Worker `99d15eb7`, main·staging push, `/api/health` ok, shuttlepark.vercel.app `physics.js`(`DROP_RISE`) 반영 확인.
 - 사용자 "커트 궤적 보여줘" → 측정(`.cache/traj/cutfig.mjs`, 그림 `cuts-now-7d3e.html`): 공격 커트 약하게 친 것이 더 빠름(시속 169 vs 124km), 1초 안팎으로 뜸, BAD 빠름은 네트 위 0.7m로 떠서 수직 낙하. 수비 커트는 그림대로, 세게 쳐도 4.2~4.5m.
 - 사용자 "1번 고쳐줘 + 그림 2장(4m: 네트 위로 떠서 뚝 떨어지는 궤적은 없음, 빨간 선이 정상 / 6m: 타점보다 뜨는 궤적은 없음) + 퍼펙트는 네트 가까이, GOOD은 서비스 라인 근처, 나머지는 서비스 라인보다 멀리 + 수비 커트는 지금 모양, BAD 크게 뜨는 것도 그대로": `physics.js` 드롭 비행을 `overNet(h,bendAt,pace)`로 묶어 공격 커트도 사용 - 테이프 위 7/12/20cm, 네트 1m 앞(`CUT_BEND`)부터 `dive`로 둥글게, 속도 드롭 기본 ×1.2×(1/0.95/0.9), 테이프 위 타점 공격 커트는 BAD여도 오르지 않음(`climb`), BAD 늦음 네트는 유지. `simulation.js` 공격 커트 착지 PERFECT 0.7~1.2·GOOD 1.6~2.1·그 밖 2.3~2.8m. 결과(끝선 2.3m 타점): PERFECT 시속 95km 0.61~0.67초, GOOD 92km 0.8~0.87초, 그 밖 약 0.92초, 최고점 = 타점(+0.03m 이하). AI 대 AI: 공격 커트 반환 99%(AI 착지 2.0m 그대로), 드롭 85%. 그림 `cuts-new-9b2f.html`.
-- 검증: `tests/doubles.test.mjs` 커트 범위 테스트를 타이밍별 착지·BAD 공격 커트 수평으로 교체. `npm run check` 242/242, `npm run test:e2e` 1/1. 미배포. writer: Claude.
+- 검증: `tests/doubles.test.mjs` 커트 범위 테스트를 타이밍별 착지·BAD 공격 커트 수평으로 교체. `npm run check` 242/242, `npm run test:e2e` 1/1. writer: Claude.
+- 배포(사용자 "배포해줘"): origin/main과 차이 없음 → 커밋 `748c701`, Worker `5a0675d6`, main·staging push, `/api/health` ok, shuttlepark.vercel.app `physics.js`(`CUT_BEND`) 반영 확인.
 
 ## 2026-12-15 샷 모션 시안 45종 (Codex)
 - 목표와 기준선. fb13a35의 실제 경기 경로인 game/racket/swing.js, game/render/court.js, game/render/motion-rules.js, game/rules/simulation.js를 확인했다. 기존 SportArc 관찰 기록과 racket-head 자료도 참고했다. 현재 내 선수는 몸통 기준 오른손 라켓과 콕 추적·타점·팔로스루를 사용한다. 기존 스매시와 클리어·드롭의 임팩트 기울기는 다르며, 수비 커트는 block으로 처리한다.
