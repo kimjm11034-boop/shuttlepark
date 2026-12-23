@@ -414,7 +414,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   // Shorten the intended landing before solving. Scaling a solved drop velocity
   // afterwards destroys the clearance it was selected for.
   const shaped=['drive','smash','slice','block','drop','clear'].includes(mapped);
-  const targetWithTiming=shaped?target:{x:target.x,y:target.y*(.70+.30*quality)};
+  // An underarm clear already has its length from the timing (clearDepth) - not shortened twice.
+  const targetWithTiming=shaped||mapped==='lift'&&!serve?target:{x:target.x,y:target.y*(.70+.30*quality)};
   const origin={...b,drag:COURT.drag};
   // 12-24 user: a drive off the PERFECT / GOOD window comes off weak (physics.js `soft`).
   const grade=isHuman(id)&&!serve?gradeFive(error,gearOf(id).window):'PERFECT',soft=mapped==='drive'&&!['PERFECT','GOOD'].includes(grade);
@@ -448,7 +449,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   Object.assign(p,{swing:s.time,strikeAt:s.time,shot:type,hand,hit:{x:b.x,y:b.y,z:b.z}});
   // seq: a running shot number, the one identity that survives being copied through online snapshots (12-04).
   s.shotSeq=(s.shotSeq??0)+1;
-  s.lastShot={id,type,hand,power,speed:v.speed*3.6,angle:v.angle,error,at:s.time,boost,kill:fx?.kill??0,pressure:fx?.streak??0,seq:s.shotSeq};
+  s.lastShot={id,type,hand,power,speed:v.speed*3.6,angle:v.angle,error,at:s.time,boost,kill:fx?.kill??0,pressure:fx?.streak??0,seq:s.shotSeq,
+   depth:Math.abs(v.prediction?.y??targetWithTiming.y),short:fx?.short??0};
   if(isHuman(id)&&!serve){
    const timing=gradeContact(error);
    let grade='GOOD';
@@ -667,13 +669,18 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    P.lane=lane;P.last=type;P.defend=0;
    // The other side's attack is over.
    Object.assign(O,{streak:0,swing:0,mix:0,lane:null,last:null});
-   const kill=clamp(killChance(Math.abs(b.y),type)*(1+.06*Math.min(P.streak,5))*(1-.12*Math.min(P.swing,4)),0,.97);
-   return {power:1-.07*Math.min(P.swing,4),depth:1,mishit:0,kill,streak:P.streak};
+   // 12-24 user: the shorter the clear it answers, the likelier a smash wins - 0 from a clear to the back line
+   // (6.6 m), full from 4 m: the AI defender misses more, a human defender mishits more (never on PERFECT).
+   const prev=s.lastShot,short=type==='smash'&&prev&&team(prev.id)!==T&&['clear','lift'].includes(prev.type)?clamp((6.6-(prev.depth??6.6))/2.6,0,1):0;
+   let kill=clamp(killChance(Math.abs(b.y),type)*(1+.06*Math.min(P.streak,5))*(1-.12*Math.min(P.swing,4)),0,.97);
+   kill=Math.min(.97,kill+(1-kill)*.4*short);
+   return {power:1-.07*Math.min(P.swing,4),depth:1,mishit:0,kill,streak:P.streak,short};
   }
   // A defensive or neutral shot: lifts and blocks come up shorter under the attacker's streak and mix; the longer this
   // side only defends, the likelier a mishit.
   P.defend++;
-  return {power:1,depth:clamp(1-.06*Math.min(O.streak,5)-.04*O.mix,.62,1),mishit:.025*Math.min(P.defend,6)+.05*O.mix,kill:0,streak:0};
+  const smashed=s.lastShot&&team(s.lastShot.id)!==T&&s.lastShot.type==='smash'?s.lastShot.short??0:0;
+  return {power:1,depth:clamp(1-.06*Math.min(O.streak,5)-.04*O.mix,.62,1),mishit:.025*Math.min(P.defend,6)+.05*O.mix+.25*smashed,kill:0,streak:0};
  }
  // Course pressed a moment after the shot key (user 12-04): until the stroke actually meets the shuttle, the keyboard
  // course can still change; at the net it also switches between the straight and the cross-court hairpin.
@@ -718,8 +725,11 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const impact=(.35+.65*clamp((contactQuality(error)-.58)/.42,0,1))*aim;
   const span=(near,far,amount)=>(near+(far-near)*clamp(amount,0,1)*impact)/6.7;
   // Push (third person): a flat downward push from the net into the mid court, 2.5-4.5 m.
-  const depth={push:span(2.5,4.5,power),net:.11+.10*power,crossNet:.12+.12*power,lift:.57+.38*power,
-   smash:span(4,6,(power-smashThreshold)/(1-smashThreshold)),clear:span(4,6,power),drop:span(1,2,power/smashThreshold),
+  // Clears by timing (12-24 user), overhead and underarm alike: PERFECT to the back line, GOOD 4.5-5 m, the rest
+  // within 4.5 m - BAD up to 4.4, EARLY / LATE up to 4.1 (was: clear 4-6 m by power and impact, underarm 3.8-6.4 m).
+  const clearDepth=(graded==='PERFECT'?6+.6*power:graded==='GOOD'?4.5+.5*power:graded==='BAD'?3.5+.9*power:3.2+.9*power)/6.7;
+  const depth={push:span(2.5,4.5,power),net:.11+.10*power,crossNet:.12+.12*power,lift:clearDepth,
+   smash:span(4,6,(power-smashThreshold)/(1-smashThreshold)),clear:clearDepth,drop:span(1,2,power/smashThreshold),
    // Drive by timing (12-24 user): PERFECT and full power to the back line, GOOD about 5 m, BAD / EARLY / LATE
    // about 4 m - from anywhere in the court.
    // From 2.0 m up (a weak swing that is not a smash) it stays 4-6 m.
@@ -839,7 +849,8 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    }
    const cpuPower=type==='smash'?.62+.37*(skill?.attack??.35):.40+.47*(skill?.placement??.5);
    // 12-24 (user): an AI drive goes deep and flat (about 5.4 m), a defensive cut to the usual 4 m.
-   const depth={net:.16,drop:.21,smash:.83,drive:.8,lift:.88,clear:.89,block:.6,slice:.30}[type];
+   // 12-24 user: clears reach the back line (were .89 / .88).
+   const depth={net:.16,drop:.21,smash:.83,drive:.8,lift:.95,clear:.97,block:.6,slice:.30}[type];
    a.jumpStroke=type==='smash'&&!!s.plan.jumpSmash;
    const hand=s.plan.overhead&&b.z>=2?s.plan.hand:(b.x-a.x)*-dir<0?'back':'fore';
    launch(a.id,type,{x:clamp(destX,-half()+.12,half()-.12),y:-dir*deep()*depth},hand,0,false,cpuPower);break;

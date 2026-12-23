@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,defaults,readSwing,contactQuality} from '../game/rules/simulation.js';
-import {trace,integrate} from '../game/rules/physics.js';
+import {trace,integrate,shotVelocity} from '../game/rules/physics.js';
 const stroke=(dx,dy,z,net=false)=>readSwing([{x:0,y:0,t:0},{x:dx,y:dy,t:150}],.15,z,net);
 function strikeAt(type,power,error,y=-3,z=2.4){
  const game=createMatch({...defaults},()=>.99),s=game.s;game.start();   // .99: no mishit (12-04) - flight shapes only
@@ -56,14 +56,38 @@ test('one smash from the rear court: power scales pace, clean contact beats the 
 // Landing past the net from every hit position the user gave (2026-11-28): power and impact
 // must reach both ends of each range.
 const within=(v,[a,b],why)=>assert.ok(v>=a-.06&&v<=b+.06,`${why}: ${v.toFixed(2)} not in ${a}-${b}`);
+// 12-24 user: every clear - overhead, underarm, long serve, human or AI, any timing - peaks at 5 m at most, and
+// a mistimed underarm clear from defence is no longer a 247 km/h shot up to 9.3 m.
+// 12-24 user: the shorter the clear, the likelier the smash that answers it wins.
+test('a smash off a short clear has a higher kill chance than one off a clear to the back line',()=>{
+ const after=(depth,type='clear')=>{const game=createMatch({...defaults},()=>.99),s=game.s;game.start();Object.assign(s.players[0],{x:0,y:-4.65});
+  Object.assign(s,{phase:'rally',last:2,lastShot:{id:2,type,depth,power:1,at:0},ball:{x:0,y:-4.2,z:2.4,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065}}});
+  game.swing('fore',[],.1,{force:{type:'smash',power:1}});for(let i=0;i<12&&s.lastShot.id!==0;i++)game.tick(1/120);
+  assert.equal(s.lastShot.type,'smash');return s.lastShot.kill;};
+ const back=after(6.6),mid=after(5),short=after(4);
+ assert.ok(back<mid&&mid<short&&short-back>.15,`${back} ${mid} ${short}`);
+ assert.equal(after(4,'drive'),back);   // only a clear (overhead or underarm) counts
+});
+test('every clear peaks at 5 m at most and lands where it was aimed',()=>{
+ for(const type of ['clear','lift','serveLong'])for(const y of [-6.5,-3.5,-1])for(const z of [.4,1.4,2.6])for(const ty of [4,6.6])for(const p of [0,1])
+  for(const impact of type==='clear'?[null,{quality:.4,error:.3}]:[null]){
+   const v=shotVelocity({x:0,y,z},{x:1,y:ty},type,p,impact),b={x:0,y,z,vx:v.vx,vy:v.vy,vz:v.vz,drag:v.drag??.22,brake:0,dir:1};let top=z;
+   while(b.z>0){integrate(b,1/120);top=Math.max(top,b.z);}
+   assert.ok(top<=5.01&&Math.abs(b.y-ty)<.25&&v.speed<70,`${type} ${y} ${z} -> ${ty} ${p}: top ${top} land ${b.y} speed ${v.speed}`);
+  }
+});
 test('smash, clear and drop from -6 to -4 m reach both ends of their landing ranges',()=>{
  for(const y of [-6,-5,-4]){
   const weak=strikeAt('smash',.6,0,y,2.3),full=strikeAt('smash',1,0,y,2.3);
   within(weak.landing.y,[4,4.1],`weak smash ${y}`);within(full.landing.y,[5.9,6],`full smash ${y}`);
   const short=strikeAt('clear',.1,0,y,2.25),long=strikeAt('clear',1,0,y,2.25);
   assert.equal(long.shot.type,'clear');
-  within(short.landing.y,[4,4.3],`short clear ${y}`);within(long.landing.y,[5.9,6],`long clear ${y}`);
-  within(short.landing.apex,[6,6.3],`short clear apex ${y}`);within(long.landing.apex,[7.8,8],`long clear apex ${y}`);
+  // 12-24 user: clears by timing - PERFECT to the back line (power 0.1 still 6 m), GOOD 4.5-5 m, the rest within 4.5 m.
+  within(short.landing.y,[6,6.1],`soft perfect clear ${y}`);within(long.landing.y,[6.5,6.6],`perfect clear ${y}`);
+  within(strikeAt('clear',1,-.15,y,2.25).landing.y,[4.5,5],`good clear ${y}`);
+  for(const error of [.15,.3])assert.ok(strikeAt('clear',1,error,y,2.25).landing.y<=4.5,`off clear ${y} ${error}`);
+  // 12-24 user: every clear peaks at 5 m at most (was 6-8 m).
+  within(short.landing.apex,[4.2,4.35],`short clear apex ${y}`);within(long.landing.apex,[4.85,5],`long clear apex ${y}`);
   for(const power of [.15,.55]){
    const drop=strikeAt('drop',power,0,y,2.3);assert.equal(drop.shot.type,'drop');
    within(drop.landing.y,[1,2],`drop ${y}`);

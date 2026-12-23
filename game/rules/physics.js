@@ -135,7 +135,7 @@ export function validServiceLanding(ball,layout){return ball.y*layout.side<=-1.9
 // Stroke shapes (user 2026-11-28). The landing distance past the net comes from power and
 // impact (game/rules/simulation.js); each stroke keeps its own shape before the net and its
 // drag (settle in impactFlight, 12-24: no brake) sets where it comes down - always one smooth curve:
-//  smash  - straight and downward, power = pace;     clear - apex 6-8 m, natural flight;
+//  smash  - straight and downward, power = pace;     clear - apex 4.2-5 m (12-24 user, was 6-8), natural flight;
 //  drop   - contact is the highest point, skims the tape and dies (a soft one from deep rises 0.15-0.3 m, 12-24);
 //  drive  - hard and flat; below the tape it rises to 1.55-2.0 m at the net, peaks past it;
 //  cut    - below the tape a long, low rise peaking 0.2-0.7 m past the net, then a round fall (12-24 user
@@ -201,15 +201,8 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
     }
     return launch(angleThrough(cap,drag,h),cap,drag,0,early);
   }
-  if(type==='clear'){
-    // Apex 6-8 m by power; natural flight to the landing.
-    const height=6+2*power;let low=15,high=80,shot=null;
-    for(let i=0;i<16;i++){
-      const a=(low+high)/2,v=slowest(3,90,v=>fly(launch(a,v)).land>=land);
-      shot=launch(a,v);if(fly(shot).top<height)low=a;else high=a;
-    }
-    return finish(shot);
-  }
+  // 12-24 user: every clear peaks at 5 m at most (was 6-8 m).
+  if(type==='clear')return lob(pos,target,clearTop(power));
   if(type==='drop'){
     const h=COURT.net+.10+.12*(1-power)+.30*miss;
     let shot=settle(d=>skim(h,d,45),COURT.drag,DROP_DRAG,true);
@@ -339,10 +332,28 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
   return finish(lowered(settle(d=>make(shot.speed,d),shot.drag)));
   function finish(shot){return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:shot.brake,early:shot.early,dir:side},1/120)};}
 }
+// Clears - overhead, underarm (lift) and the long serve (12-24 user): the highest point is never above 5 m.
+// Power raises it from 4.2 m to 5 m. The steepest flight that peaks within that height and carries to the
+// target, on the normal drag: the lowest pace for each angle (the old angle table could pick a 70 degree,
+// 247 km/h underarm clear peaking at 9.3 m when a mistimed one fell short of its range at the usual angles).
+export const CLEAR_TOP = 5;
+const clearTop = power => CLEAR_TOP - .8*(1-clamp(power,0,1));
+function lob(pos,target,height){
+  const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy)||1,side=Math.sign(dy)||1;
+  const launch=(a,v)=>{const r=a*Math.PI/180,h=v*Math.cos(r);return {vx:h*dx/distance,vy:h*dy/distance,vz:v*Math.sin(r),speed:v,angle:a,drag:COURT.drag,brake:0,early:false,dir:side};};
+  const fly=s=>{const b={...pos,vx:s.vx,vy:s.vy,vz:s.vz,drag:COURT.drag,brake:0,dir:side};let top=b.z;
+    for(let i=0;i<1200&&b.z>0;i++){integrate(b,1/120);if(b.z>top)top=b.z;}return {top,reach:Math.hypot(b.x-pos.x,b.y-pos.y)};};
+  const speedFor=a=>{let lo=2,hi=90;for(let i=0;i<16;i++){const v=(lo+hi)/2;if(fly(launch(a,v)).reach<distance)lo=v;else hi=v;}return hi;};
+  let lo=0,hi=80;
+  for(let i=0;i<14;i++){const a=(lo+hi)/2;if(fly(launch(a,speedFor(a))).top<=height)lo=a;else hi=a;}
+  const shot=launch(lo,speedFor(lo));
+  return {...shot,prediction:trace({...pos,vx:shot.vx,vy:shot.vy,vz:shot.vz,drag:shot.drag,brake:0,dir:side},1/120)};
+}
 export function shotVelocity(pos, target, type, power = .7, impact = null) {
   type=({jump:'smash',jumpDrop:'drop',serveShort:'net',serveLong:'lift'})[type]||type;
   if(impact && ['smash','drive','slice','block','drop','clear'].includes(type))
     return impactFlight(pos,target,type,clamp(power,0,1),impact);
+  if(type==='clear'||type==='lift')return lob(pos,target,clearTop(power));
   // 같은 항력 적분기로 사전 궤적을 계산합니다. 단순 직선 에임으로 인한 상시 네트/아웃을 방지하며,
   // 도달 거리와 네트 여유를 함께 평가합니다. 파워는 목표 깊이와 출발 속도/각도 선택에 반영합니다.
   const dx=target.x-pos.x,dy=target.y-pos.y,distance=Math.hypot(dx,dy);
