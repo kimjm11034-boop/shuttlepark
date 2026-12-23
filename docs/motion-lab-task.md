@@ -2807,6 +2807,7 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - 사용자 "1번 고쳐줘, 2번은 뚝 떨어지는 느낌, 3번 퍼펙트는 네트 앞·good은 서비스 라인에 가깝게·나머지는 서비스 라인에서 조금 더 멀리, 4번 속도는 미세하게 차이(착지 지점에 따라 다름)": `physics.js` 드롭 새로 - 타점에서 최대 4° 위(`DROP_RISE`)로 테이프를 스치는 가장 느린 속도(`DROP_PACE` 8~30m/s) × PERFECT 1·GOOD 0.95·그 밖 0.9(끝선 `crisp` ×1.15 - 최종 속도 기준으로 고침), 테이프 위 8/12/20cm, 네트부터 `dive`로 착지(바닥 약 80°), 못 미치면 닿는 만큼 속도 올림. `simulation.js` 드롭 착지 PERFECT 0.6~1.0·GOOD 1.3~1.7·그 밖 2.1~2.5m(파워는 범위 안). 수평(0°)은 0.58초로 AI 반환 53%(예전 98%)라 4°로 정함(0.62~0.97초, 반환 86% - `.cache/traj/dropret.mjs`, AI 대 AI 600초×6). 결과 그림 `drops-new-a41c.html`.
 - 검증: `tests/doubles.test.mjs` 빠른 드롭 테스트(최종 속도의 15%)·새 "드롭 타이밍별 착지·가파른 낙하" 테스트, 예전 1~2m 드롭 검사 삭제. `npm run check` 242/242, `npm run test:e2e` 1/1. writer: Claude.
 - 사용자 "드롭도 득점 기술이라 받아내는 비율이 내려가는 게 정상" - AI 반환 86% 그대로 확정.
+- 배포(사용자 "배포해줘"): origin/main과 차이 없음 → 커밋 `7db76be`, Worker `99d15eb7`, main·staging push, `/api/health` ok, shuttlepark.vercel.app `physics.js`(`DROP_RISE`) 반영 확인.
 
 ## 2026-12-15 샷 모션 시안 45종 (Codex)
 - 목표와 기준선. fb13a35의 실제 경기 경로인 game/racket/swing.js, game/render/court.js, game/render/motion-rules.js, game/rules/simulation.js를 확인했다. 기존 SportArc 관찰 기록과 racket-head 자료도 참고했다. 현재 내 선수는 몸통 기준 오른손 라켓과 콕 추적·타점·팔로스루를 사용한다. 기존 스매시와 클리어·드롭의 임팩트 기울기는 다르며, 수비 커트는 block으로 처리한다.
