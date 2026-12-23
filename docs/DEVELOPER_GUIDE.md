@@ -735,7 +735,7 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
-| 2026-12-24 | Claude | 셔틀 궤적: 네트 뒤 급제동 삭제 → 대부분 샷은 중력+공기저항만(착지는 샷별 공기저항 `settle`), 수비 커트는 사용자 그림대로 네트 바로 뒤 최고점·둥근 낙하(위치 따라 서서히 커지는 감속 `TURN`·`CUT_BRAKE`), 약한 드롭은 살짝 뜸(사용자 선택). 셔틀 방향 부드럽게 회전·꼬리선 흐려짐(`court.js`). 같은 날 거리: 수비 커트 2.6/4/5m(`simulation.js`). 드라이브는 타이밍 등급이 길이(PERFECT 끝선·GOOD 5m·나머지 4m), 타점 높이가 모양(낮을수록 올라가 최고점이 뒤로) - 사용자 그림 10장. 낮은 드라이브 허용·BAD 뜸 삭제 |
+| 2026-12-24 | Claude | 셔틀 궤적: 네트 뒤 급제동 삭제 → 대부분 샷은 중력+공기저항만(착지는 샷별 공기저항 `settle`), 수비 커트는 사용자 그림대로 네트 바로 뒤 최고점·둥근 낙하(위치 따라 서서히 커지는 감속 `TURN`·`CUT_BRAKE`), 약한 드롭은 살짝 뜸(사용자 선택). 셔틀 방향 부드럽게 회전·꼬리선 흐려짐(`court.js`). 같은 날 거리: 수비 커트 2.6/4/5m(`simulation.js`). 드라이브는 타이밍 등급이 길이(PERFECT 끝선·GOOD 5m·나머지 4m), 타점 높이가 모양(낮을수록 올라가 최고점이 뒤로) - 사용자 그림 10장. 낮은 드라이브 허용·BAD 뜸 삭제, BAD·얼리·레이트는 약한 속도. 배포(Worker `3ac9780b`, main·staging `0895b18`) |
 | 2026-12-16 | Claude | 온라인 화면 보정: 새 타구·순간 이동 때 셔틀을 190ms 동안 부드럽게 옮김(`ballEase`), 내 타구 예측 보정 170ms·첫 프레임 멈춤 제거, 측정 도구에 꺾임·상대 선수 지표 추가 |
 | 2026-12-16 | Claude | 서울 중계 실패 시 Worker 직결로 자동 전환(`wsDirect`, `openWithFallback`), 통신사별 진입 지점·지연 측정 기록, `tools/net-probe.mjs --edge` |
 | 2026-12-15 | Claude · Antigravity | 온라인 최적화 1·2차(A·B안 반영): 내 이동 속도 보정(`ack`/`ackAge`, `reconcileLagged` — 지연이 있어도 싱글과 같은 속도), 방 위치 진입 지점 기준 배치(`placement.js`, `GET /api/edge`, `X-Edge`; KT→LAX 대응), 내 타구 선행 예측(`game/online/shuttle-preview.js`, `previewBall` — 타구 직후 멈칫 제거 및 100ms 블렌딩), 서울 중계 서버 훅·템플릿(`matchSocketBase`·`SEOUL_RELAY_ORIGIN`·`server/relay/Caddyfile`·`README.md`), 측정 도구 3종. 대쉬 방식 하나만 고르기(`settings.dashMode`), 설정 문구 간소화(PC·휴대폰 따로), 로그인 실패 문구 구분(없는 아이디/비밀번호) |
