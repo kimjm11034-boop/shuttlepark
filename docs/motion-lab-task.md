@@ -3648,3 +3648,19 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
 - 운영에는 체형 A와 연계 동작이 아직 없음(이 워크트리 미커밋).
   - main이 d43c558 이후 궤적 커밋 3개(0f820ed, 0895b18, 843d54b)로 앞서감. simulation, match, court가 겹치므로 배포 전에 main 위로 합쳐야 함.
 - 검증: `npm test` 236/236. 커밋·배포 없음. writer: Claude.
+
+#### 배포: 체형 A + 입력 연계 동작 (2026-12-24)
+
+- 사용자: "배포해".
+- 커밋 5fb2d79 → origin/main 411007f 위로 rebase → 88ce7aa.
+  - 그사이 올라온 궤적·앞쪽 드라이브 커밋과 코드 자동 병합됨. 충돌은 이 파일 하나뿐(양쪽 유지).
+- 검증:
+  - `npm run check` 237/237, `npm run test:e2e` 1/1(PC·모바일).
+  - 로컬 연습 경기 랠리 오류 0.
+- Worker `mwg-server` 배포: Version ID `dc172f89-5b39-460e-872a-b08e9a0982d2`. simulation `keptGrade`, room `force.kept` 반영. /api/health ok.
+- `88ce7aa`를 main·staging에 push(fast-forward).
+  - 운영·스테이징의 reach-motion, reach-figure, reach-swings, court, match, simulation, physics 해시가 커밋과 일치.
+- 운영 확인
+  - PC: 체형 A 4명, 랠리 내 타구 PERFECT 4개, 오류 0.
+  - 모바일 앱 UA 가로 `/m/`: 체형 A, 터치 타구 정상, 오류 0.
+- writer: Claude.
