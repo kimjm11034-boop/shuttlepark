@@ -82,7 +82,7 @@ const STRING_LAYOUT = (() => {
 // frame.art paints the arm: f = along the arm (0 at the throat, ~.5 at 3 o'clock, 1 at the top), lengths in mm,
 // v = across the half section (0 inner face .. .25 front face .. .5 outer groove); the back face is mirrored.
 const NEW = {
-  school100: {model: 'SCHOOL 100', print: '2U G4 · ALUMINIUM · MAX 20 LBS',
+  school100: {model: 'SCHOOL 100', print: '3U G5 · ALUMINIUM · MAX 22 LBS',
     frame: {base: '#1d4fb0', finish: 'metal', art: (g, D) => {
       g.band(.2, .44, '#f4f6f8', {v0: .165, v1: .335, sk0: 6, sk1: 6}); g.text('SCHOOL 100', .32, 30, '#1d4fb0', {weight: 900});
       g.pin(.47, .82, .185, '#f4f6f8', .5); g.pin(.47, .82, .315, '#f4f6f8', .5);

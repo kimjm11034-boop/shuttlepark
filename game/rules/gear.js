@@ -33,7 +33,7 @@ export const RACKETS = [
   racket('core', '코어 올라운드', '올라운드', [60, 60, 60, 58], '#4b5563', '#3fe0e0', 1200, false, {note: '공수 어디서나 무난한 표준 밸런스', weight: '4U', balance: '이븐', flex: 'medium', material: '일체형 카본'}),
   racket('balance', '밸런스 프로', '올라운드', [66, 66, 66, 66], '#1a2340', '#d7f65a', 2400, false, {note: '전 영역 고성능 상급 올라운드', weight: '4U', balance: '이븐', flex: 'stiff', material: '고탄성 카본 30T'}),
   // 12-16 / 12-24 (user): 실사형 라켓 10종 (game/render/racket-real.js) · 무게/밸런스/샤프트 강도/소재 스펙
-  racket('school100', '스쿨 100', '입문용', [46, 46, 46, 46], '#1d4fb0', '#f4f6f8', 800, false, {note: '튼튼하고 오래 쓰는 입문 연습용', weight: '2U', balance: '이븐', flex: 'stiff', material: '알루미늄 + 스틸'}),
+  racket('school100', '스쿨 100', '입문용', [50, 48, 48, 44], '#1d4fb0', '#f4f6f8', 800, false, {note: '튼튼하고 안정적인 입문 연습용', weight: '3U', balance: '이븐', flex: 'medium', material: '알루미늄 + 스틸'}),
   racket('flare300', '플레어 300', '공격형', [72, 42, 38, 58], '#121214', '#d4161e', 1300, false, {note: '스매시 입문에 알맞은 공격형 카본', weight: '4U', balance: '헤드헤비', flex: 'medium', material: '일체형 카본'}),
   racket('spark330', '스파크 330', '올라운드', [56, 56, 56, 54], '#111214', '#e3272c', 1300, false, {note: '공수 모두 편한 첫 카본 올라운드', weight: '4U', balance: '이븐', flex: 'medium', material: '일체형 카본'}),
   racket('airstream200', '에어스트림 200', '스피드형', [60, 54, 50, 84], '#0b0c0f', '#2f6fff', 1800, false, {note: '빠른 드라이브·수비 전환 스피드형', weight: '4U', balance: '헤드라이트', flex: 'stiff', material: '고탄성 카본 24T'}),
