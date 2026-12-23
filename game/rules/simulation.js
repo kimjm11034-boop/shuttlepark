@@ -748,7 +748,10 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const depth={push:span(2.5,4.5,power),net:.11+.10*power,crossNet:.12+.12*power,lift:clearDepth,
    // Smash (12-24 user): by where it is struck and the timing - PERFECT from the back line 4.75 m, shorter the closer
    // in (2 m from 1.5 m); GOOD 0.9 m and the rest 1.3 m deeper, up to the back line (was 4-6 m by power).
-   smash:Math.min(6.6,smashLanding(Math.abs(b.y)/scale())+(graded==='PERFECT'?0:graded==='GOOD'?.9:1.3))*scale()/6.7,clear:clearDepth,drop:span(1,2,power/smashThreshold),
+   smash:Math.min(6.6,smashLanding(Math.abs(b.y)/scale())+(graded==='PERFECT'?0:graded==='GOOD'?.9:1.3))*scale()/6.7,clear:clearDepth,
+   // Drop by timing (12-24 user): PERFECT just over the net 0.6-1.0 m, GOOD nearer the short service line 1.3-1.7 m,
+   // BAD / EARLY / LATE a little past it 2.1-2.5 m; power within each (was 1-2 m by power alone).
+   drop:graded==='PERFECT'?span(.6,1,power/smashThreshold):graded==='GOOD'?span(1.3,1.7,power/smashThreshold):span(2.1,2.5,power/smashThreshold),
    // Drive by timing (12-24 user): PERFECT and full power to the back line, GOOD about 5 m, BAD / EARLY / LATE
    // about 4 m - from anywhere in the court.
    // From 2.0 m up (a weak swing that is not a smash) it stays 4-6 m.

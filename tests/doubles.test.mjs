@@ -64,10 +64,26 @@ test('a PERFECT drop from the back of the court is a little faster and lands at 
   Object.assign(s,{phase:'rally',last:2,ball:{x:0,y,z:2.4,vx:0,vy:0,vz:0},plan:{actor:0,human:{at:.065-error}}});
   game.swing('fore',[],.1,{force:{type:'drop',power:1}});for(let i=0;i<12&&!s.lastShot;i++)game.tick(1/120);
   assert.equal(s.lastShot.type,'drop');return {speed:s.lastShot.speed,landing:trace(s.ball)};};
- for(const y of [-6.3,-5.8]){const perfect=drop(0,y),good=drop(-.15,y);
-  assert.ok(perfect.speed>1.08*good.speed&&perfect.speed<1.25*good.speed,`${y}: ${perfect.speed} vs ${good.speed}`);
-  assert.ok(Math.abs(perfect.landing.y-good.landing.y)<.15&&perfect.landing.netHeight>1.54);}
- const mid=drop(0,-4.2),midGood=drop(-.15,-4.2);assert.ok(Math.abs(mid.speed-midGood.speed)<3);   // only from the rear court
+ // The extra 15% is on the drop's own pace (it was on a pace before its slow-down - up to 83% faster).
+ for(const y of [-6.3,-5.8]){
+  const at=crisp=>shotVelocity({x:0,y,z:2.4},{x:0,y:.8},'drop',1,{quality:1,error:0,grade:'PERFECT',crisp});
+  const fast=at(true),plain=at(false);
+  assert.ok(Math.abs(fast.speed/plain.speed-1.15)<.01,`${y}: ${fast.speed} vs ${plain.speed}`);
+  assert.ok(Math.abs(fast.prediction.y-plain.prediction.y)<.1&&fast.prediction.netHeight>1.54);
+  const played=drop(0,y);assert.ok(Math.abs(played.speed/3.6/(shotVelocity({x:0,y,z:2.4},{x:0,y:played.landing.y},'drop',1,{quality:1,error:0,grade:'PERFECT',crisp:false}).speed)-1.15)<.03,`played ${y}`);
+ }
+ const mid=drop(0,-4.2);assert.ok(Math.abs(mid.speed/3.6/shotVelocity({x:0,y:-4.2,z:2.4},{x:0,y:mid.landing.y},'drop',1,{quality:1,error:0,grade:'PERFECT',crisp:false}).speed-1)<.03);   // only from the rear court
+});
+// 12-24 user: a drop drops off sharply (no floating) - PERFECT just over the net, GOOD nearer the short service line,
+// the rest a little past it; the pace differs only slightly.
+test('drops by timing: PERFECT at the net, GOOD towards the service line, the rest past it, falling steeply',()=>{
+ for(const y of [-6,-4.5,-3])for(const [error,range] of [[0,[.6,1.02]],[-.15,[1.3,1.72]],[.3,[2.1,2.52]],[-.43,[2.1,2.52]]])for(const power of [.15,.55]){
+  const r=strikeAt('drop',power,error,y,2.3);assert.equal(r.shot.type,'drop');
+  within(r.landing.y,range,`drop ${y} ${error} ${power}`);
+  assert.ok(r.landing.apex<=2.3+.15&&r.landing.netHeight>1.524&&r.landing.netHeight<1.8,`${y} ${error}: apex ${r.landing.apex} net ${r.landing.netHeight}`);
+  assert.ok(r.landing.time<1.05,`quick ${y} ${error}: ${r.landing.time}`);
+  if(error===0){const b={...r.game.s.ball};while(b.z>0)integrate(b,1/480);assert.ok(Math.atan2(-b.vz,Math.abs(b.vy))*180/Math.PI>=60,`steep ${y}`);}
+ }
 });
 // 12-24 user: the shorter the clear, the likelier the smash that answers it wins.
 test('a smash off a short clear has a higher kill chance than one off a clear to the back line',()=>{
@@ -87,7 +103,7 @@ test('every clear peaks at 5 m at most and lands where it was aimed',()=>{
    assert.ok(top<=5.01&&Math.abs(b.y-ty)<.25&&v.speed<70,`${type} ${y} ${z} -> ${ty} ${p}: top ${top} land ${b.y} speed ${v.speed}`);
   }
 });
-test('smash, clear and drop from -6 to -4 m reach both ends of their landing ranges',()=>{
+test('smash and clear from -6 to -4 m reach both ends of their landing ranges',()=>{
  for(const y of [-6,-5,-4]){
   // 12-24 user: a smash lands by where it is struck - PERFECT 4.75 m from the back line, closer in shorter (2 m from
   // 1.5 m); GOOD 0.9 m and off-time 1.3 m deeper, slower. Power sets the pace, not the length.
@@ -105,12 +121,6 @@ test('smash, clear and drop from -6 to -4 m reach both ends of their landing ran
   for(const error of [.15,.3])assert.ok(strikeAt('clear',1,error,y,2.25).landing.y<=4.5,`off clear ${y} ${error}`);
   // 12-24 user: every clear peaks at 5 m at most (was 6-8 m).
   within(short.landing.apex,[4.2,4.35],`short clear apex ${y}`);within(long.landing.apex,[4.85,5],`long clear apex ${y}`);
-  for(const power of [.15,.55]){
-   const drop=strikeAt('drop',power,0,y,2.3);assert.equal(drop.shot.type,'drop');
-   within(drop.landing.y,[1,2],`drop ${y}`);
-   // The contact is the highest point of a drop; a soft one from deep may rise up to 0.3 m (user 12-24, no brake).
-   assert.ok((power<.3||drop.shot.angle<=0)&&drop.landing.apex<=2.3+(power<.3?.3:1e-9)&&drop.landing.netHeight>1.524&&drop.landing.netHeight<1.9,`${y} ${power}: ${drop.shot.angle} ${drop.landing.apex}`);
-  }
  }
 });
 // 12-24 user: a smash is a straight line - only the end bends over, gradually (no stall and drop); now and then

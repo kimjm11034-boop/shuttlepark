@@ -32,6 +32,9 @@ const smooth = u => u <= 0 ? 0 : u >= 1 ? 1 : u*u*(3-2*u);
 export const DRAG_MAX = .6;
 // Steepest a smash may come into the floor when it bends over at the end of its straight line (12-24).
 export const FALL_MAX = 40;
+// A drop's base pace (m/s) and the most it may climb off the racket (degrees) - 12-24 user: drops off sharply. Level (0)
+// was tried: 0.58 s from the back and the AI returned only 53% of drops (98% before); 4 degrees: 0.7 s, 86%.
+export const DROP_PACE = [8, 30], DROP_RISE = 4;
 // A cut struck below the tape: air drag (light shuttle) and the most brake it may take - more would bend its
 // fall sharply again, so a cut that would need more lands a little deeper (user 12-24 drawing).
 export const CUT_DRAG = .05, CUT_BRAKE = 1.2;
@@ -213,17 +216,24 @@ function impactFlight(pos,target,type,power,{quality,error,soft=false,netted=fal
   // 12-24 user: every clear peaks at 5 m at most (was 6-8 m).
   if(type==='clear')return lob(pos,target,clearTop(power));
   if(type==='drop'){
-    const h=COURT.net+.10+.12*(1-power)+.30*miss;
-    let shot=settle(d=>skim(h,d,45),COURT.drag,DROP_DRAG,true);
-    // 12-24 user: a PERFECT drop from the rear court (simulation.js `crisp`) comes off a little faster - 15% more
-    // pace, 6 cm lower over the tape, landing at the same spot on more drag.
-    if(crisp){
-      const v=shot.speed*1.15,fast=d=>launch(angleThrough(v,d,h-.06),v,d);
-      if(fly(fast(DRAG_MAX)).land<=land){let lo=shot.drag,hi=DRAG_MAX;for(let i=0;i<14;i++){const d=(lo+hi)/2;if(fly(fast(d)).land>land)lo=d;else hi=d;}shot=fast(hi);}
+    // 12-24 user: "a drop drops off sharply instead of floating". It leaves nearly level from the contact (up to DROP_RISE),
+    // skims the tape and, from the net on, a pull (dive, as a smash's) takes it down steeply to where the timing puts
+    // it (simulation.js: PERFECT just over the net, GOOD nearer the short service line, the rest a little past it).
+    // Pace by timing, slightly apart: PERFECT 100%, GOOD 95%, the rest 90% (lower clearance for the cleaner one);
+    // a PERFECT one from the rear court (crisp) another 15% (was 15% on a pre-adjusted pace - up to 83%).
+    const h=COURT.net+(grade==='PERFECT'?.08:grade==='GOOD'?.12:.2);
+    const line=(v,dive=0)=>{let low=-60,high=40;for(let i=0;i<16;i++){const a=(low+high)/2;if(fly({...launch(a,v,COURT.drag),dive,diveAt:0}).net<h)low=a;else high=a;}return {...launch(high,v,COURT.drag),dive,diveAt:0};};
+    // Base pace: the slowest that leaves at most DROP_RISE degrees up (no visible float), within DROP_PACE.
+    const base=slowest(DROP_PACE[0],DROP_PACE[1],v=>line(v).angle<=DROP_RISE);
+    const v=base*(grade==='PERFECT'?1:grade==='GOOD'?.95:.9)*(crisp?1.15:1);
+    let shot=line(v);
+    // Short of its mark even without the pull (a long drop from close in): just quick enough to reach it.
+    if(fly(shot).floor<land)shot=line(slowest(v,45,u=>fly(line(u)).floor>=land));
+    else if(fly(shot).floor>land){
+      let low=0,high=5000;
+      for(let i=0;i<18;i++){const k=(low+high)/2;if(fly(line(v,k)).floor>land)low=k;else high=k;}
+      shot=line(v,high);
     }
-    // 12-24 (user's choice): a soft drop that still lands long rises a little over the contact (a slow
-    // drop, 0.15-0.3 m) and lands where it should, instead of being braked to the floor past the net.
-    if(fly(shot).land>land+.15){const at=v=>launch(angleThrough(v,DROP_DRAG,h),v,DROP_DRAG);shot=at(slowest(3,45,v=>fly(at(v)).land>=land));}
     return finish(shot);
   }
   if(cut){
