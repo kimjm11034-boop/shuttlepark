@@ -74,6 +74,8 @@ const SHOT_KEYS = ['id', 'type', 'hand', 'power', 'speed', 'angle', 'error', 'at
 const BALL_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'drag', 'brake', 'early', 'dive', 'diveAt', 'dir'], PLAN_KEYS = ['x', 'y', 'z', 'at', 'standX', 'standY'];
 // Proposal A (QA-05): slow-changing snapshot fields omitted on opt-in delta ticks unless changed.
 const SLOW_KEYS = ['phase', 'score', 'server', 'receiver', 'last', 'rally', 'serviceFlight', 'deadline', 'event', 'landing', 'gauge', 'gauges', 'plan', 'lastShot'];
+const slowSig = v => (v === null || typeof v !== 'object' ? v : JSON.stringify(v));
+const MAX_LOOP_ERRORS = 5, AWAY_TICK_MS = 100;
 export {round4};
 
 export class Room {
@@ -96,7 +98,7 @@ export class Room {
     this.seats = new Map(); this.game = null; this.timer = null; this.waitTimer = null; this.settings = null; this.humans = null;
     this.gears = null; this.aiRank = null; this.firstJoin = null; this.checked = 0; this.lastSnap = 0;
     this.over = false; this.recorded = false; this.overMsg = null; this.created = null;
-    this.shotStats = new Map(); this.lastShotSeq = -1;
+    this.shotStats = new Map(); this.lastShotSeq = -1; this.lastSlow = null; this.snapSeq = 0; this.startNow = undefined;
     this.cfg = {target: 21, doubles: false, quick: false, need: 2}; this.exists = false;
   }
   setAlarm(ms) {
@@ -130,7 +132,7 @@ export class Room {
     if (url.pathname === '/init') {
       // A code that is still a live room (waiting or playing) is not taken over - the caller picks another code.
       if (this.exists && !this.over) return Response.json({error: 'busy'}, {status: 409});
-      const b = await request.json();
+      const b = await request.json().catch(() => ({}));
       this.reset();
       this.cfg = {code: /^[A-Z0-9]{5}$/.test(b.code || '') ? b.code : null, target: [11, 15, 21].includes(b.target) ? b.target : 21, doubles: !!b.doubles, quick: !!b.quick, need: Math.max(2, Math.min(4, Number(b.need) || 2)), seatPlan: Array.isArray(b.seatPlan) ? b.seatPlan : null};
       this.exists = true; this.created = Date.now(); await this.ctx.storage.put('cfg', this.cfg);
@@ -229,12 +231,16 @@ export class Room {
     const p = this.seats.get(seat); if (!p || typeof raw !== 'string' || raw.length > 4096) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'bye') return this.leave(seat);
-    if (m.t === 'ping') return p.ws.send(JSON.stringify({t: 'pong', c: m.c, s: this.game?.s.time ?? 0}));
+    // 12-11 / 12-27: enforce per-seat message flood cap across BOTH lobby and active play so lobby spam cannot
+    // amplify broadcasts or burn room CPU (only 'bye' bypasses so leaving always succeeds).
+    const wall = Date.now();
+    if (wall - (p.rateAt ?? 0) >= 1000) { p.rateAt = wall; p.rateN = 0; }
+    if (++p.rateN > MSG_RATE) { p.dropped = (p.dropped ?? 0) + 1; return; }
+    if (m.t === 'ping') { try { p.ws?.send(JSON.stringify({t: 'pong', c: m.c, s: this.game?.s.time ?? 0})); } catch {} return; }
     if (m.t === 'caps') { p.delta = !!m.delta; p.deltaBase = null; return; }
     if (m.t === 'spong') {
-      const now = Date.now();
-      if (p.spingAt && m.c === p.spingAt && now >= m.c && now - m.c < 5000) {
-        const sample = now - m.c;
+      if (p.spingAt && m.c === p.spingAt && wall >= m.c && wall - m.c < 5000) {
+        const sample = wall - m.c;
         p.rttMs = p.rttMs == null ? sample : p.rttMs * .7 + sample * .3;
         p.spingAt = null;
       }
@@ -250,6 +256,7 @@ export class Room {
       const wantStrCol = typeof m.stringColor === 'string' && STRING_COLORS.includes(m.stringColor) ? m.stringColor : '';
       const cleanStencil = sanitizeStencil(m.stencil);
       Promise.resolve(p.owned ?? [[], false, {id: 'basic', durability: 100, brokenCount: 0}]).then(([owned, master, stringState]) => {
+        if (this.seats.get(seat) !== p) return;
         const kit = Object.fromEntries(Object.entries(want).map(([k, id]) => [k, ownsItem(owned, k + ':' + id, master) ? id : '']));
         kit.string = stringState?.id || 'basic';
         this.gears ??= {}; this.gears[seat] = gearStats(kit); if (this.settings) this.settings.gears = this.gears;
@@ -260,17 +267,14 @@ export class Room {
         this.broadcast({t: 'gears', gears: this.visualGears()});
       });
       return; }
-    if (m.t === 'ready') { p.ready = true; this.broadcast({t: 'lobby', ...this.info()}); this.maybeStart(); return; }
+    if (m.t === 'ready') { if (p.ready) return; p.ready = true; this.broadcast({t: 'lobby', ...this.info()}); this.maybeStart(); return; }
     // QA-03: only the host of a friend room, before the start; pressing it also counts as the host's ready.
     if (m.t === 'start_now') {
       if (this.cfg.quick || this.game || this.over || seat !== this.host) return;
+      if (this.startNow && p.ready) return;
       p.ready = true; this.startNow = true; this.broadcast({t: 'lobby', ...this.info()}); this.maybeStart(); return;
     }
     if (!this.game || this.over) return;
-    // 12-11: a flood of messages is dropped (one second window per seat) instead of costing the room's CPU.
-    const wall = Date.now();
-    if (wall - (p.rateAt ?? 0) >= 1000) { p.rateAt = wall; p.rateN = 0; }
-    if (++p.rateN > MSG_RATE) { p.dropped = (p.dropped ?? 0) + 1; return; }
     const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0;
     if (m.t === 'input') {
       // 12-04: eased dash curve. 12-11 (proposal E): sine-curve dash cap + path-length position check.
@@ -409,22 +413,37 @@ export class Room {
     this.broadcast({t: 'start', target: this.cfg.target, doubles: this.cfg.doubles, humans, ...this.info()});
     this.listActive();
     this.reportCourt(true);
-    let last = Date.now(), acc = 0, reported=last;
-    // 12-07: a self-timed loop on a fixed SNAP_MS grid (1000/60 ms since 12-07; first written for 25 ms) - each round
-    // is scheduled for its own slot, so the work done in a round (simulation + snapshot) does not push the next one
-    // later (measured: setInterval(25) gave ~31 ms gaps).
+    let last = Date.now(), acc = 0, reported = last, loopErrors = 0;
+    // 12-07 / 12-27: self-timed loop on a fixed SNAP_MS grid with exception boundary + circuit breaker and
+    // low-frequency idle tick while all seats are temporarily disconnected (away).
     let slot = Date.now();
     const round = () => {
       if (!this.timer) return;
-      try { loop(); } finally {
-        slot += SNAP_MS; const now = Date.now();
-        if (now - slot > 200) slot = now;   // fell far behind (object paused): start a fresh grid
-        if (this.timer) this.timer = setTimeout(round, Math.max(0, slot - now));
+      let idleAway = false;
+      try {
+        idleAway = loop() === false;
+        loopErrors = 0;
+      } catch (e) {
+        loopErrors++;
+        console.error(JSON.stringify({at: 'room.loop', code: this.cfg?.code, errors: loopErrors, error: e?.message || String(e)}));
+        if (loopErrors >= MAX_LOOP_ERRORS) {
+          clearTimeout(this.timer); this.timer = null;
+          this.broadcast({t: 'error', code: 'loop', message: '경기 처리 중 오류가 발생했습니다. 다시 시작해 주세요.'});
+          this.setAlarm(OVER_TTL_MS);
+          return;
+        }
+      } finally {
+        if (this.timer) {
+          const step = idleAway ? AWAY_TICK_MS : SNAP_MS;
+          slot += step; const now = Date.now();
+          if (now - slot > 200) slot = now;   // fell far behind (object paused): start a fresh grid
+          this.timer = setTimeout(round, Math.max(0, slot - now));
+        }
       }
     };
     const loop = () => {
       const now = Date.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
-      if(now-reported>=COURT_BEAT_MS){reported=now;this.reportCourt(true);}
+      if (now - reported >= COURT_BEAT_MS) { reported = now; this.reportCourt(true); }
       // Silent sockets count as dropped; with nobody connected the match waits instead of playing AI against AI.
       if (now - (this.checked ?? 0) >= 1000) {
         this.checked = now;
@@ -434,18 +453,19 @@ export class Room {
         }
       }
       if (!this.game || this.over) return;
-      if (![...this.seats.values()].some(q => q.ws)) return;
+      let hasConnected = false;
+      for (const q of this.seats.values()) if (q.ws) { hasConnected = true; break; }
+      if (!hasConnected) return false;
       acc += dt * settings.pace;
       const s = this.game.s, others = {};
       // 12-11: a dash boost ends with its window even if the client never says so (room.dashBoost).
       for (const q of this.seats.values()) if (q.input.boost > 1 && s.time > (q.dashUntil ?? -1)) q.input = {...q.input, boost: 1};
       for (const seat of this.humans) if (seat !== 0) others[seat] = this.seats.get(seat)?.input ?? {x: 0, y: 0};
       while (acc >= TICK) { this.game.tick(TICK, this.seats.get(0)?.input ?? {x: 0, y: 0}, others); this.trackShot(); acc -= TICK; }
-      // 12-07: one steady snapshot per loop (every SNAP_MS). The loop used to run at 60 Hz and send when 25 ms had
-      // passed, so snapshots came 17 and 33 ms apart in turn (measured p50 29 ms, jittery) and the clients' smoothing
-      // had to cover the long gaps.
+      // 12-07: one steady snapshot per loop (every SNAP_MS).
       this.lastSnap = now; this.sendState();
       if (s.phase === 'over') this.keep(this.finish(null));
+      return true;
     };
     this.timer = setTimeout(round, SNAP_MS);
   }
@@ -463,28 +483,43 @@ export class Room {
     if (sh.grade === 'LATE') st.late++;
     if (sh.mishit) st.mishit++;
   }
-  // Proposal A (QA-05): opt-in delta snapshots for updated clients; legacy tabs keep full {t:'state'} frames.
+  // Proposal A (QA-05) + 12-27 shared delta serialization:
+  // Primitive SLOW_KEYS compare directly without JSON.stringify, and all synchronized delta clients share a single
+  // serialized delta JSON frame per tick (up to 75% less JSON work in 4-player doubles).
   // Periodic full keyframe every 60 ticks (~1 s) guarantees self-healing even after missed frames.
   sendState() {
     const snap = this.snapshot();
     const seq = (this.snapSeq = (this.snapSeq ?? 0) + 1);
-    let fullRaw = null, slowStr = null;
+    const keyframe = seq % 60 === 0;
+    let fullRaw = null, slowCur = null, sharedDeltaRaw = null;
     const getFull = () => fullRaw ?? (fullRaw = JSON.stringify({t: 'state', s: snap}));
     const getSlow = () => {
-      if (!slowStr) { slowStr = {}; for (const k of SLOW_KEYS) slowStr[k] = JSON.stringify(snap[k]); }
-      return slowStr;
+      if (!slowCur) { slowCur = {}; for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; slowCur[k] = slowSig(snap[k]); } }
+      return slowCur;
+    };
+    const prevSlow = this.lastSlow;
+    const getSharedDelta = () => {
+      if (sharedDeltaRaw !== null) return sharedDeltaRaw;
+      const cur = getSlow(), patch = {time: snap.time, ball: snap.ball, players: snap.players};
+      for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== prevSlow[k]) patch[k] = snap[k]; }
+      sharedDeltaRaw = JSON.stringify({t: 'delta', s: patch});
+      return sharedDeltaRaw;
     };
     for (const p of this.seats.values()) {
       if (!p.ws) continue;
-      if (!p.delta || !p.deltaBase || seq % 60 === 0) {
-        try { p.ws.send(getFull()); } catch {}
-        if (p.delta) p.deltaBase = {...getSlow()};
+      if (!p.delta || !p.deltaBase || keyframe) {
+        try { p.ws.send(getFull()); if (p.delta) p.deltaBase = getSlow(); } catch { p.deltaBase = null; }
+        continue;
+      }
+      if (prevSlow && p.deltaBase === prevSlow) {
+        try { p.ws.send(getSharedDelta()); p.deltaBase = getSlow(); } catch { p.deltaBase = null; }
         continue;
       }
       const cur = getSlow(), patch = {time: snap.time, ball: snap.ball, players: snap.players};
-      for (const k of SLOW_KEYS) if (cur[k] !== p.deltaBase[k]) { patch[k] = snap[k]; p.deltaBase[k] = cur[k]; }
-      try { p.ws.send(JSON.stringify({t: 'delta', s: patch})); } catch {}
+      for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== p.deltaBase[k]) patch[k] = snap[k]; }
+      try { p.ws.send(JSON.stringify({t: 'delta', s: patch})); p.deltaBase = cur; } catch { p.deltaBase = null; }
     }
+    if (slowCur) this.lastSlow = slowCur;
   }
   // The state as it goes on the wire: {t:'state', s} with numbers already rounded (see r4 above).
   stateMessage() { return JSON.stringify({t: 'state', s: this.snapshot()}); }
@@ -553,23 +588,29 @@ export class Room {
     }
     if (rows.length) try { await this.env.DB.batch(rows); } catch (e) { console.error('room result:', e.message); }
     if (this.cfg.quick) {
-      // 대회 랭킹 리더보드 (12-12): update materialized ranking_standing immediately on match end.
+      // 12-27 (optimisation): ranking sync, gold payout, and string wear touch disjoint tables; run them in parallel
+      // across seats (cuts 4-player doubles post-match settlement from ~19 sequential D1 RTTs down to ~3 RTTs).
       const rankedAccounts = new Set();
       for (const [seat, p] of roster) {
         const won = (seat >> 1) === winnerTeam;
         if (p?.account && (won || leftSeat == null || seat === leftSeat)) rankedAccounts.add(p.account);
       }
-      await Promise.all([...rankedAccounts].map(acc => syncRankingStanding(this.env.DB, acc, now).catch(e => console.error('ranking sync:', e.message))));
-      if (rankedAccounts.size && this.env.RANKING_FEED) this.ctx.waitUntil(notifyRankingChange(this.env));
-      await this.payGold(score, winnerTeam, leftSeat, now, roster, ai);
-      await this.applyTourStringWear(leftSeat, now, roster);
+      const syncRankings = async () => {
+        await Promise.all([...rankedAccounts].map(acc => syncRankingStanding(this.env.DB, acc, now).catch(e => console.error('ranking sync:', e.message))));
+        if (rankedAccounts.size && this.env.RANKING_FEED) this.ctx.waitUntil(notifyRankingChange(this.env));
+      };
+      await Promise.all([
+        syncRankings(),
+        this.payGold(score, winnerTeam, leftSeat, now, roster, ai),
+        this.applyTourStringWear(leftSeat, now, roster),
+      ]);
     }
   }
   // 라켓 줄 내구도 차감 (12-14): 대회 출전(quick match)에서만 적용(친구 대전은 제외). 경기 종료 시 각 선수에게 {t:'string'} 전송.
   async applyTourStringWear(leftSeat, now, roster = [...this.seats.entries()]) {
     if (!this.env.DB) return;
-    for (const [seat, p] of roster) {
-      if (!p?.account || seat === leftSeat) continue;
+    await Promise.all(roster.map(async ([seat, p]) => {
+      if (!p?.account || seat === leftSeat) return;
       const st = this.shotStats?.get(seat);
       try {
         const report = await wearString(this.env.DB, p.account, {early: st?.early ?? 0, late: st?.late ?? 0, mishit: st?.mishit ?? 0}, now);
@@ -577,7 +618,7 @@ export class Room {
           try { p.ws.send(JSON.stringify({t: 'string', ...report})); } catch {}
         }
       } catch (e) { console.error('tour string wear:', e.message); }
-    }
+    }));
   }
   // 금화 (12-09): tournament games pay each signed-in player who stayed (the one who left gets nothing). The tier gap is
   // the other team's average tier minus their own team's (an AI seat counts at the room's AI tier). Each player gets
@@ -587,15 +628,15 @@ export class Room {
     const id = this.ctx.id.toString(), at = new Map(roster);
     const teamRank = t => { const seats = this.cfg.doubles ? [t * 2, t * 2 + 1] : [t * 2];
       return seats.reduce((sum, x) => sum + (at.has(x) ? Number(at.get(x).rank) || 0 : ai), 0) / seats.length; };
-    for (const [seat, p] of roster) {
-      if (!p?.account || seat === leftSeat) continue;
+    await Promise.all(roster.map(async ([seat, p]) => {
+      if (!p?.account || seat === leftSeat) return;
       const team = seat >> 1;
       try {
         const gold = await payTour(this.env.DB, p.account, {room: id, won: team === winnerTeam, mine: score[team], theirs: score[1 - team],
           rank: Number(p.rank) || 0, gap: teamRank(1 - team) - teamRank(team), forfeit: leftSeat != null}, now);
         if (gold && p.ws) try { p.ws.send(JSON.stringify({t: 'gold', ...gold})); } catch {}
       } catch (e) { console.error('tour gold:', e.message); }
-    }
+    }));
   }
   // D1 active_games: which room each signed-in player is in (another device finds it there).
   listActive() {

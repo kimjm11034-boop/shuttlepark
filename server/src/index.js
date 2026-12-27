@@ -30,6 +30,10 @@ import {placeRoom, matchSocketBase, directSocket} from './placement.js';
 
 // QA-05: hint Cloudflare to place newly created Room/Queue/Park DOs in Asia-Pacific (near Korean players) to reduce RTT.
 const DO_APAC = {locationHint: 'apac'};
+// 12-27 (optimisation): 3-second isolate micro-cache for GET /api/lobby/status keyed by QUEUE binding (test-isolated).
+const LOBBY_STATUS_TTL_MS = 3000;
+const lobbyStatusCache = new WeakMap();
+const clientIp = request => request.headers.get('CF-Connecting-IP') || 'local';
 
 async function playerName(env, request, body) {
   const account = await sessionAccount(env, request);
@@ -43,21 +47,32 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), path = url.pathname;
     try {
-      if (path === '/api/edge' && request.method === 'GET') {
+      if (path === '/api/edge' && (request.method === 'GET' || request.method === 'OPTIONS')) {
         const origin = request.headers.get('Origin');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
-        return new Response(JSON.stringify({colo: request.cf?.colo ?? null}), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...(origin ? {'Access-Control-Allow-Origin': origin, Vary: 'Origin'} : {})}});
+        const cors = origin ? {'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, OPTIONS', Vary: 'Origin'} : {};
+        if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: {'Access-Control-Max-Age': '86400', ...cors}});
+        return new Response(JSON.stringify({colo: request.cf?.colo ?? null}), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...cors}});
       }
       if (path === '/api/health' && request.method === 'GET') {
         const res = await checkHealth(env);
         return json(res.status, res.body);
       }
-      if(path==='/api/lobby/status' && request.method==='GET'){
-        const counts=await Promise.all(['global','park-15'].map(async name=>{
-          const queue=env.QUEUE.get(env.QUEUE.idFromName(name),DO_APAC);
-          return (await queue.fetch('https://lobby/status')).json();
+      if (path === '/api/lobby/status' && request.method === 'GET') {
+        const now = Date.now(), cached = env.QUEUE ? lobbyStatusCache.get(env.QUEUE) : null;
+        if (cached && now - cached.at < LOBBY_STATUS_TTL_MS) {
+          return json(200, cached.data, {'Cache-Control': 'public, max-age=3'});
+        }
+        const counts = await Promise.all(['global', 'park-15'].map(async name => {
+          try {
+            const queue = env.QUEUE.get(env.QUEUE.idFromName(name), DO_APAC);
+            const r = await queue.fetch('https://lobby/status');
+            return r.ok ? await r.json() : {waiting: 0, courts: 0};
+          } catch { return {waiting: 0, courts: 0}; }
         }));
-        return json(200,{waiting:counts[0].waiting+counts[1].waiting,courts:counts[0].courts});
+        const data = {waiting: (counts[0]?.waiting || 0) + (counts[1]?.waiting || 0), courts: counts[0]?.courts || 0};
+        if (env.QUEUE) lobbyStatusCache.set(env.QUEUE, {at: now, data});
+        return json(200, data, {'Cache-Control': 'public, max-age=3'});
       }
       if (path === '/api/ranking/leaderboard' && request.method === 'GET') {
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
@@ -105,6 +120,13 @@ export default {
       if (path === '/api/room/create' || path === '/api/room/join') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
+        const ip = clientIp(request);
+        if (path.endsWith('create')) {
+          throttle(ip, 'room-create', 30, 60000);
+          await sharedThrottle(env, ip, 'room-create', 30, 60000);
+        } else {
+          throttle(ip, 'room-join', 90, 60000);
+        }
         const body = await request.json().catch(() => ({}));
         const who = await playerName(env, request, body);
         let code;
@@ -142,6 +164,7 @@ export default {
       if (path === '/api/match/quick') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
+        throttle(clientIp(request), 'quick-match', 45, 60000);
         const body = await request.json().catch(() => ({}));
         const who = await playerName(env, request, body), mode = body.mode === 'doubles' ? 'doubles' : 'singles';
         return json(200, {name: who.name, mode, ticket: await ticket(env, 'QUEUE', who.name, who.account), ws: matchSocketBase(request.url,env) + '/ws/queue?mode=' + mode + (body.target===15?'&target=15':''), ...directSocket(request.url, env, '/ws/queue?mode=' + mode + (body.target===15?'&target=15':''))});
@@ -149,17 +172,26 @@ export default {
       if (path === '/api/park/enter') {
         if (request.method !== 'POST') deny(405, '지원하지 않는 요청 방식입니다.');
         if (!allowedOrigin(env, request)) deny(403, '이 주소에서 요청할 수 없습니다.');
+        throttle(clientIp(request), 'park-enter', 45, 60000);
         const body = await request.json().catch(() => ({}));
         const who = await playerName(env, request, body);
-        // Proposal C (12-12): shard the live park into channels of MAX_PEOPLE (200) each.
-        // Channel 1 ('main', /ws/park) is checked first; overflow goes to 'main-2' (/ws/park/2), etc.
-        // Players in different channels do not see each other.
+        // Proposal C (12-12) + 12-27 parallel channel probe: check channel 1 first (1 hop under normal load);
+        // if full, probe remaining channels in parallel batches of 4 instead of 15 sequential hops.
         let ch = 1;
         if (env.PARK) {
           ch = 0;
-          for (let n = 1; n <= MAX_CHANNELS; n++) {
-            const st = await env.PARK.get(env.PARK.idFromName(parkChannelName(n)), DO_APAC).fetch('https://park/status').then(r => r.json()).catch(() => ({people: 0}));
-            if ((st?.people ?? 0) < MAX_PEOPLE) { ch = n; break; }
+          const probe = n => env.PARK.get(env.PARK.idFromName(parkChannelName(n)), DO_APAC).fetch('https://park/status').then(r => r.json()).catch(() => ({people: 0}));
+          const first = await probe(1);
+          if ((first?.people ?? 0) < MAX_PEOPLE) {
+            ch = 1;
+          } else {
+            for (let start = 2; start <= MAX_CHANNELS && !ch; start += 4) {
+              const nums = [];
+              for (let n = start; n < start + 4 && n <= MAX_CHANNELS; n++) nums.push(n);
+              const statuses = await Promise.all(nums.map(probe));
+              const idx = statuses.findIndex(st => (st?.people ?? 0) < MAX_PEOPLE);
+              if (idx !== -1) ch = nums[idx];
+            }
           }
           if (!ch) deny(503, '공원이 가득 찼습니다. 잠시 후 다시 시도해 주세요.');
         }
@@ -217,9 +249,10 @@ export default {
       if (path === '/' || path === '/health') return json(200, {ok: true, service: 'mwg-server'});
       return json(404, {error: 'not found'});
     } catch (error) {
-      // 12-11: unexpected failures (and 5xx such as a missing TICKET_SECRET) leave one structured line in the Worker
-      // log (wrangler tail / Workers Logs) so the cause can be traced; the player still gets a plain message.
-      logError('worker', {method: request.method, path}, error, env, ctx);
+      // 12-11 / 12-27: unexpected failures (and 5xx such as a missing TICKET_SECRET) leave one structured line with
+      // cf-ray in the Worker log (wrangler tail / Workers Logs) so the cause can be traced; the player gets a plain message.
+      const ray = request.headers.get('cf-ray') || undefined;
+      logError('worker', {method: request.method, path, ...(ray ? {ray} : {})}, error, env, ctx);
       return json(error.status || 500, {error: error.status ? error.message : '요청을 처리하지 못했습니다.'});
     }
   },

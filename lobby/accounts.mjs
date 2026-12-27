@@ -155,12 +155,18 @@ export function createAccounts(file, { minMatchMs = SINGLE_MIN_MS } = {}) {
     CREATE INDEX IF NOT EXISTS stencil_reports_target ON stencil_reports(target_account, created);
     CREATE INDEX IF NOT EXISTS stencil_reports_reporter ON stencil_reports(reporter, created);
   `);
-  // The gold & mission ledgers (server/src/gold.js, missions.js) speak the D1 API; this gives node:sqlite the same shape.
+  // The gold, mission, leaderboard & friends modules speak the D1 API; this gives node:sqlite the same shape.
   const wrapRun = r => ({ changes: Number(r.changes), meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } });
   const d1 = {
     prepare(sql) {
       const st = db.prepare(sql);
-      const q = (...a) => ({ first: async () => st.get(...a) ?? null, all: async () => ({ results: st.all(...a) }), run: async () => wrapRun(st.run(...a)), now: () => wrapRun(st.run(...a)) });
+      const isRead = /^\s*(SELECT|WITH)/i.test(sql);
+      const q = (...a) => ({
+        first: async () => st.get(...a) ?? null,
+        all: async () => ({ results: st.all(...a) }),
+        run: async () => wrapRun(st.run(...a)),
+        now: () => (isRead ? { results: st.all(...a) } : wrapRun(st.run(...a))),
+      });
       return { ...q(), bind: (...a) => q(...a) };
     },
     async batch(list) {

@@ -41,6 +41,7 @@ async function acceptedCount(db, accountId) {
 }
 
 // 닉네임 부분 검색 (최소 2자, 최대 10명, 본인 제외). 로그인 ID(name)는 외부에 노출하지 않고 displayName만 반환한다.
+// 12-27 (optimisation): LEFT JOIN friendships in the same SQL query (1 D1 RPC instead of 2 + full friendship scan).
 export async function searchUsers(db, viewerId, rawQuery, now = Date.now()) {
   const q = typeof rawQuery === 'string' ? rawQuery.trim().normalize('NFC') : '';
   if (q.length < 2 || q.length > 20) return { users: [] };
@@ -49,9 +50,11 @@ export async function searchUsers(db, viewerId, rawQuery, now = Date.now()) {
   const matchMaster = MASTER_NICKNAME.toLowerCase().includes(q.toLowerCase());
 
   const { results: rows } = await db.prepare(
-    `SELECT a.id, a.name, a.nickname, rs.rank
+    `SELECT a.id, a.name, a.nickname, rs.rank, f.requester AS rel_req, f.status AS rel_status
      FROM accounts a
      LEFT JOIN ranking_standing rs ON rs.account = a.id AND rs.season = ?
+     LEFT JOIN friendships f
+       ON (f.requester = ? AND f.addressee = a.id) OR (f.addressee = ? AND f.requester = a.id)
      WHERE a.id <> ?
        AND (
          (a.nickname IS NOT NULL AND a.nickname LIKE ? ESCAPE '\\')
@@ -60,18 +63,9 @@ export async function searchUsers(db, viewerId, rawQuery, now = Date.now()) {
        )
      ORDER BY CASE WHEN lower(coalesce(a.nickname, a.name)) = lower(?) THEN 0 ELSE 1 END, a.id ASC
      LIMIT ?`
-  ).bind(season, viewerId, pattern, pattern, q, SEARCH_LIMIT).all();
+  ).bind(season, viewerId, viewerId, viewerId, pattern, pattern, q, SEARCH_LIMIT).all();
 
   if (!rows.length) return { users: [] };
-
-  const { results: rels } = await db.prepare(
-    `SELECT requester, addressee, status FROM friendships WHERE requester = ? OR addressee = ?`
-  ).bind(viewerId, viewerId).all();
-  const relMap = new Map();
-  for (const r of rels) {
-    const other = r.requester === viewerId ? r.addressee : r.requester;
-    relMap.set(other, r.status === 'accepted' ? 'friend' : r.requester === viewerId ? 'outgoing' : 'incoming');
-  }
 
   return {
     users: rows.map(r => ({
@@ -79,17 +73,18 @@ export async function searchUsers(db, viewerId, rawQuery, now = Date.now()) {
       nickname: displayName(r),
       tier: tierOf(r),
       master: isMaster(r.name),
-      relation: relMap.get(r.id) ?? 'none',
+      relation: !r.rel_status ? 'none' : r.rel_status === 'accepted' ? 'friend' : r.rel_req === viewerId ? 'outgoing' : 'incoming',
     })),
   };
 }
 
 // 내 친구 목록 + 받은/보낸 요청 + 만료되지 않은 대전 초대 목록
+// 12-27 (optimisation): read-only single D1 batch (no DELETE write on every GET poll; expires > ? filters expired invites,
+// and sendInvite cleans up expired rows on write).
 export async function listFriends(db, accountId, now = Date.now()) {
   const season = seasonOf(now);
-  await db.prepare('DELETE FROM friend_invites WHERE to_account = ? AND expires <= ?').bind(accountId, now).run();
 
-  const [{ results: relRows }, { results: invRows }] = await Promise.all([
+  const [{ results: relRows }, { results: invRows }] = await db.batch([
     db.prepare(
       `SELECT f.requester, f.addressee, f.status, f.created, f.updated,
               a.id AS other_id, a.name, a.nickname, rs.rank, rs.points
@@ -98,7 +93,7 @@ export async function listFriends(db, accountId, now = Date.now()) {
        LEFT JOIN ranking_standing rs ON rs.account = a.id AND rs.season = ?
        WHERE f.requester = ? OR f.addressee = ?
        ORDER BY f.updated DESC, a.id ASC`
-    ).bind(accountId, season, accountId, accountId).all(),
+    ).bind(accountId, season, accountId, accountId),
     db.prepare(
       `SELECT i.id, i.from_account, i.room_code, i.doubles, i.created, i.expires,
               a.name, a.nickname, rs.rank
@@ -107,7 +102,7 @@ export async function listFriends(db, accountId, now = Date.now()) {
        LEFT JOIN ranking_standing rs ON rs.account = a.id AND rs.season = ?
        WHERE i.to_account = ? AND i.expires > ?
        ORDER BY i.created DESC`
-    ).bind(season, accountId, now).all(),
+    ).bind(season, accountId, now),
   ]);
 
   const friends = [], incoming = [], outgoing = [];

@@ -15,8 +15,11 @@ export class Limiter {
     let e = this.entry ?? await this.ctx.storage.get('e');
     const fresh = !e || e.until <= now;
     if (fresh) e = {count: 0, until: now + windowMs};
+    const alreadyBlocked = !fresh && e.count > limit;
     e.count++; this.entry = e;
-    await this.ctx.storage.put('e', e);
+    // 12-27 (optimisation): once blocked, the blocked state (count = limit + 1) is already persisted; skip redundant
+    // DO SQLite writes on continued brute-force flood requests.
+    if (!alreadyBlocked) await this.ctx.storage.put('e', e);
     if (fresh) await this.ctx.storage.setAlarm(e.until);
     return Response.json({ok: e.count <= limit, count: e.count, retryMs: Math.max(0, e.until - now)});
   }

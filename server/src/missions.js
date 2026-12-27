@@ -13,9 +13,10 @@ export function missionRow(db, account, {ref, kind, won = false, margin = 0, sma
 
 export async function missions(db, account, now = Date.now()) {
   const from = weekStart(now);
-  const [{results: events}, {results: paid}] = await Promise.all([
-    db.prepare('SELECT kind, won, margin, smash, perfect, at FROM mission_log WHERE account = ? AND at >= ?').bind(account, from).all(),
-    db.prepare("SELECT ref FROM gold_log WHERE account = ? AND reason = 'mission' AND at >= ?").bind(account, from).all()]);
+  const [{results: events}, {results: paid}] = await db.batch([
+    db.prepare('SELECT kind, won, margin, smash, perfect, at FROM mission_log WHERE account = ? AND at >= ?').bind(account, from),
+    db.prepare("SELECT ref FROM gold_log WHERE account = ? AND reason = 'mission' AND at >= ?").bind(account, from),
+  ]);
   return missionBoard(events.map(e => ({...e, won: !!e.won})), String(account), now, new Set(paid.map(r => r.ref)));
 }
 

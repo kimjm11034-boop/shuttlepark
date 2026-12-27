@@ -651,8 +651,8 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 
 | 메서드 · 경로 | 요청 | 응답 · 동작 |
 |---|---|---|
-| `GET /api/health` | | `{ok, service, at, ms, checks:{secret, db, queue}}` Readiness 점검(D1 `SELECT 1`·Queue DO·`TICKET_SECRET` 유무, 정상 `200` / 장애 `503`). 5xx 발생 시 선택 시크릿 `ALERT_WEBHOOK_URL`로 5분 쿨다운 비동기 알림 전송 |
-| `GET /api/lobby/status` | | `{waiting, courts}` 대회 대기 인원·경기 중 코트(방이 시작·종료·120초마다 보고, 300초 지나면 제외) |
+| `GET /api/health` | | `{ok, service, at, ms, checks:{secret, db, queue, park?}}` Readiness 점검(D1 `SELECT 1`·Queue DO·Park DO·`TICKET_SECRET` 유무, 프로브별 3.5초 타임아웃, 정상 `200` / 장애 `503`). 5xx 발생 시 선택 시크릿 `ALERT_WEBHOOK_URL`로 5분 쿨다운 비동기 알림 전송 |
+| `GET /api/lobby/status` | | `{waiting, courts}` 대회 대기 인원·경기 중 코트(3초 아이솔레이트 캐시 + Queue 부분 장애 격리; 방이 시작·종료·120초마다 보고, 300초 지나면 제외) |
 | `GET /api/ranking/leaderboard` | `?season=&mode=singles\|doubles&limit=50`, 선택 쿠키 | 시즌·종목별(단식/복식) 대회 랭킹(MMR 포함), 로그인 본인 순위, 선수별 카드 꾸미기, Worker의 구독 주소 `updates`를 반환한다. 마스터는 순위 외로 표시한다. |
 | `GET /ws/ranking` | WebSocket 업그레이드 | 랭킹 화면을 연 동안 `RankingFeed`에 연결한다. 대회 결과나 복식 중도 이탈로 순위표를 갱신하면 서버가 `changed`를 보내고, 각 화면이 자기 세션으로 순위표와 단상 목걸이를 다시 읽는다. 재연결·화면 복귀 때도 재조회한다. 15초 재조회는 연결 장애와 프로필 변경을 보완한다. |
 | `GET /api/account/me` | 쿠키 | `{user}` 이름·등급·전적·온라인 기록·`coins`(금화 잔액)·`owned`(산 품목)·`missions`(일일·주간 미션 보드). 빠진 가입·승급 축하금과 지난달 월급을 이때 지급. 세션 기한을 다시 늘리고 쿠키를 새로 보냄(하루 한 번) |
@@ -722,6 +722,7 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 | `friend_invites` | id, from_account, to_account, room_code, doubles, created, expires | 공원 다중 채널(`main`..`main-16`)·다른 화면 간에도 전달되는 5분 TTL 1클릭 대전 초대. 재초대 시 최신 방 코드로 교체 | 0013 |
 | `player_strings` | account, string_id, durability, broken_count, updated | 소모성 라켓 줄(거트) 장착 상태 및 내구도(0~100). 대회·싱글 정규전에서 `EARLY`/`LATE`/`mishit` 누적 시 마모·파손(파손 시 `basic` 자동 전환) | 0015 |
 | `stencil_reports` | id, reporter, target_account, target_name, room_code, stencil_json, reason, created | 온라인 상대 커스텀 스텐실 UGC 신고 기록(Google Play 정책 대응) | 0015 |
+| *(성능 색인)* | `ranking_mode_standing_active`, `ranking_mode_standing_seasons`, `sessions_account`, `gold_log_tour_recent`, `friend_invites_expires` | 리더보드 커버링 부분 색인·세션 계정 색인·대회 연승 무정렬 부분 색인·초대 만료 색인 | 0016 |
 
 새 테이블·열은 새 번호의 마이그레이션 파일로만 추가한다. 배포 전에 `npm run db:remote`.
 
@@ -735,6 +736,7 @@ PC와 모바일 모두 **상점 → 기타 → 대쉬 효과**에서 상품을 �
 
 | 날짜 | 작성 | 내용 |
 |---|---|---|
+| 2026-12-27 | Antigravity | Cloudflare Workers·D1·Durable Objects 환경 기준 서버 최적화·안정화: D1 `0016_server_perf_indexes.sql`(리더보드 커버링 부분 색인·세션/금화/초대 색인), `accounts.js`(세션 JOIN·`profile()` 2-batch 통합·`result` 동시 재시도 원자적 중복 마모 차단·O(1) 상한 `throttle`·`nosniff`), `leaderboard.js`(마스터 무한 백필 루프 제거·5초 보드 캐시·상위 N 내 본인 조회 생략), `friends.js`(단일 JOIN 검색·읽기 전용 `listFriends`), `gold.js`/`strings.js`/`missions.js`/`tickets.js`(배치 읽기·`meta.changes` 후속 SELECT 제거·HMAC `CryptoKey` 캐시), `room.js`(60Hz 공유 델타 직렬화·로비 플러드 차단·루프 예외 서킷브레이커·전원 이탈 저주기 틱·`finish()` 병렬 정산), `queue.js`(65초 무응답 유령 퇴출·동일 계정 자가 매칭 차단·다중 그룹 즉시 소진), `park.js`(O(1) 조회·전송 실패 소켓 즉시 퇴출), `ranking-feed.js`(2초 브로드캐스트 병합·ping 자동응답), `limiter.js`(차단 후 DO SQLite 쓰기 0화), `index.js`/`health.js`(`/api/lobby/status` 3초 캐시·DO 생성 Rate Limit·병렬 채널 탐색·3.5초 헬스 타임아웃·`cf-ray` 로그), `tests/server-optimization.test.mjs` 추가 |
 | 2026-12-24 | Claude | 셔틀 궤적: 네트 뒤 급제동 삭제 → 대부분 샷은 중력+공기저항만(착지는 샷별 공기저항 `settle`), 수비 커트는 사용자 그림대로 네트 바로 뒤 최고점·둥근 낙하(위치 따라 서서히 커지는 감속 `TURN`·`CUT_BRAKE`), 약한 드롭은 살짝 뜸(사용자 선택). 셔틀 방향 부드럽게 회전·꼬리선 흐려짐(`court.js`). 같은 날 거리: 수비 커트 2.6/4/5m(`simulation.js`). 드라이브는 타이밍 등급이 길이(PERFECT 끝선·GOOD 5m·나머지 4m), 타점 높이가 모양(낮을수록 올라가 최고점이 뒤로) - 사용자 그림 10장. 낮은 드라이브 허용·BAD 뜸 삭제, BAD·얼리·레이트는 약한 속도. 배포(Worker `3ac9780b`, main·staging `0895b18`). 이어서 앞 코트·1.5~1.75m·2.0m 이상 드라이브 그림 반영, 앞 코트 낮은 드라이브 네트 걸림(30/50/70%, 사용자 확인), 드라이브 최고점 2.2m. 배포(Worker `744bd422`, `e97bb80`). 이어서 모든 클리어 최고점 5m 이하(`lob`), 언더 클리어 247km·9.3m 오류 수정, 클리어 착지 타이밍 등급별(PERFECT 끝선·GOOD 4.5~5m·나머지 4.5m 안), 짧은 클리어 뒤 스매시 성공 확률 증가. 배포(Worker `aa960ae0`, `a9c656d`). 이어서 네트에 걸린 셔틀이 떨어지는 연출, 뒤쪽 PERFECT 드롭 15% 빠르게. 배포(Worker `c3ad7402`, `1cc64e3`). 이어서 스매시 직선+끝에서 서서히 꺾임(`dive`·`diveAt`, 온라인 공 상태 `BALL_KEYS`에 추가), 착지 치는 위치·타이밍 등급별, 스매시 네트 걸림 2/3/6%, 점프 0.76m·AI 점프 스매시 타점 +0.12m. 배포(Worker `0b3e31ca`, `2d40b29`). 이어서 드롭: 타이밍 등급별 착지(PERFECT 네트 앞·GOOD 서비스 라인 쪽·그 밖 너머), 거의 수평으로 나가 네트부터 뚝 떨어짐(`dive`), 끝선 PERFECT 15% 오류 수정. 배포(Worker `99d15eb7`, `7db76be`). 이어서 공격 커트: 타이밍 등급별 착지(PERFECT 네트 가까이·GOOD 서비스 라인·그 밖 너머), 거의 수평으로 나가 네트 앞에서 둥글게 꺾임, 약한 커트가 더 빠르던 오류·BAD 뜨는 궤적 삭제. 배포(Worker `5a0675d6`, `748c701`). 이어서 헤어핀 타이밍별 높이(PERFECT 테이프에 붙음·GOOD 살짝·그 밖 뜸, 낮은 타점 세게 친 그 밖은 붕). 배포(Worker `d8f5ef2b`, `ec3174e`) |
 | 2026-12-16 | Claude | 온라인 화면 보정: 새 타구·순간 이동 때 셔틀을 190ms 동안 부드럽게 옮김(`ballEase`), 내 타구 예측 보정 170ms·첫 프레임 멈춤 제거, 측정 도구에 꺾임·상대 선수 지표 추가 |
 | 2026-12-16 | Claude | 서울 중계 실패 시 Worker 직결로 자동 전환(`wsDirect`, `openWithFallback`), 통신사별 진입 지점·지연 측정 기록, `tools/net-probe.mjs --edge` |

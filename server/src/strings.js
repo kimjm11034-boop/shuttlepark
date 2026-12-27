@@ -4,10 +4,9 @@ import {STRINGS, stringById, applyStringWear, sanitizeStencil, STENCIL_PRICE} fr
 
 const fail = (status, message) => { throw Object.assign(new Error(message), {status}); };
 const DEFAULT_STATE = {id: 'basic', durability: 100, brokenCount: 0};
+const rowChanges = res => res?.meta?.changes ?? res?.changes ?? null;
 
-export async function getStringState(db, account) {
-  if (!db || !account) return {...DEFAULT_STATE};
-  const row = await db.prepare('SELECT string_id, durability, broken_count FROM player_strings WHERE account = ?').bind(account).first();
+export function parseStringRow(row) {
   if (!row) return {...DEFAULT_STATE};
   const spec = stringById(row.string_id);
   return {
@@ -15,6 +14,12 @@ export async function getStringState(db, account) {
     durability: spec.infinite ? 100 : Math.max(0, Math.min(100, Math.round(Number(row.durability) * 10) / 10)),
     brokenCount: Number(row.broken_count) || 0,
   };
+}
+
+export async function getStringState(db, account) {
+  if (!db || !account) return {...DEFAULT_STATE};
+  const row = await db.prepare('SELECT string_id, durability, broken_count FROM player_strings WHERE account = ?').bind(account).first();
+  return parseStringRow(row);
 }
 
 // 새 줄 매기(리거팅): 유료 줄은 조건부 gold_log 차감 + player_strings UPSERT를 한 트랜잭션(batch)으로 처리.
@@ -30,7 +35,7 @@ export async function buyString(db, account, stringId, master = false, now = Dat
     return {id: spec.id, durability: 100, brokenCount: cur.brokenCount, paid: 0};
   }
   const ref = 'string:' + now + ':' + Math.random().toString(36).slice(2, 8);
-  await db.batch([
+  const res = await db.batch([
     db.prepare(
       'INSERT OR IGNORE INTO gold_log(account, amount, reason, ref, at) ' +
       'SELECT ?,?,?,?,? WHERE (SELECT coalesce(sum(amount), 0) FROM gold_log WHERE account = ?) >= ?'
@@ -41,8 +46,10 @@ export async function buyString(db, account, stringId, master = false, now = Dat
       'ON CONFLICT(account) DO UPDATE SET string_id = excluded.string_id, durability = 100, updated = excluded.updated'
     ).bind(account, spec.id, cur.brokenCount, now, account, ref),
   ]);
-  const paid = await db.prepare('SELECT 1 FROM gold_log WHERE account = ? AND ref = ?').bind(account, ref).first();
-  if (!paid) fail(402, `금화가 부족합니다. ${spec.name} 교체는 ${spec.price.toLocaleString()} 금화입니다.`);
+  const changes = rowChanges(res?.[0]);
+  if (changes === 0 || (changes == null && !await db.prepare('SELECT 1 FROM gold_log WHERE account = ? AND ref = ?').bind(account, ref).first())) {
+    fail(402, `금화가 부족합니다. ${spec.name} 교체는 ${spec.price.toLocaleString()} 금화입니다.`);
+  }
   return {id: spec.id, durability: 100, brokenCount: cur.brokenCount, paid: spec.price};
 }
 
@@ -52,10 +59,11 @@ export async function wearString(db, account, stats, now = Date.now(), rng = Mat
   const cur = await getStringState(db, account);
   const {next, report} = applyStringWear(cur, stats, rng);
   if (report.damage > 0 || report.broken) {
+    const breakInc = report.broken ? 1 : 0;
     await db.prepare(
       'INSERT INTO player_strings(account, string_id, durability, broken_count, updated) VALUES(?,?,?,?,?) ' +
-      'ON CONFLICT(account) DO UPDATE SET string_id = excluded.string_id, durability = excluded.durability, broken_count = excluded.broken_count, updated = excluded.updated'
-    ).bind(account, next.id, next.durability, next.brokenCount, now).run();
+      'ON CONFLICT(account) DO UPDATE SET string_id = excluded.string_id, durability = excluded.durability, broken_count = player_strings.broken_count + ?, updated = excluded.updated'
+    ).bind(account, next.id, next.durability, next.brokenCount, now, breakInc).run();
   }
   return {...report, state: next};
 }
@@ -66,12 +74,14 @@ export async function payStencil(db, account, stencil, master = false, now = Dat
   if (!clean) return {stencil: null, paid: 0};
   if (master || STENCIL_PRICE <= 0) return {stencil: clean, paid: 0};
   const ref = 'stencil:' + now + ':' + Math.random().toString(36).slice(2, 8);
-  await db.prepare(
+  const ins = await db.prepare(
     'INSERT OR IGNORE INTO gold_log(account, amount, reason, ref, at) ' +
     'SELECT ?,?,?,?,? WHERE (SELECT coalesce(sum(amount), 0) FROM gold_log WHERE account = ?) >= ?'
   ).bind(account, -STENCIL_PRICE, 'stencil', ref, now, account, STENCIL_PRICE).run();
-  const paid = await db.prepare('SELECT 1 FROM gold_log WHERE account = ? AND ref = ?').bind(account, ref).first();
-  if (!paid) fail(402, `금화가 부족합니다. 스텐실 커스텀 적용은 ${STENCIL_PRICE.toLocaleString()} 금화입니다.`);
+  const changes = rowChanges(ins);
+  if (changes === 0 || (changes == null && !await db.prepare('SELECT 1 FROM gold_log WHERE account = ? AND ref = ?').bind(account, ref).first())) {
+    fail(402, `금화가 부족합니다. 스텐실 커스텀 적용은 ${STENCIL_PRICE.toLocaleString()} 금화입니다.`);
+  }
   return {stencil: clean, paid: STENCIL_PRICE};
 }
 

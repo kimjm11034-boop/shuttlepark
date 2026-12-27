@@ -14,15 +14,29 @@ const num = (v, lo, hi, d = 0) => { const n = Number(v); return Number.isFinite(
 
 export class Park {
   constructor(ctx, env) {
-    this.ctx = ctx; this.env = env; this.sent = new Map();
+    this.ctx = ctx; this.env = env; this.sent = new Map(); this.list = null; this.byId = null;
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); } catch {}
   }
-  // 12-06 (optimisation): the list of people is built once and kept until someone joins or leaves, instead of
-  // deserialising every socket's attachment for each message. After hibernation the object is new and rebuilds it.
-  people() { return this.list ??= this.ctx.getWebSockets().map(ws => ({ws, p: ws.deserializeAttachment()})).filter(e => e.p); }
-  find(id) { return this.people().find(e => e.p.id === id); }
-  send(ws, m) { try { ws.send(JSON.stringify(m)); } catch {} }
-  broadcast(m, except = null) { const raw = JSON.stringify(m); for (const {ws} of this.people()) if (ws !== except) try { ws.send(raw); } catch {} }
+  // 12-06 / 12-27 (optimisation): cache both the visitor list and an O(1) id -> entry Map until someone joins or leaves.
+  people() {
+    if (!this.list) {
+      this.list = this.ctx.getWebSockets().map(ws => ({ws, p: ws.deserializeAttachment()})).filter(e => e.p);
+      this.byId = new Map(this.list.map(e => [e.p.id, e]));
+    }
+    return this.list;
+  }
+  invalidate() { this.list = null; this.byId = null; }
+  find(id) { this.people(); return this.byId.get(id); }
+  send(ws, m) { try { ws.send(JSON.stringify(m)); } catch { this.leave(ws); } }
+  broadcast(m, except = null) {
+    const raw = JSON.stringify(m);
+    let dead = null;
+    for (const {ws} of this.people()) {
+      if (ws === except) continue;
+      try { ws.send(raw); } catch { (dead ??= []).push(ws); }
+    }
+    if (dead) for (const ws of dead) this.leave(ws);
+  }
   async fetch(request) {
     if (request.headers.get('Upgrade') !== 'websocket') {
       const now = Date.now();
@@ -42,7 +56,7 @@ export class Park {
     const person = {id: crypto.randomUUID().slice(0, 8), name: decodeURIComponent(h.get('X-Player-Name') || '게스트'), account: !!h.get('X-Account'),
       tier: num(h.get('X-Rank'), 0, 7), points: num(h.get('X-Points'), 0, 100), games: num(h.get('X-Games'), 0, 1e6), wins: num(h.get('X-Wins'), 0, 1e6),
       device: url.searchParams.get('device') === 'touch' ? 'touch' : 'web', seed: Math.floor(Math.random() * 2 ** 31), since: Date.now()};
-    ws.serializeAttachment(person); this.list = null;
+    ws.serializeAttachment(person); this.invalidate();
     this.send(ws, {t: 'welcome', id: person.id, channel, now: Date.now(), people: [...everyone.map(e => e.p), person]});
     this.broadcast({t: 'join', person}, ws);
     return new Response(null, {status: 101, webSocket: client});
@@ -52,7 +66,11 @@ export class Park {
     if (!p || typeof raw !== 'string' || raw.length > 600) return;
     let m; try { m = JSON.parse(raw); } catch { return; }
     // A few messages per person per few seconds is plenty for chat and challenges.
-    const now = Date.now(), sent = (this.sent.get(p.id) || []).filter(t => now - t < BURST_MS);
+    const now = Date.now();
+    if (this.sent.size > MAX_PEOPLE) {
+      for (const [id, times] of this.sent) if (!times.length || now - times.at(-1) >= BURST_MS) this.sent.delete(id);
+    }
+    const sent = (this.sent.get(p.id) || []).filter(t => now - t < BURST_MS);
     if (sent.length >= BURST) return this.send(ws, {t: 'slow'});
     sent.push(now); this.sent.set(p.id, sent);
     const to = this.find(String(m?.to || ''));
@@ -63,7 +81,7 @@ export class Park {
   }
   leave(ws) {
     const p = ws.deserializeAttachment(); if (!p) return;
-    ws.serializeAttachment(null); this.sent.delete(p.id); this.list = null;
+    ws.serializeAttachment(null); this.sent.delete(p.id); this.invalidate();
     try { ws.close(1000, 'bye'); } catch {}
     this.broadcast({t: 'leave', id: p.id}, ws);
   }

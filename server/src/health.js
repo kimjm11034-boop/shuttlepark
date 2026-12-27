@@ -4,7 +4,16 @@
 
 const ALERT_COOLDOWN_MS = 5 * 60 * 1000;
 const ALERT_TIMEOUT_MS = 4000;
+const PROBE_TIMEOUT_MS = 3500;
 const DO_APAC = {locationHint: 'apac'};
+
+function withTimeout(promise, ms, label) {
+  let id;
+  const timeout = new Promise((_, reject) => {
+    id = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(id));
+}
 
 // Isolate-level deduplication state: key -> { lastAt, suppressed }
 const alertState = new Map();
@@ -13,7 +22,7 @@ export function resetAlertState() {
   alertState.clear();
 }
 
-export async function checkHealth(env) {
+export async function checkHealth(env, {timeoutMs = PROBE_TIMEOUT_MS} = {}) {
   const started = Date.now();
   const secretOk = Boolean(env?.TICKET_SECRET) || env?.DEV_INSECURE_TICKETS === '1';
 
@@ -21,7 +30,7 @@ export async function checkHealth(env) {
     if (!env?.DB) return {ok: false, ms: 0, error: 'DB binding missing'};
     const t0 = Date.now();
     try {
-      const row = await env.DB.prepare('SELECT 1 AS ok').first();
+      const row = await withTimeout(env.DB.prepare('SELECT 1 AS ok').first(), timeoutMs, 'D1');
       return {ok: Number(row?.ok) === 1, ms: Date.now() - t0};
     } catch (e) {
       return {ok: false, ms: Date.now() - t0, error: e?.message || String(e)};
@@ -32,15 +41,34 @@ export async function checkHealth(env) {
     if (!env?.QUEUE) return {ok: false, ms: 0, error: 'QUEUE binding missing'};
     const t0 = Date.now();
     try {
-      const res = await env.QUEUE.get(env.QUEUE.idFromName('park-15'), DO_APAC).fetch('https://lobby/status');
+      const res = await withTimeout(
+        env.QUEUE.get(env.QUEUE.idFromName('park-15'), DO_APAC).fetch('https://lobby/status'),
+        timeoutMs,
+        'Queue DO',
+      );
       return {ok: res.ok, ms: Date.now() - t0, ...(res.ok ? {} : {status: res.status})};
     } catch (e) {
       return {ok: false, ms: Date.now() - t0, error: e?.message || String(e)};
     }
   };
 
-  const [db, queue] = await Promise.all([dbCheck(), queueCheck()]);
-  const ok = secretOk && db.ok && queue.ok;
+  const parkCheck = async () => {
+    if (!env?.PARK) return null;
+    const t0 = Date.now();
+    try {
+      const res = await withTimeout(
+        env.PARK.get(env.PARK.idFromName('main'), DO_APAC).fetch('https://park/status'),
+        timeoutMs,
+        'Park DO',
+      );
+      return {ok: res.ok, ms: Date.now() - t0, ...(res.ok ? {} : {status: res.status})};
+    } catch (e) {
+      return {ok: false, ms: Date.now() - t0, error: e?.message || String(e)};
+    }
+  };
+
+  const [db, queue, park] = await Promise.all([dbCheck(), queueCheck(), parkCheck()]);
+  const ok = secretOk && db.ok && queue.ok && (park ? park.ok : true);
   return {
     status: ok ? 200 : 503,
     body: {
@@ -52,6 +80,7 @@ export async function checkHealth(env) {
         secret: {ok: secretOk},
         db,
         queue,
+        ...(park ? {park} : {}),
       },
     },
   };
