@@ -5,7 +5,7 @@ import {MeshoptDecoder} from '/vendor/jsm/libs/meshopt_decoder.module.js';
 import {dressHead} from './figure.js';
 // User 12-15: all four players are the long-reach body A (arm 2/3) and swing by the motion study's distance rules
 // (docs/racket-head/long-reach-swing-45.html), racket path included.
-import {createReachFigure,poseReachFigure,paintReach} from './reach-figure.js';
+import {createReachFigure,poseReachFigure,paintReach,wearReachShoes} from './reach-figure.js';
 import {createReachMotion} from './reach-motion.js';
 import {LR,racketLength} from './reach-swings.js';
 import {MATCH_RACKET_SCALE,STRING_BED_HEIGHT} from './racket-model.js';
@@ -114,6 +114,8 @@ export async function createCourt(canvas,settings){
  }
  // My uniform, shoes and costume (12-04, shop).
  {const u=uniformById(kit.uniform),sh=shoeById(kit.shoes);paintReach(figures[0],{jersey:u.jersey,trim:u.trim,shorts:u.shorts,shoe:sh.color,shoeAccent:sh.accent,pattern:u.pattern});
+  // Real 3D shoes (12-28): mine from the shop, everyone else the basic court shoe until online gear says otherwise.
+  figures.forEach((f,i)=>wearReachShoes(f,i?'basic':sh.id));
   // Costumes are made for the club player's 0.3 head; body A's head is smaller.
   dressHead(figures[0].head,[kit.head,kit.face].filter(Boolean)).scale.setScalar(LR.head/.3);}
  // A figure standing between the camera and the shuttle turns see-through so the shuttle never disappears behind it.
@@ -567,6 +569,7 @@ export async function createCourt(canvas,settings){
     for(const m of mats){m.map?.dispose();m.dispose();}
     a.customRacket=null;
    }
+   wearReachShoes(figures[localId],shoeById(visual?.shoes).id);
    a.baseModel.visible=!visual;
    if(!visual)return;
    const r=racketById(visual.racket);

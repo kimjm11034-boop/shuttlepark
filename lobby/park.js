@@ -792,6 +792,16 @@ const svgRacket = (frame, accent, grip = '#f4f4f0') => `<svg viewBox="0 0 60 150
 const svgShoe = (c, a) => `<svg viewBox="0 0 120 70"><path d="M8 50c0-12 4-26 14-30 8-3 14 4 22 6 10 3 20-6 30-2 14 6 28 14 36 22 4 4 2 10-4 10H14c-4 0-6-2-6-6z" fill="${c}" stroke="rgba(0,0,0,.25)"/>
   <path d="M8 56h104c2 0 3 4 0 6H12c-3 0-4-3-4-6z" fill="${a}" stroke="rgba(0,0,0,.2)"/><path d="M40 30l8 12M50 28l8 12M60 28l8 12" stroke="${a}" stroke-width="3" stroke-linecap="round"/>
   <path d="M74 38c10 2 20 8 26 14" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+// 12-28: the shoe icons are snapshots of the real 3D shoes (game/render/shoe-real.js); the flat icon shows until one is ready.
+const shoeThumbs = {};
+const shoePic = x => shoeThumbs[x.id] ? `<img src="${shoeThumbs[x.id]}" alt="">` : svgShoe(x.color, x.accent);
+function fillShoeThumbs(root) {
+  const els = [...root.querySelectorAll('[data-shoe-thumb]')].filter(el => !shoeThumbs[el.dataset.shoeThumb]);
+  if (!els.length) return;
+  import('/game/render/shoe-real.js').then(({realShoeThumb}) => {
+    for (const el of els) realShoeThumb(el.dataset.shoeThumb).then(url => { shoeThumbs[el.dataset.shoeThumb] = url; if (el.isConnected) el.innerHTML = `<img src="${url}" alt="">`; }).catch(() => {});
+  }).catch(() => {});
+}
 const svgShirt = u => {
   const j = u.jersey, t = u.trim, s = u.shorts, p = u.pattern;
   const bodyPath = 'M30 8l-24 16 10 18 10-6v44h48V36l10 6 10-18L70 8c-4 6-12 9-20 9S34 14 30 8z';
@@ -1127,7 +1137,7 @@ function renderShop() {
   if (shopSub === 'grip') body = `<div class="swatches">${GRIP_COLORS.map(c => `<button style="background:${c}" aria-label="그립 ${c}" aria-pressed="${me.equip.grip === c}" data-grip="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 감는 그립 색입니다. 디자인만 바뀝니다. 첫 색은 무료, 다른 색은 🪙 ${catalogItem('grip:' + GRIP_COLORS[1]).price}입니다.</p>`;
   if (shopSub === 'dash') body = `<div class="items">${DASH_EFFECTS.map(fx => `<button class="item" data-eq="dash:${fx.id}"><span class="pic dash-icon" style="--fx:${fx.accent}" aria-hidden="true">${fx.mark}</span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'dash:' + fx.id)}</button>`).join('')}</div>`;
   if (shopSub === 'smash') body = `<div class="items">${SMASH_EFFECTS.map(fx => `<button class="item${me.equip.smash === fx.id ? ' equipped' : ''}" data-eq="smash:${fx.id}"><span class="pic smash-pic" style="--fx:${fx.accent}"><svg viewBox="0 0 100 90">${svgSmashFx(fx.id, fx.accent)}</svg></span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'smash:' + fx.id)}</button>`).join('')}</div><p class="shop-note">경기에서 <b>PERFECT 스매시</b>를 때릴 때 발동합니다. 아케이드 펀치는 기본 무료이며, 상점 5종(등급 1~3)은 금화로 구매하고 4종은 A조·자강조·실업·국가대표 달성 전용 혜택으로 자동 해금됩니다.</p>`;
-  if (shopSub === 'shoes') body = `<div class="items">${SHOES.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic">${svgShoe(x.color, x.accent)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>`;
+  if (shopSub === 'shoes') body = `<div class="items">${SHOES.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic shoe-pic" data-shoe-thumb="${x.id}">${shoePic(x)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>`;
   if (shopSub === 'uniform') body = `<div class="items">${UNIFORMS.map(u => `<button class="item${me.equip.uniform === u.id ? ' equipped' : ''}" data-eq="uniform:${u.id}"><span class="pic">${svgShirt(u)}</span><strong>${u.name}</strong><small>${u.note || '디자인만 바뀝니다'}</small>${price(u, 'uniform:' + u.id)}</button>`).join('')}</div>`;
   if (shopSub === 'banner') body = `<div class="items">${BANNER_LOOKS.map(b => `<button class="item${me.equip.banner === b.id ? ' equipped' : ''}" data-eq="banner:${b.id}"><span class="pic"><span class="mini-banner ${lookClass('bdeco-', b.id)}"><b>${esc(me.name)}</b><i>/</i><span class="tier-fx" data-tier="${me.tier}">${myTierName()}</span></span></span><strong>${b.name}</strong><small>${b.note}</small>${price(b, 'banner:' + b.id)}</button>`).join('')}</div><p class="shop-note">경기 시작 때 보이는 내 배너에 적용됩니다.</p>`;
   if (shopSub === 'card') body = `<div class="items">${PROFILE_LOOKS.map(c => `<button class="item${me.equip.card === c.id ? ' equipped' : ''}" data-eq="card:${c.id}"><span class="pic"><span class="mini-card ${lookClass('pdeco-', c.id)}"><img src="/lobby/park/pass.webp" alt="" decoding="async"><i></i></span></span><strong>${c.name}</strong><small>${c.note}</small>${price(c, 'card:' + c.id)}</button>`).join('')}</div><p class="shop-note">프로필(선수 카드)에 적용됩니다.</p>`;
@@ -1143,6 +1153,7 @@ function renderShop() {
   panel.querySelector('[data-buy]')?.addEventListener('click', () => user ? buyItem() : accountPanel('login'));
   panel.querySelector('[data-buy-string]')?.addEventListener('click', () => user ? buyStringItem() : accountPanel('login'));
   for (const t of panel.querySelectorAll('[data-sub]')) t.onclick = () => { shopSub = t.dataset.sub; pendingBuy = null; pendingString = null; renderShop(); };
+  fillShoeThumbs(panel);
   for (const sBtn of panel.querySelectorAll('[data-str]')) {
     sBtn.onclick = () => {
       pendingString = sBtn.dataset.str;

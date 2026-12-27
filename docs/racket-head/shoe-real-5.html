@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>셔틀파크 · 실사형 배드민턴화 시안 5</title>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+<style>
+body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif);background:var(--background,#f6f6f3);color:var(--foreground,#18181b)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 28px}
+h1{font-size:19px;margin:0 0 4px;font-weight:650}
+.sub{color:var(--muted-foreground,#6b6b72);font-size:13px;margin:0 0 14px;line-height:1.55}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;cursor:pointer;background:var(--card,#fff);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:8px 8px 10px}
+.card[aria-current=true]{border-color:var(--ring,#3b82f6);box-shadow:0 0 0 1px var(--ring,#3b82f6)}
+.card:focus-visible,.seg button:focus-visible{outline:2px solid var(--ring,#3b82f6);outline-offset:1px}
+.card canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:6px;background:linear-gradient(180deg,#f4f5f6 0%,#e7e9ec 100%)}
+.nm{font-size:13.5px;font-weight:650;margin:6px 2px 4px;display:flex;gap:6px;align-items:baseline}
+.no{font-size:11px;color:var(--muted-foreground,#6b6b72);font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:0 2px}
+.chip{font-size:11px;padding:2px 6px;border-radius:999px;background:var(--muted,#f0f0ed);color:var(--muted-foreground,#5f5f66)}
+.chip.k{background:var(--secondary,#e9eef9);color:var(--secondary-foreground,#29407a);font-weight:600}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;margin:0 0 14px;font-size:12px;line-height:1.5}
+.tiers div{background:var(--card,#fff);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:7px 9px;color:var(--muted-foreground,#5f5f66)}
+.tiers b{display:block;color:var(--foreground,#18181b);font-weight:650;font-size:12.5px}
+.detail{display:grid;grid-template-columns:minmax(300px,560px) 1fr;gap:18px;margin-top:16px;background:var(--card,#fff);border:1px solid var(--border,#e2e2de);border-radius:var(--radius,8px);padding:14px}
+.stage canvas{display:block;width:100%;aspect-ratio:4/3;cursor:grab;touch-action:none;border-radius:6px;background:linear-gradient(180deg,#f4f5f6 0%,#e7e9ec 100%)}
+.stage canvas.dark{background:radial-gradient(120% 90% at 50% 35%,#3a3f47 0%,#1d2126 75%,#131619 100%)}
+.stage canvas:active{cursor:grabbing}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--border,#dcdcd8);border-radius:var(--radius,8px);overflow:hidden;background:var(--card,#fff);margin-top:8px}
+.seg button{all:unset;cursor:pointer;padding:6px 10px;font-size:12.5px;line-height:1.2}
+.seg button+button{border-left:1px solid var(--border,#dcdcd8)}
+.seg button[aria-pressed=true]{background:var(--primary,#18181b);color:var(--primary-foreground,#fff)}
+.seg button:hover:not([aria-pressed=true]){background:var(--accent,#efefec)}
+.opts{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12.5px;color:var(--muted-foreground,#5f5f66)}
+.opts label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.detail h2{font-size:17px;margin:2px 0 4px}
+.tag{font-size:13px;color:var(--muted-foreground,#6b6b72);margin:0 0 12px;line-height:1.55}
+.detail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;font-size:13px;line-height:1.55}
+.detail dt{color:var(--muted-foreground,#6b6b72);white-space:nowrap}
+.detail dd{margin:0}
+.detail dd ul{margin:0;padding-left:16px}
+.hint{font-size:11.5px;color:var(--muted-foreground,#6b6b72);margin-top:6px;line-height:1.5}
+.busy{font-size:12px;color:var(--muted-foreground,#6b6b72);margin:0 0 8px}
+@media (max-width:760px){.detail{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>실사형 배드민턴화 시안 5종 · 퀄리티 단계별</h1>
+<p class="sub">5종은 색만 바꾼 것이 아니라 <b>만듦새(입문 → 플래그십)가 다른 별개의 신발</b>입니다. 단계가 올라갈수록 갑피 소재(합성 가죽 → 메시 → 엔지니어드 메시 → 펄 TPU 융착 → 니트 양말형), 오버레이 공정(박음질 → 무봉제 융착 → 3D 프린팅), 미드솔(평평한 EVA → 조각된 폼 + TPU/무지개빛 창 → 카본 판), 밑창(생고무 헤링본 → 피벗 원 + 앞코 감싸기)이 달라집니다. 색과 디자인 요소(무지개빛 스피드 라인, 금색 윙, 보라 미드솔 창, 검정+금, 생고무 밑창, 흰색+네이비)는 보내 주신 참고 사진을 따랐습니다. 실제 브랜드 로고·제품명은 쓰지 않고 셔틀파크 이름과 SP 셔틀콕 마크로 바꿨습니다.</p>
+<div class="tiers">
+ <div><b>LV.1 입문</b>합성 가죽(PU) 통갑피, 박음질 오버레이, 앞코 타공, 평평한 EVA 미드솔, 생고무(검 솔) 헤링본</div>
+ <div><b>LV.2 입문+</b>통기 메시 창 + 합성 가죽, 박음질, 유광 TPU 힐컵, 반투명 아이스 블루 고무 + 피벗 원</div>
+ <div><b>LV.3 중급</b>엔지니어드 메시 통갑피 + 무광 오버레이, 금박 핀스트라이프, 조각된 미드솔, 금속 끈 끝</div>
+ <div><b>LV.4 상급</b>펄 TPU 무봉제 융착, 금속 금색 깃털 날개(돌출), 무지개빛 반투명 미드솔 창, 앞코 감싸기 고무</div>
+ <div><b>LV.5 플래그십</b>니트 양말형 발목, 3D 프린팅 무지개빛 스피드 라인, 카본 판(밑창에 노출), 레드 피벗 밑창</div>
+</div>
+<p class="busy" id="busy">신발을 그리는 중…</p>
+<div class="grid" id="grid"></div>
+<section class="detail" aria-live="polite">
+ <div class="stage">
+  <canvas id="view" aria-label="선택한 신발 3D 보기 (끌어서 회전, 휠·두 손가락으로 확대)"></canvas>
+  <div class="seg" id="presets" role="group" aria-label="보기 위치"></div>
+  <div class="opts">
+   <label><input type="checkbox" id="dark"> 어두운 배경(경기장 조명)</label>
+   <label><input type="checkbox" id="shadow" checked> 바닥 그림자</label>
+   <label><input type="checkbox" id="spin"> 천천히 돌리기</label>
+  </div>
+  <p class="hint">끌면 돌아가고, 휠이나 두 손가락으로 확대합니다. 오른발 기준이고, "바깥 옆"이 바깥쪽(새끼발가락 쪽)입니다.</p>
+ </div>
+ <div>
+  <h2 id="dName"></h2>
+  <p class="tag" id="dTag"></p>
+  <dl id="dList"></dl>
+ </div>
+</section>
+</div>
+<script type="module">
+import * as THREE from 'three';
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+let ANISO=4;
+
+// ---------- Fixed last (one shape for all five; units: shoe length = 1, about 290 mm) ----------
+// x runs heel (0) to toe (1), y is up, +z is the lateral (outer) side of a right shoe.
+function curve(pts){return u=>{const n=pts.length;if(u<=pts[0][0])return pts[0][1];if(u>=pts[n-1][0])return pts[n-1][1];
+ let i=0;while(u>pts[i+1][0])i++;const [x0,y0]=pts[i],[x1,y1]=pts[i+1],t=(u-x0)/(x1-x0),d=x1-x0;
+ const m0=i>0?(y1-pts[i-1][1])/(x1-pts[i-1][0])*d:y1-y0,m1=i<n-2?(pts[i+2][1]-y0)/(pts[i+2][0]-x0)*d:y1-y0,t2=t*t,t3=t2*t;
+ return (2*t3-3*t2+1)*y0+(t3-2*t2+t)*m0+(-2*t3+3*t2)*y1+(t3-t2)*m1;};}
+// widths measured from the top-view reference (outer sole outline): straight medial edge, curved lateral edge, gentle waist
+const WL=curve([[0,.125],[.15,.125],[.23,.125],[.31,.122],[.4,.125],[.48,.142],[.565,.162],[.65,.172],[.73,.172],[.82,.167],[.9,.152],[1,.15]]);
+const WM=curve([[0,.139],[.15,.139],[.23,.145],[.31,.15],[.4,.156],[.48,.159],[.565,.159],[.65,.159],[.73,.159],[.82,.156],[.9,.146],[1,.145]]);
+const TH=curve([[0,.104],[.25,.097],[.5,.078],[.72,.062],[.9,.055],[1,.052]]);
+const HT=curve([[0,.258],[.06,.27],[.12,.25],[.2,.212],[.27,.208],[.33,.24],[.38,.272],[.45,.268],[.55,.236],[.65,.198],[.75,.16],[.82,.128],[.9,.096],[1,.07]]);
+const rr=u=>{let k=1;if(u<.1)k*=Math.sqrt(Math.max(0,1-((.1-u)/.1)**2));if(u>.88)k*=Math.sqrt(Math.max(0,1-((u-.88)/.12)**2));return Math.max(k,1e-4);};
+const cz=u=>0;
+const yb=u=>.06*Math.pow(sstep(.68,1,u),1.5)+.014*(1-sstep(0,.12,u))**2;
+const yt=u=>yb(u)+TH(u);
+const sideW=(u,s)=>(s>0?WL(u):WM(u))*rr(u);
+// collar (foot opening) and throat (lace gap) in the upper's (u,t) map: t=0 medial bottom, .5 top centre, 1 lateral bottom
+const COL_C=.215,COL_R=.16;
+const collarHalf=u=>{const q=(u-COL_C)/COL_R;return Math.abs(q)<1?.135*Math.pow(1-q*q,.5):0;};
+const THROAT=[.36,.765];
+const throatHalf=u=>u<THROAT[0]||u>THROAT[1]?0:.055*(1-sstep(.71,THROAT[1],u));
+const openHalf=u=>Math.max(collarHalf(u),throatHalf(u));
+function upperP(u,t,o=new THREE.Vector3()){
+ const th=Math.PI*(1-t),c=Math.cos(th),s=Math.max(0,Math.sin(th)),sd=c>=0?1:-1;
+ let w=(sd>0?WL(u):WM(u))*.99*(1+.05*Math.sin(Math.PI*clamp(u/.22,0,1))*Math.pow(s,.8)),h=HT(u),nose=0;
+ if(u<.1)w*=Math.sqrt(Math.max(0,1-((.1-u)/.1)**2));
+ // toe: each section shrinks along a quarter circle toward a rounded nose a little above the sole
+ if(u>.8){const a=(u-.8)/.2,k=Math.pow(Math.max(0,1-a**2.6),1/2.6);w*=k;h*=k;nose=.032*(1-k);}
+ const x=u+.075*Math.pow(s,1.5)*(1-sstep(0,.28,u));
+ return o.set(x,yt(u)-.003+(h+nose)*Math.pow(s,.52),cz(u)+sd*w*Math.pow(Math.abs(c),.68));}
+function upperH(u){let h=HT(u),nose=0;if(u>.8){const a=(u-.8)/.2,k=Math.pow(Math.max(0,1-a**2.6),1/2.6);h*=k;nose=.032*(1-k);}return h+nose;}
+// d (distance from the top centre line in the uv map) at which the upper is 'wh' above the footbed
+const dAt=(u,wh)=>.5-Math.asin(Math.min(1,Math.pow(Math.max(0,wh)/Math.max(upperH(u),1e-4),1/.52)))/Math.PI;
+// midsole side wall rising onto the upper: high at the heel cup and the arch, low along the forefoot, toe guard at the tip
+const WRAP=curve([[0,.02],[.1,.022],[.2,.024],[.32,.016],[.44,.024],[.56,.019],[.67,.02],[.79,.013],[.9,.012],[1,.012]]);
+const wrapH=(u,s)=>WRAP(u)*(s<0?1.12:1);
+const _a=V(0,0,0),_b=V(0,0,0),_c=V(0,0,0),_d=V(0,0,0);
+function upperN(u,t,o=new THREE.Vector3()){const e=.002;
+ upperP(clamp(u+e,0,1),t,_a);upperP(clamp(u-e,0,1),t,_b);_a.sub(_b);upperP(u,clamp(t+e,0,1),_c);upperP(u,clamp(t-e,0,1),_d);_c.sub(_d);
+ o.crossVectors(_c,_a).normalize();upperP(u,t,_b);const out=_b.sub(V(u,yt(u)+.06,cz(u)));if(o.dot(out)<0)o.negate();return o;}
+
+// ---------- Painter: one drawing in uv space feeds colour, roughness and bump canvases ----------
+const GW=2048,GH=1024;
+class Painter{
+ constructor(w,h,rect=[0,1,0,1],gw=GW,gh=GH){this.w=w;this.h=h;this.gw=gw;this.gh=gh;this.layers={};
+  for(const k of ['c','r','b']){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+   const sx=w/((rect[1]-rect[0])*gw),sy=h/((rect[3]-rect[2])*gh);x.setTransform(sx,0,0,sy,-rect[0]*gw*sx,-rect[2]*gh*sy);this.layers[k]=x;}
+  this.layers.c.clearRect(-1e4,-1e4,3e4,3e4);this.base(null,.6,.5);}
+ g(v){const n=Math.round(clamp(v,0,1)*255);return `rgb(${n},${n},${n})`;}
+ base(c,r,b){const L=this.layers;if(c){L.c.fillStyle=c;L.c.fillRect(-1e4,-1e4,3e4,3e4);}L.r.fillStyle=this.g(r);L.r.fillRect(-1e4,-1e4,3e4,3e4);L.b.fillStyle=this.g(b);L.b.fillRect(-1e4,-1e4,3e4,3e4);}
+ // fill a path on chosen layers; values: c colour/gradient-fn, r roughness, b bump height
+ fill(path,{c,r,b,alpha=1}={}){for(const [k,v] of [['c',c],['r',r],['b',b]]){if(v===undefined||v===null)continue;const x=this.layers[k];x.save();x.globalAlpha=alpha;
+  x.fillStyle=k==='c'?(typeof v==='function'?v(x):v):this.g(v);x.beginPath();path(x);x.fill();x.restore();}}
+ stroke(path,{c,r,b,w=4,dash=null,cap='round',alpha=1,bw}={}){for(const [k,v] of [['c',c],['r',r],['b',b]]){if(v===undefined||v===null)continue;const x=this.layers[k];x.save();x.globalAlpha=alpha;
+  x.strokeStyle=k==='c'?(typeof v==='function'?v(x):v):this.g(v);x.lineWidth=k==='b'&&bw?bw:w;x.lineCap=cap;x.lineJoin='round';if(dash)x.setLineDash(dash);x.beginPath();path(x);x.stroke();x.restore();}}
+ clip(path,fn){for(const x of Object.values(this.layers)){x.save();x.beginPath();path(x);x.clip();}fn();for(const x of Object.values(this.layers))x.restore();}
+ // stitch line: thread colour on top, small groove around it
+ stitch(path,col,{w=2.4,dash=[7,5]}={}){this.stroke(path,{b:.34,w:w+2.5});this.stroke(path,{c:col,b:.6,r:.7,w,dash,cap:'butt'});}
+ text(str,x,y,{font='700 40px system-ui',c,b,r,rot=0,flip=false,align='center',sx=1,sy=1,spacing=0}={}){for(const [k,v] of [['c',c],['r',r],['b',b]]){if(v===undefined||v===null)continue;const L=this.layers[k];L.save();
+  L.translate(x,y);L.rotate(rot+(flip?Math.PI:0));L.scale(sx,sy);L.font=font;L.textAlign=align;L.textBaseline='middle';if(spacing)L.letterSpacing=spacing+'px';L.fillStyle=k==='c'?v:this.g(v);L.fillText(str,0,0);L.restore();}}
+ tex(){const mk=(cv,srgb)=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANISO;t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;return t;};
+  return {map:mk(this.layers.c.canvas,true),roughnessMap:mk(this.layers.r.canvas,false),bumpMap:mk(this.layers.b.canvas,false)};}
+}
+// side-aware coordinates: d = distance from the top centre line (0) toward the sole (.5); side +1 lateral, -1 medial
+const X=u=>u*GW,Y=(d,s)=>(.5+s*d)*GH;
+function poly(pts,s,smooth=true){return x=>{const P=pts.map(([u,d])=>[X(u),Y(d,s)]);x.moveTo(...P[0]);
+ if(!smooth||P.length<3){for(const p of P.slice(1))x.lineTo(...p);return;}
+ for(let i=1;i<P.length-1;i++){const m=[(P[i][0]+P[i+1][0])/2,(P[i][1]+P[i+1][1])/2];x.quadraticCurveTo(P[i][0],P[i][1],...m);}x.lineTo(...P[P.length-1]);};}
+const both=fn=>{fn(1);fn(-1);};
+// narrow leaf/feather blade from base (u0,d0) to tip (u1,d1)
+function leaf([u0,d0],[u1,d1],w,s,bend=.25){return x=>{const ax=X(u0),ay=Y(d0,s),bx=X(u1),by=Y(d1,s),dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy),nx=-dy/l*w,ny=dx/l*w,mx=(ax+bx)/2-ny*bend*0+nx*bend,my=(ay+by)/2+ny*bend;
+ x.moveTo(ax,ay);x.quadraticCurveTo(mx+nx,my+ny,bx,by);x.quadraticCurveTo(mx-nx*.6,my-ny*.6,ax,ay);x.closePath();};}
+// cheap value noise for leather grain / knit irregularity
+function speckle(p,n,{r0=1,r1=2.4,b0=.42,b1=.58,rect=[0,GW,0,GH]}={}){const x=p.layers.b;let s=1234567;const rnd=()=>((s=(s*16807)%2147483647)/2147483647);
+ for(let i=0;i<n;i++){const v=lerp(b0,b1,rnd());x.fillStyle=p.g(v);x.beginPath();x.arc(lerp(rect[0],rect[1],rnd()),lerp(rect[2],rect[3],rnd()),lerp(r0,r1,rnd()),0,7);x.fill();}}
+function meshPattern(p,path,{hole='#000',alpha=.22,cell=13,b=.3,r=.85}={}){p.clip(path,()=>{const x=p.layers;for(let j=-2;j<GH/cell*1.2+2;j++)for(let i=-2;i<GW/cell+2;i++){
+ const cx=i*cell+(j%2?cell/2:0),cy=j*cell*.88;x.c.globalAlpha=alpha;x.c.fillStyle=hole;x.c.beginPath();x.c.ellipse(cx,cy,cell*.3,cell*.24,0,0,7);x.c.fill();x.c.globalAlpha=1;
+ x.b.fillStyle=p.g(b);x.b.beginPath();x.b.ellipse(cx,cy,cell*.32,cell*.26,0,0,7);x.b.fill();x.r.fillStyle=p.g(r);x.r.beginPath();x.r.ellipse(cx,cy,cell*.36,cell*.3,0,0,7);x.r.fill();}});}
+function knitRibs(p,path,{c1,c2,step=7,b0=.38,b1=.66}={}){p.clip(path,()=>{const x=p.layers;for(let i=0;i<GW;i+=step){x.b.fillStyle=p.g(b1);x.b.fillRect(i,0,step*.55,GH);x.b.fillStyle=p.g(b0);x.b.fillRect(i+step*.55,0,step*.45,GH);
+ if(c2){x.c.fillStyle=c2;x.c.globalAlpha=.35;x.c.fillRect(i+step*.55,0,step*.45,GH);x.c.globalAlpha=1;}}});}
+// SP shuttle mark: cork + three fanned feathers (original mark of the game, not a real brand)
+function spMark(p,cx,cy,size,s,{c,b=.66,r}={}){const sc=size/100,fl=s<0;
+ const path=x=>{x.save();x.translate(cx,cy);if(fl)x.rotate(Math.PI);x.scale(sc,sc);
+  x.moveTo(-46,6);x.arc(-38,0,10,Math.PI*.5,Math.PI*1.5,false);x.lineTo(-30,-8);
+  x.lineTo(40,-34);x.quadraticCurveTo(48,-30,42,-22);x.lineTo(-18,-4);x.lineTo(46,-2);x.quadraticCurveTo(52,4,46,8);x.lineTo(-18,6);
+  x.lineTo(42,24);x.quadraticCurveTo(46,32,38,34);x.lineTo(-30,10);x.closePath();x.restore();};
+ p.fill(path,{c,b,r});}
+
+// ---------- Five designs ----------
+const DESIGNS=[
+{ko:'코트 베이직 100',model:'CB 100',tier:'LV.1 입문',tag:'합성 가죽 · 박음질',
+ concept:'처음 코트에 서는 사람을 위한 튼튼한 실내화. 참고 사진 2의 흰 합성 가죽 + 검정 포인트 + 생고무 밑창을 기본으로, 박음질과 앞코 타공이 그대로 보이는 정직한 만듦새입니다.',
+ ref:'사진 2 (흰 가죽, 검정 띠, 검 솔)',
+ spec:{upper:'합성 가죽(PU) 통갑피, 박음질 오버레이(앞코·뒤꿈치·끈 구멍 띠·뒤축 패널), 앞코 타공',sole:'평평한 EVA 미드솔(통짜), 생고무(검 솔) 헤링본 밑창',weight:'약 360 g',detail:'평끈(면), 플라스틱 끈 끝, 패딩 칼라, 직조 라벨 텅'},
+ upperMat:{rough:.55,clearcoat:.15,sheen:0},lining:'#2b2b2e',insole:'#3a3a3e',collar:'#222226',
+ lace:{c:'#f4f4f0',c2:'#d8d8d2',tip:'#e8e8e4',tipMetal:false},eyelet:{c:'#e9e9e4',metal:false,r:.0075},
+ tab:{c:'#1b1b1e',w:.034},tongue:{c:'#f2f2ee',patch:'#1b1b1e',patchText:'#f2f2ee'},
+ sole:{mid:'#f1f1ec',out:'#c79a52',outRough:.55,band:.34,tread:'herring',shank:null,wrap:false},
+ paint:(p)=>{p.base('#f3f2ee',.58,.5);speckle(p,26000,{r0:.8,r1:2,b0:.44,b1:.56});
+  both(s=>{ // toe cap with perforations
+   const toe=poly([[.78,0],[.8,.2],[.79,.42],[.77,.5],[1.02,.5],[1.02,0]],s);
+   p.fill(toe,{c:'#f6f6f2',b:.6});p.stitch(poly([[.785,0],[.805,.2],[.795,.42],[.775,.5]],s),'#cfcfc8');
+   for(let i=0;i<7;i++)for(let j=0;j<5;j++){const u=.85+i*.018+(j%2)*.009,d=.06+j*.055;if(d>.4)continue;
+    p.fill(x=>x.arc(X(u),Y(d,s),4.2,0,7),{c:'#8a8a86',b:.18,r:.9});}
+   // heel overlay
+   const heel=poly([[-.02,.1],[.06,.12],[.15,.2],[.2,.32],[.22,.5],[-.02,.5]],s);
+   p.fill(heel,{c:'#f5f5f1',b:.62});p.stitch(poly([[0,.115],[.06,.13],[.145,.21],[.19,.32],[.21,.5]],s),'#cfcfc8');
+   // eyestay strip
+   const eye=poly([[.4,.085],[.67,.06],[.68,.13],[.41,.16]],s,false);p.fill(eye,{c:'#dcdcd6',b:.6});
+   p.stitch(poly([[.405,.152],[.675,.122]],s,false),'#bdbdb6');
+   // black heel panel and one thin grey sweep line (original, not a stripe set)
+   p.fill(poly([[-.02,.16],[.05,.18],[.13,.26],[.17,.38],[.16,.5],[-.02,.5]],s),{c:'#1d1d20',b:.63,r:.5});
+   p.stitch(poly([[0,.175],[.05,.19],[.125,.265],[.16,.38],[.15,.5]],s),'#55555a',{w:1.8});
+   p.fill(poly([[.2,.44],[.34,.36],[.5,.3],[.66,.28],[.66,.31],[.5,.33],[.35,.39],[.22,.47]],s,false),{c:'#9a9a9e',b:.6,r:.5});
+   // printed wordmark low on the side
+   p.text('SHUTTLE PARK',X(.5),Y(.4,s),{font:'800 30px system-ui',c:'#1d1d20',b:.58,flip:s<0,spacing:3});
+  });
+  p.text('CB 100',X(.08),Y(.3,1),{font:'700 26px system-ui',c:'#6b6b70',flip:false});
+ }},
+{ko:'에어 스텝 300',model:'AS 300',tier:'LV.2 입문+',tag:'메시 + 합성 가죽 · TPU 힐컵',
+ concept:'가볍게 앞뒤로 움직이는 연습용. 참고 사진 6·7의 흰색 + 네이비, 분홍 포인트, 작은 금색 인쇄를 따랐습니다. 숨 쉬는 메시 창과 유광 TPU 힐컵이 붙어 입문화보다 한 단계 올라간 구성입니다.',
+ ref:'사진 6 (흰색 + 네이비), 사진 7 (분홍·금 포인트)',
+ spec:{upper:'통기 메시 창 + 합성 가죽 오버레이(박음질), 유광 TPU 힐컵',sole:'EVA 미드솔 + 네이비 라인, 반투명 아이스 블루 고무 + 앞꿈치 피벗 원',weight:'약 330 g',detail:'평끈 + 네이비 끈 끝, 분홍 힐 탭, 금색 로고 인쇄'},
+ upperMat:{rough:.5,clearcoat:.25,sheen:0},lining:'#1f2b4d',insole:'#26335a',collar:'#ff6f98',
+ lace:{c:'#f6f6f3',c2:'#dfe3ee',tip:'#1f2d55',tipMetal:false},eyelet:{c:'#1f2d55',metal:false,r:.0072},
+ tab:{c:'#ff6f98',w:.028},tongue:{c:'#f4f5f7',patch:'#1f2d55',patchText:'#ffffff'},
+ sole:{mid:'#f5f6f8',out:'#a9c8ea',outRough:.32,outTrans:.35,band:.3,stripe:'#1f2d55',tread:'pivot',pivot:'#1f2d55',shank:'#1f2d55',wrap:false},
+ patches:[{rect:[-.02,.24,0,1],d:.0032,mat:{rough:.18,clearcoat:1,color:null},draw:(p)=>{both(s=>{
+   const g=x=>{const gr=x.createLinearGradient(X(0),0,X(.24),0);gr.addColorStop(0,'#16224a');gr.addColorStop(1,'#2a3d78');return gr;};
+   p.fill(poly([[-.02,.24],[.07,.26],[.17,.34],[.215,.44],[.22,.5],[-.02,.5]],s),{c:g,b:.7,r:.15});
+   p.text('AIR STEP',X(.1),Y(.43,s),{font:'800 26px system-ui',c:'#ffffff',b:.75,flip:s<0,spacing:2});});}}],
+ paint:(p)=>{p.base('#f7f7f5',.5,.5);speckle(p,16000,{r0:.8,r1:1.8,b0:.46,b1:.54});
+  both(s=>{
+   const vamp=poly([[.5,.2],[.6,.17],[.74,.18],[.8,.3],[.76,.5],[.5,.5],[.46,.36]],s);
+   p.fill(vamp,{c:'#e9ebf0',r:.85,b:.45});meshPattern(p,vamp,{hole:'#3c4660',alpha:.28,cell:12});
+   p.stitch(poly([[.5,.2],[.6,.17],[.74,.18],[.8,.3],[.76,.5]],s),'#b9c0d0');
+   const toe=poly([[.8,0],[.83,.18],[.82,.42],[.8,.5],[1.02,.5],[1.02,0]],s);p.fill(toe,{c:'#f6f6f4',b:.6});
+   p.stitch(poly([[.805,0],[.835,.18],[.825,.42],[.805,.5]],s),'#c6cad4');
+   const eye=poly([[.39,.075],[.68,.055],[.69,.14],[.55,.17],[.4,.2]],s);p.fill(eye,{c:'#1f2d55',b:.62,r:.45});
+   p.stitch(poly([[.395,.195],[.55,.165],[.685,.135]],s),'#8d99bb');
+   // two thin navy sweep lines from the arch up to the eyestay, pink piping along the collar
+   const bump=poly([[.86,.5],[.9,.42],[.96,.38],[1.02,.37],[1.02,.5]],s);p.fill(bump,{c:'#1f2d55',b:.62,r:.45});p.stitch(poly([[.865,.5],[.905,.425],[.96,.39],[1.02,.38]],s),'#8d99bb');
+   p.stroke(poly([[.06,.33],[.14,.3],[.24,.3],[.33,.25],[.37,.17]],s),{c:'#ff6f98',b:.62,w:7});
+   spMark(p,X(.66),Y(.36,s),64,s,{c:'#c9a04a',b:.56});
+   p.text('SHUTTLE PARK',X(.29),Y(.44,s),{font:'700 20px system-ui',c:'#1f2d55',flip:s<0,spacing:2});
+  });}},
+{ko:'스톰 블랙 골드',model:'SB 500',tier:'LV.3 중급',tag:'엔지니어드 메시 · 금박',
+ concept:'경기용 첫 정식 모델. 참고 사진 5의 검정 + 금 조합을 따랐습니다. 촘촘한 엔지니어드 메시 통갑피 위에 무광 오버레이를 얹고, 금박 핀스트라이프와 금속 금색 끈 끝·힐 탭으로 고급스럽게 마감했습니다.',
+ ref:'사진 5 (검정 + 금)',
+ spec:{upper:'엔지니어드 메시 통갑피 + 무광 합성 오버레이(가는 박음질), 금박 핀스트라이프',sole:'조각된 경량 폼 미드솔(SP FOAM 금색 인쇄), 생고무(검 솔) + 피벗 원',weight:'약 310 g',detail:'금색 트레이서 검정 끈, 금속 끈 끝, 금색 힐 탭, 금속 아일릿'},
+ upperMat:{rough:.62,clearcoat:.1,sheen:.4,sheenColor:'#3a3a3a'},lining:'#141416',insole:'#1b1b1e',collar:'#121214',
+ lace:{c:'#151517',c2:'#c9a24a',tip:'#d2ab56',tipMetal:true},eyelet:{c:'#c9a24a',metal:true,r:.0068},
+ tab:{c:'#c9a24a',w:.026,metal:true},tongue:{c:'#18181b',patch:'#c9a24a',patchText:'#141416'},
+ sole:{mid:'#1a1a1d',out:'#b8833f',outRough:.5,band:.28,stripe:'#c9a24a',stripeMetal:true,tread:'pivot',pivot:'#c9a24a',shank:'#c9a24a',sculpt:true,print:'SP FOAM',printC:'#c9a24a',wrap:false},
+ patches:[{rect:[.2,.82,0,1],d:.0022,mat:{rough:.26,metal:1,color:'#d6b25e'},draw:(p)=>{both(s=>{
+   for(let k=0;k<4;k++){const o=k*.016;p.stroke(poly([[.3+o,.48],[.42+o,.32],[.56+o,.24],[.72+o,.2]],s),{c:'#d6b25e',b:.8,r:.25,w:5});}
+   spMark(p,X(.5),Y(.4,s),70,s,{c:'#d6b25e',b:.8,r:.25});});}},
+  {rect:[-.02,.12,0,1],d:.003,mat:{rough:.26,metal:1,color:'#d6b25e'},draw:(p)=>{both(s=>{p.fill(poly([[-.02,.1],[.028,.11],[.04,.5],[-.02,.5]],s,false),{c:'#d6b25e',b:.8,r:.25});});}}],
+ paint:(p)=>{p.base('#1b1b1e',.66,.5);meshPattern(p,x=>x.rect(-50,-50,GW+100,GH+100),{hole:'#000',alpha:.5,cell:9,b:.36,r:.8});
+  both(s=>{
+   const over=poly([[.18,.16],[.3,.14],[.45,.2],[.55,.34],[.6,.5],[.12,.5],[.1,.3]],s);p.fill(over,{c:'#232327',b:.64,r:.55});
+   p.stitch(poly([[.18,.165],[.3,.145],[.45,.205],[.55,.345],[.6,.5]],s),'#3b3b40',{w:1.8,dash:[5,4]});
+   const toe=poly([[.83,0],[.86,.2],[.84,.45],[.82,.5],[1.02,.5],[1.02,0]],s);p.fill(toe,{c:'#202024',b:.64,r:.5});
+   p.stitch(poly([[.835,0],[.865,.2],[.845,.45],[.825,.5]],s),'#3b3b40',{w:1.8,dash:[5,4]});
+   const eye=poly([[.39,.075],[.68,.055],[.69,.13],[.4,.16]],s,false);p.fill(eye,{c:'#232327',b:.63,r:.55});
+   p.text('SB 500',X(.66),Y(.43,s),{font:'800 22px system-ui',c:'#c9a24a',flip:s<0,spacing:3});
+  });
+  p.text('SHUTTLE PARK',X(.3),Y(.42,1),{font:'800 24px system-ui',c:'#8c8c92',spacing:4});}},
+{ko:'프리즘 윙 700',model:'PW 700',tier:'LV.4 상급',tag:'펄 TPU 융착 · 무지개빛 창',
+ concept:'대회용 상급 모델. 참고 사진 3의 펄 화이트 + 라벤더 + 금색 윙, 사진 4의 보라 무지개빛 미드솔 창과 검정 끈을 합쳤습니다. 박음질 없이 TPU를 녹여 붙인 매끈한 갑피에 금속 금색 깃털 날개 3장이 도드라지게 붙고, 미드솔 가운데에 빛에 따라 색이 바뀌는 반투명 창이 들어갑니다.',
+ ref:'사진 3 (펄 화이트·라벤더·금 윙), 사진 4 (보라 무지개빛 미드솔, 검정 끈)',
+ spec:{upper:'펄 TPU 무봉제 융착 갑피 + 라벤더 그라데이션, 금속 금색 깃털 날개 3장(돌출 성형)',sole:'라벤더 폼 미드솔 + 무지개빛 반투명 안정 창, 반투명 라벤더 고무 + 앞코 감싸기',weight:'약 295 g',detail:'검정 끈 + 금·흰 줄무늬 풀 루프, 흰 금속 아일릿, 라벤더 힐 탭'},
+ upperMat:{rough:.32,clearcoat:.8,clearcoatRough:.18,sheen:.5,sheenColor:'#d9d0ff'},lining:'#e9e6f5',insole:'#b9aee8',collar:'#f2f0f8',
+ lace:{c:'#141418',c2:'#2a2a30',tip:'#d6b25e',tipMetal:true},eyelet:{c:'#f4f2fa',metal:true,r:.0066},
+ tab:{c:'#9d8fe6',w:.026},tongue:{c:'#f3f1f8',patch:'#9d8fe6',patchText:'#ffffff',loop:true},
+ sole:{mid:'#ebe7fa',out:'#b9aef0',outRough:.3,outTrans:.35,band:.22,tread:'pivot',pivot:'#9d8fe6',shank:'#9d8fe6',sculpt:true,pod:'iris',print:'PRISM CELL',printC:'#7b6fd0',wrap:true},
+ patches:[{rect:[.24,.74,0,1],d:.0045,mat:{rough:.2,metal:1,color:'#d8b25c'},draw:(p)=>{both(s=>{
+   // three swept feather blades (original shape), raised and metallic
+   [[[.62,.47],[.42,.19],78],[[.6,.48],[.35,.27],66],[[.58,.49],[.29,.36],54]].forEach(([b0,b1,w])=>p.fill(leaf(b0,b1,w,s,.15),{c:'#d8b25c',b:.85,r:.2}));
+});}},
+  {rect:[-.02,.36,0,1],d:.0028,mat:{rough:.25,clearcoat:1,color:null,transmission:0},draw:(p)=>{both(s=>{
+   const g=x=>{const gr=x.createLinearGradient(X(0),0,X(.3),0);gr.addColorStop(0,'#8f80e0');gr.addColorStop(1,'#c9c0f4');return gr;};
+   p.fill(poly([[-.02,.22],[.06,.24],[.13,.3],[.2,.4],[.24,.5],[-.02,.5]],s),{c:g,b:.62,r:.2});
+   for(let k=0;k<3;k++)p.stroke(poly([[.0,.3+k*.05],[.1,.32+k*.05],[.22,.42+k*.03]],s),{c:'#ffffff',alpha:.55,b:.7,w:3});});}}],
+ paint:(p)=>{p.base('#f6f5fa',.34,.5);
+  both(s=>{
+   const g=x=>{const gr=x.createLinearGradient(0,Y(.2,s),0,Y(.5,s));gr.addColorStop(0,'rgba(190,180,245,0)');gr.addColorStop(1,'rgba(170,158,238,.75)');return gr;};
+   for(let k=0;k<14;k++){const u0=.2+k*.014;p.fill(poly([[u0,.3],[.6,.26],[.85,.3],[1.02,.36],[1.02,.5],[u0,.5]],s,false),{c:g,alpha:.1});}
+   // fused edges: thin raised outline, no stitches
+   p.stroke(poly([[.4,.075],[.68,.055]],s,false),{b:.66,c:'#e4e0f2',w:3});
+   p.fill(poly([[.39,.075],[.68,.055],[.69,.12],[.4,.15]],s,false),{c:'#ffffff',b:.6,r:.25});
+   for(let k=0;k<5;k++)p.stroke(poly([[.76+k*.01,.04],[.8+k*.012,.2],[.78+k*.01,.42]],s),{c:'#c9c1f2',b:.58,w:2,alpha:.7});
+   p.text('PRISM WING',X(.84),Y(.44,s),{font:'800 22px system-ui',c:'#7b6fd0',flip:s<0,spacing:3});
+  });
+  p.text('SHUTTLE PARK · PW 700',X(.18),Y(.12,1),{font:'700 17px system-ui',c:'#9a90c8',spacing:2});}},
+{ko:'오로라 니트 X',model:'AK-X',tier:'LV.5 플래그십',tag:'니트 양말형 · 카본 판',
+ concept:'국가대표급 플래그십. 참고 사진 1의 네이비 바탕에 보라·파랑 무지개빛 스피드 라인과 레드 오렌지 포인트를 따랐습니다. 발목은 양말처럼 신는 니트, 갑피는 3D 프린팅으로 올린 스피드 라인, 밑창 가운데로 카본 판이 보이는 최상급 구성입니다.',
+ ref:'사진 1 (네이비 + 보라 무지개빛 + 레드)',
+ spec:{upper:'니트 양말형 발목 + 3D 프린팅 스피드 라인 갑피, 무지개빛 크롬 앞코 오버레이',sole:'반발 폼 미드솔 + 무지개빛 측면, 노출 카본 판, 레드 고무 피벗 밑창 + 앞코 감싸기',weight:'약 280 g',detail:'투톤 끈(네이비·레드), 레드 안감·힐 탭, 금속 끈 끝'},
+ upperMat:{rough:.4,clearcoat:.5,clearcoatRough:.25,sheen:.6,sheenColor:'#5d6bd6',iris:.6},lining:'#ff4b2b',insole:'#ff5a36',collar:'#1a2454',knitCollar:true,
+ lace:{c:'#1a2350',c2:'#ff4b2b',tip:'#9aa6ff',tipMetal:true},eyelet:{c:'#1a2350',metal:false,r:.0062,hidden:true},
+ tab:{c:'#ff4b2b',w:.028},tongue:{c:'#1c2658',patch:'#ff4b2b',patchText:'#ffffff',knit:true},
+ sole:{mid:'#202a5e',out:'#ff4b2b',outRough:.5,band:.24,tread:'pivot',pivot:'#ffd0c4',shank:'carbon',sculpt:true,pod:'irisWall',print:'AURORA FOAM',printC:'#9aa6ff',wrap:true},
+ patches:[{rect:[.58,1.02,0,1],d:.003,mat:{rough:.22,metal:.55,color:'#8f7cf0',iris:1},draw:(p)=>{both(s=>{
+   const g=x=>{const gr=x.createLinearGradient(X(.55),0,X(1),0);gr.addColorStop(0,'rgba(120,110,240,0)');gr.addColorStop(.35,'#6f63e8');gr.addColorStop(1,'#a46bff');return gr;};
+   p.fill(poly([[.6,.5],[.68,.42],[.8,.36],[.92,.33],[1.02,.32],[1.02,.5]],s),{c:g,b:.7,r:.15});});}}],
+ paint:(p)=>{p.base('#1b2556',.42,.5);
+  // knit sock collar region (around the opening) with ribs
+  knitRibs(p,x=>{x.ellipse(X(COL_C),Y(0,1),X(COL_R)+70,.42*GH,0,0,7);},{c2:'#0f1638',step:6});
+  both(s=>{
+   // 3D printed speed lines: raised, iridescent blue-violet
+   for(let k=0;k<16;k++){const d0=.14+k*.022,u0=.1+k*.012;
+    const g=x=>{const gr=x.createLinearGradient(X(u0),0,X(.95),0);gr.addColorStop(0,'rgba(80,110,255,0)');gr.addColorStop(.3,'#5f7bff');gr.addColorStop(.7,'#9b6bff');gr.addColorStop(1,'#d36bff');return gr;};
+    p.stroke(poly([[u0,d0+.06],[.35,d0],[.62,d0-.03],[.95,d0+.02]],s),{c:g,b:.74,r:.2,w:3.2,bw:5});}
+   p.fill(poly([[-.02,.3],[.07,.31],[.15,.4],[.19,.5],[-.02,.5]],s),{c:'#ff4b2b',b:.62,r:.35});
+   p.text('AURORA KNIT X',X(.32),Y(.45,s),{font:'800 22px system-ui',c:'#c9d0ff',flip:s<0,spacing:4});
+  });
+  spMark(p,X(.53),Y(.3,1),78,1,{c:'#ff4b2b',b:.7,r:.3});spMark(p,X(.53),Y(.3,-1),78,-1,{c:'#ff4b2b',b:.7,r:.3});}},
+];
+
+// ---------- Geometry builders ----------
+function grid(nu,nt,fn,uvFn){const pos=[],uv=[],idx=[],p=V(0,0,0);
+ for(let j=0;j<=nt;j++)for(let i=0;i<=nu;i++){const u=i/nu,t=j/nt;fn(u,t,p);pos.push(p.x,p.y,p.z);const q=uvFn?uvFn(u,t):[u,t];uv.push(q[0],1-q[1]);}
+ for(let j=0;j<nt;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+1,c=a+nu+1,d=c+1;idx.push(a,c,b,b,c,d);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;}
+// flip triangle order if normals point inward at a probe vertex
+function faceOut(g,probe,outDir){const n=g.attributes.normal,v=V(n.getX(probe),n.getY(probe),n.getZ(probe));if(v.dot(outDir)<0){const ix=g.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i+1];ix[i+1]=ix[i+2];ix[i+2]=t;}g.computeVertexNormals();}return g;}
+function physical(o){const m=new THREE.MeshPhysicalMaterial({color:o.color??'#ffffff',roughness:o.rough??.5,metalness:o.metal??0,clearcoat:o.clearcoat??0,clearcoatRoughness:o.clearcoatRough??.3,
+ sheen:o.sheen??0,sheenColor:new THREE.Color(o.sheenColor??'#ffffff'),sheenRoughness:.6,iridescence:o.iris??0,iridescenceIOR:1.7,iridescenceThicknessMinimum:180,iridescenceThicknessMaximum:620,side:o.side??THREE.FrontSide});
+ for(const k of ['map','roughnessMap','bumpMap','alphaMap'])if(o[k])m[k]=o[k];if(o.bumpScale)m.bumpScale=o.bumpScale;if(o.alphaTest)m.alphaTest=o.alphaTest;
+ if(o.transmission){m.transmission=o.transmission;m.thickness=o.thickness??.02;m.ior=1.45;}return m;}
+
+// perimeter of the sole (lateral heel→toe, then medial toe→heel) with outward 2D normals and arc length
+const PER=(()=>{const N=160,us=[];for(let i=0;i<=N;i++)us.push((1-Math.cos(Math.PI*i/N))/2);
+ const pts=[];for(const u of us)pts.push({u,s:1});for(const u of us.slice(1,-1).reverse())pts.push({u,s:-1});
+ for(const p of pts){p.x=p.u;p.z=cz(p.u)+p.s*sideW(p.u,p.s);}
+ const n=pts.length;let L=0;for(let i=0;i<n;i++){const a=pts[i],b=pts[(i+1)%n];a.len=L;L+=Math.hypot(b.x-a.x,b.z-a.z);}
+ for(let i=0;i<n;i++){const a=pts[(i-1+n)%n],b=pts[(i+1)%n];let tx=b.x-a.x,tz=b.z-a.z;const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;pts[i].nx=tz;pts[i].nz=-tx;
+  const m={x:pts[i].x-.5,z:pts[i].z-cz(pts[i].u)};if(pts[i].nx*m.x+pts[i].nz*m.z<0){pts[i].nx*=-1;pts[i].nz*=-1;}pts[i].sv=pts[i].len/L;}
+ return {pts,L};})();
+const sOf=(u,s)=>{const P=PER.pts;let best=0,bd=9;for(let i=0;i<P.length;i++){if(P[i].s!==s&&!(P[i].u<.001||P[i].u>.999))continue;const d=Math.abs(P[i].u-u);if(d<bd){bd=d;best=i;}}return P[best].sv;};
+
+function buildSole(D,root0){const root=new THREE.Group();root.userData.part='sole';root0.add(root);
+ const S=D.sole,P=PER.pts,n=P.length,NH=14;
+ // sidewall canvas: x = perimeter position, y = height (top row = midsole top)
+ const WW=4096,WH=320,wp=new Painter(WW,WH,[0,1,0,1],WW,WH);wp.base(S.mid,.6,.5);
+ const SX=s=>s*WW,HY=h=>(1-h)*WH;
+ if(S.sculpt){for(let k=0;k<26;k++){const s0=k/26;wp.stroke(x=>{x.moveTo(SX(s0),HY(.95));x.quadraticCurveTo(SX(s0+.012),HY(.6),SX(s0+.03),HY(.3));},{b:.38,w:6,bw:8});
+  wp.stroke(x=>{x.moveTo(SX(s0)+5,HY(.95));x.quadraticCurveTo(SX(s0+.012)+5,HY(.6),SX(s0+.03)+5,HY(.3));},{b:.6,w:3});}}
+ if(S.stripe)wp.fill(x=>x.rect(0,HY(.5),WW,WH*.05),{c:S.stripe,b:.56,r:S.stripeMetal?.25:.4});
+ // shank windows (mid-arch) and prints
+ for(const s of [1,-1]){const a=sOf(.36,s),b=sOf(.52,s),lo=Math.min(a,b),hi=Math.max(a,b);
+  if(S.shank==='carbon'&&s<0){wp.fill(x=>x.roundRect(SX(lo),HY(.8),SX(hi-lo),WH*.35,14),{c:'#1a1a1c',b:.6,r:.25});
+   for(let k=SX(lo);k<SX(hi);k+=10)for(let j=HY(.8);j<HY(.45);j+=10)wp.fill(x=>x.rect(k,j,5,10),{c:((k+j)/10)%2?'#2c2c30':'#121214'});}
+  if(S.print){const c=(sOf(.64,s)+sOf(.74,s))/2;wp.text(S.print,SX(c),HY(.62),{font:'800 44px system-ui',c:S.printC,b:.6,spacing:4});}}
+ const wt=wp.tex();for(const t of Object.values(wt)){t.wrapS=THREE.RepeatWrapping;}
+ // outsole rubber height on the wall: thin layer, rising into a toe guard (more on the medial side) and a little at the heel
+ const OUT=(u,sd)=>Math.min(.019+.04*sstep(.84,.985,u)*(sd<0?1:.8)+.008*(1-sstep(0,.1,u)),yt(u)-yb(u)-.006);
+ const wall=(lo,hi,bulgeF,vF,mat)=>{const pos=[],uv=[],idx=[];
+  for(let j=0;j<=NH;j++){const f=j/NH;for(let i=0;i<=n;i++){const p=P[i%n],y0=yb(p.u)+lo(p),y1=yb(p.u)+hi(p),y=lerp(y0,y1,f),bl=bulgeF(f);
+   pos.push(p.x+p.nx*bl,y,p.z+p.nz*bl);uv.push(i===n?1:p.sv,vF(p,y));}}
+  for(let j=0;j<NH;j++)for(let i=0;i<n;i++){const a=j*(n+1)+i,b=a+1,c=a+n+1,d=c+1;idx.push(a,b,c,b,d,c);}
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+  g=faceOut(g,Math.round(n*.25)+(n+1)*7,V(0,0,1));root.add(mesh(g,mat));};
+ // midsole wall from the rubber line up to the footbed, bulging outward
+ wall(p=>OUT(p.u,p.s),p=>yt(p.u)-yb(p.u),f=>.01*Math.pow(Math.sin(Math.PI*f),.7)+.0015*(1-f),(p,y)=>(y-yb(p.u))/(yt(p.u)-yb(p.u)),physical({...wt,bumpScale:2.2,rough:.6,clearcoat:.1}));
+ // rubber outsole wall: its own material, stands a little proud of the midsole with a rounded lower edge
+ const op=new Painter(WW,64,[0,1,0,1],WW,64);op.base(S.out,S.outRough,.5);
+ for(let i=0;i<WW;i+=12){op.fill(x=>x.rect(i,6,5,40),{b:.34,c:'rgba(0,0,0,.1)'});}op.fill(x=>x.rect(0,0,WW,5),{b:.7,c:'rgba(255,255,255,.12)'});
+ const ot=op.tex();for(const t of Object.values(ot))t.wrapS=THREE.RepeatWrapping;
+ const rub={...ot,bumpScale:2,rough:S.outRough,clearcoat:S.outTrans?.6:.05,clearcoatRough:.35};if(S.outTrans){rub.transmission=S.outTrans;rub.thickness=.02;}
+ wall(p=>0,p=>OUT(p.u,p.s),f=>.0045-.007*Math.pow(1-f,4),(p,y)=>(y-yb(p.u))/Math.max(OUT(p.u,p.s),1e-3),physical(rub));
+ // iridescent stability window set into the midsole (LV.4) / iridescent side (LV.5)
+ if(S.pod){for(const s of [1,-1]){const u0=S.pod==='iris'?.3:.12,u1=S.pod==='iris'?.6:.84,h0=S.pod==='iris'?.42:.4,h1=S.pod==='iris'?.95:.82;
+  const pg=grid(60,8,(u,t,o)=>{const uu=lerp(u0,u1,u),h=lerp(h0,h1,t),x=uu,z=cz(uu)+s*sideW(uu,s),pi=V(0,0,0);
+   const k=P.reduce((bi,q,qi)=>(q.s===s||q.u<.001||q.u>.999)&&Math.abs(q.u-uu)<Math.abs(P[bi].u-uu)?qi:bi,s>0?1:n-1),q=P[k];
+   const bulge=.01*Math.pow(Math.sin(Math.PI*h),.7)+.003;return o.set(x+q.nx*bulge,lerp(yb(uu),yt(uu),h),z+q.nz*bulge);});
+  const cv=document.createElement('canvas');cv.width=512;cv.height=64;const x=cv.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,512,64);x.fillStyle='#fff';
+  x.beginPath();if(S.pod==='iris'){x.moveTo(20,60);x.bezierCurveTo(120,0,380,0,492,60);}else{x.moveTo(0,60);x.lineTo(40,10);x.lineTo(512,4);x.lineTo(512,60);}x.closePath();x.fill();
+  const am=new THREE.CanvasTexture(cv);faceOut(pg,30+61*4,V(0,0,s));
+  root.add(mesh(pg,physical({color:S.pod==='iris'?'#8f6ff0':'#4d5fe0',rough:.12,metal:.2,iris:1,clearcoat:1,alphaMap:am,alphaTest:.5,transmission:S.pod==='iris'?.35:0,thickness:.01})));}}
+ // bottom: outsole with tread
+ const tp=new Painter(2048,1024,[0,1,0,1],2048,1024);tp.base(S.out,S.outRough,.5);
+ const TX=u=>u*2048,TY=k=>(k+1)/2*1024;
+ if(S.tread==='herring'){for(let i=-40;i<200;i++){const x0=i*14;tp.stroke(x=>{x.moveTo(x0,0);x.lineTo(x0+60,512);x.lineTo(x0,1024);},{b:.3,w:4,c:'rgba(0,0,0,.18)'});}}
+ else{for(let i=-40;i<200;i++){const x0=i*16;tp.stroke(x=>{x.moveTo(x0,0);x.lineTo(x0+70,512);x.lineTo(x0,1024);},{b:.3,w:4.5,c:'rgba(0,0,0,.16)'});}
+  tp.fill(x=>x.ellipse(TX(.74),TY(-.15),150,240,0,0,7),{c:S.pivot,b:.55,r:.45,alpha:.45});
+  for(let k=0;k<5;k++)tp.stroke(x=>x.ellipse(TX(.74),TY(-.15),40+k*24,64+k*38,0,0,7),{b:.3,w:5,c:'rgba(0,0,0,.25)'});
+  tp.fill(x=>x.ellipse(TX(.12),TY(0),120,230,0,0,7),{c:S.pivot,b:.55,r:.45,alpha:.35});for(let k=0;k<3;k++)tp.stroke(x=>x.ellipse(TX(.12),TY(0),50+k*30,95+k*55,0,0,7),{b:.3,w:5,c:'rgba(0,0,0,.2)'});}
+ // arch: shank shows through
+ if(S.shank==='carbon'){tp.fill(x=>x.roundRect(TX(.33),TY(-.62),TX(.22),TY(.62)-TY(-.62),60),{c:'#151517',b:.6,r:.2});
+  for(let i=TX(.33);i<TX(.55);i+=12)for(let j=TY(-.62);j<TY(.62);j+=12)tp.fill(x=>x.rect(i,j,6,12),{c:((i+j)/12)%2?'#303036':'#0e0e10',r:.18});}
+ else{tp.fill(x=>x.roundRect(TX(.34),TY(-.55),TX(.2),TY(.55)-TY(-.55),70),{c:S.shank??S.mid,b:.58,r:S.shank?.2:.6});}
+ spMark(tp,TX(.44),TY(0),120,1,{c:'rgba(255,255,255,.85)',b:.66});
+ tp.text('SHUTTLE PARK',TX(.92),TY(0),{font:'800 44px system-ui',c:'rgba(0,0,0,.35)',rot:Math.PI/2,b:.4});
+ const bt=tp.tex();
+ const bot=grid(120,40,(u,k,o)=>{const kk=k*2-1,sd=kk>=0?1:-1;return o.set(u,yb(u),cz(u)+kk*(sideW(u,sd)-.0025));},(u,k)=>[u,k]);
+ faceOut(bot,20*121+60,V(0,-1,0));const rb={...bt,bumpScale:2.5,rough:S.outRough};if(S.outTrans){rb.transmission=S.outTrans*.6;rb.thickness=.02;}root.add(mesh(bot,physical(rb)));
+ // top lip of the midsole (visible as a thin ledge around the upper)
+ const top=grid(120,30,(u,k,o)=>{const kk=k*2-1,sd=kk>=0?1:-1;return o.set(u,yt(u)-.003,cz(u)+kk*sideW(u,sd)*.995);});
+ faceOut(top,15*121+60,V(0,1,0));root.add(mesh(top,physical({color:S.mid,rough:.6})));
+}
+function mesh(g,m){const o=new THREE.Mesh(g,m);o.castShadow=true;o.receiveShadow=true;return o;}
+
+function cutOpenings(ctx,{alphaOnly=false}={}){ctx.save();ctx.globalCompositeOperation='destination-out';ctx.fillStyle='#000';ctx.beginPath();
+ const N=200;const pts=[];for(let i=0;i<=N;i++){const u=.04+(.69-.04)*i/N;pts.push([u,openHalf(u)]);}
+ ctx.moveTo(X(pts[0][0]),Y(-pts[0][1],1));for(const [u,h] of pts)ctx.lineTo(X(u),(.5-h)*GH);for(const [u,h] of pts.slice().reverse())ctx.lineTo(X(u),(.5+h)*GH);ctx.closePath();ctx.fill();ctx.restore();}
+
+function buildUpper(D,root){
+ const p=new Painter(GW,GH);D.paint(p);
+ // collar lining band just inside the opening edge, tongue-side shading
+ const col=p.layers.c;cutOpenings(col);
+ const t=p.tex();
+ const g=faceOut(grid(240,150,(u,tt,o)=>upperP(u,tt,o)),75*241+120,V(0,1,0));
+ const M=D.upperMat;
+ root.add(mesh(g,physical({...t,bumpScale:2.6,rough:M.rough,clearcoat:M.clearcoat,clearcoatRough:M.clearcoatRough??.3,sheen:M.sheen,sheenColor:M.sheenColor,iris:M.iris??0,alphaTest:.5})));
+ // lining: same surface seen from inside
+ const mc=document.createElement('canvas');mc.width=1024;mc.height=512;const mx=mc.getContext('2d');mx.fillStyle='#fff';mx.fillRect(0,0,1024,512);mx.scale(.5,.5);cutOpenings(mx);
+ const am=new THREE.CanvasTexture(mc);
+ root.add(mesh(g,physical({color:D.lining,rough:.85,side:THREE.BackSide,alphaMap:am,alphaTest:.5})));
+ // raised overlays (TPU heel cup, metallic wing, pinstripes...)
+ for(const P of D.patches??[]){const [u0,u1,t0,t1]=P.rect,w=Math.round(clamp((u1-u0)*GW,64,2048)),h=Math.round(clamp((t1-t0)*GH,64,1024));
+  const pp=new Painter(w,h,P.rect);pp.layers.c.clearRect(-1e4,-1e4,3e4,3e4);P.draw(pp);const pt=pp.tex();const nn=V(0,0,0);
+  const pg=grid(Math.round(w/8),Math.round(h/8),(u,tt,o)=>{const uu=clamp(lerp(u0,u1,u),0,1),ti=clamp(lerp(t0,t1,tt),0,1);upperP(uu,ti,o);upperN(Math.max(uu,.012),ti,nn);if(uu<.012){const n2=upperN(.012,ti);nn.copy(n2).setZ(n2.z*uu/.012).normalize();}return o.addScaledVector(nn,P.d);},(u,tt)=>[u,tt]);
+  faceOut(pg,Math.round(h/16)*(Math.round(w/8)+1)+Math.round(w/16),upperN((u0+u1)/2,(t0+t1)/2));
+  const m=P.mat;root.add(mesh(pg,physical({...pt,color:m.color?'#ffffff':'#ffffff',rough:m.rough,metal:m.metal??0,clearcoat:m.clearcoat??0,iris:m.iris??0,alphaTest:.5,bumpScale:2})));}
+ // midsole wrap rising onto the upper (heel cup, arch wing, toe guard)
+ const root0=root;{const root=new THREE.Group();root.userData.part='sole';root0.add(root);
+ for(const sd of [1,-1]){const rect=sd>0?[0,1,.84,1]:[0,1,0,.16];const S=D.sole;
+  const pp=new Painter(2048,384,rect);pp.layers.c.clearRect(-1e4,-1e4,3e4,3e4);
+  const edge=[];for(let i=0;i<=200;i++){const u=i/200;edge.push([u,dAt(u,wrapH(u,sd))]);}
+  const band=x=>{x.moveTo(X(-.01),Y(.51,sd));for(const [u,d] of edge)x.lineTo(X(u),Y(d,sd));x.lineTo(X(1.01),Y(.51,sd));x.closePath();};
+  pp.fill(band,{c:S.mid,b:.6,r:.58});
+  // sculpted foam line under the top edge and a fine edge groove
+  pp.stroke(x=>{edge.forEach(([u,d],i)=>{const dd=d+(.5-d)*.45;i?x.lineTo(X(u),Y(dd,sd)):x.moveTo(X(u),Y(dd,sd));});},{b:.4,w:3,c:'rgba(0,0,0,.06)'});
+  pp.stroke(x=>{edge.forEach(([u,d],i)=>{i?x.lineTo(X(u),Y(d,sd)):x.moveTo(X(u),Y(d,sd));});},{b:.42,w:2});
+  if(S.stripe)pp.stroke(x=>{edge.forEach(([u,d],i)=>{const dd=d+(.5-d)*.7;i?x.lineTo(X(u),Y(dd,sd)):x.moveTo(X(u),Y(dd,sd));});},{c:S.stripe,b:.58,w:4});
+  const pt=pp.tex(),nn=V(0,0,0),[u0,u1,t0,t1]=rect;
+  const pg=grid(240,48,(u,tt,o)=>{const uu=clamp(u,0,1),ti=lerp(t0,t1,tt);upperP(uu,ti,o);upperN(Math.max(uu,.012),ti,nn);if(uu<.012){const n2=upperN(.012,ti);nn.copy(n2).setZ(n2.z*uu/.012).normalize();}return o.addScaledVector(nn,.0035);},(u,tt)=>[u,tt]);
+  faceOut(pg,24*241+120,V(0,0,sd));root.add(mesh(pg,physical({...pt,rough:.58,clearcoat:.1,alphaTest:.5,bumpScale:2})));}
+ // rubber toe guard wrapping up over the toe (outsole material), more on the medial (drag) side
+ {const S=D.sole,rect=[.76,1,0,1],pp=new Painter(512,1024,rect);pp.layers.c.clearRect(-1e4,-1e4,3e4,3e4);
+  for(const sd of [1,-1]){const edge=[];for(let i=0;i<=80;i++){const u=lerp(.76,1,i/80),wh=Math.min(.064*sstep(.79,.975,u)*(sd<0?1.1:1),.72*upperH(u));edge.push([u,wh>.001?dAt(u,wh):.5]);}
+   const band=x=>{x.moveTo(X(.76),Y(.51,sd));for(const [u,d] of edge)x.lineTo(X(u),Y(d,sd));x.lineTo(X(1.01),Y(edge[edge.length-1][1],sd));x.lineTo(X(1.01),Y(.51,sd));x.closePath();};
+   pp.fill(band,{c:S.out,b:.6,r:S.outRough});
+   for(let k=0;k<6;k++)pp.stroke(x=>{edge.forEach(([u,d],i)=>{const dd=d+(.5-d)*(.2+k*.13);i?x.lineTo(X(u),Y(dd,sd)):x.moveTo(X(u),Y(dd,sd));});},{b:.36,w:2.5,c:'rgba(0,0,0,.1)'});}
+  const pt=pp.tex(),nn=V(0,0,0);
+  const pg=grid(70,120,(u,tt,o)=>{const uu=lerp(.76,1,u);upperP(uu,tt,o);upperN(Math.min(uu,.995),tt,nn);return o.addScaledVector(nn,.0055);},(u,tt)=>[u,tt]);
+  faceOut(pg,60*61+30,V(1,0,0));const rb={...pt,rough:S.outRough,clearcoat:S.outTrans?.6:.05,alphaTest:.5,bumpScale:2};if(S.outTrans){rb.transmission=S.outTrans;rb.thickness=.01;}
+  root.add(mesh(pg,physical(rb)));}
+ }
+ // insole
+ const ip=new Painter(1024,512,[0,1,0,1],1024,512);ip.base(D.insole,.85,.5);for(let i=0;i<1024;i+=10)ip.fill(x=>x.rect(i,0,4,512),{b:.44});
+ spMark(ip,190,256,150,1,{c:'rgba(255,255,255,.8)',b:.6});ip.text('SHUTTLE PARK',380,256,{font:'800 40px system-ui',c:'rgba(255,255,255,.75)',spacing:4});
+ const ins=grid(80,20,(u,k,o)=>{const uu=lerp(.03,.97,u),kk=k*2-1,sd=kk>=0?1:-1;return o.set(uu,yt(uu)+.004,cz(uu)+kk*sideW(uu,sd)*.86);});faceOut(ins,10*81+40,V(0,1,0));
+ root.add(mesh(ins,physical({...ip.tex(),rough:.9})));
+ // padded collar rim
+ const rim=[];for(let i=0;i<=80;i++){const u=lerp(.37,.06,i/80);rim.push([u,.5+collarHalf(u)]);}for(let i=1;i<=80;i++){const u=lerp(.06,.37,i/80);rim.push([u,.5-collarHalf(u)]);}
+ const rp=rim.map(([u,t])=>{const o=upperP(u,clamp(t,0,1)),n=upperN(u,clamp(t,0,1));return o.addScaledVector(n,-.009);});
+ const rc=new THREE.CatmullRomCurve3(rp);const rimM=physical({color:D.collar,rough:.8,sheen:D.knitCollar?.8:.3,sheenColor:D.knitCollar?'#5d6bd6':'#ffffff'});
+ root.add(mesh(new THREE.TubeGeometry(rc,220,D.knitCollar?.016:.024,14,false),rimM));
+ if(D.knitCollar){ // sock collar rises above the rim
+  const kc=grid(120,6,(u,tt,o)=>{const i=u*(rp.length-1),a=Math.floor(i),f=i-a,q=rp[Math.min(a,rp.length-1)].clone().lerp(rp[Math.min(a+1,rp.length-1)],f);
+   return o.copy(q).add(V((q.x-.24)*-.12*tt,.04*tt,-(q.z-cz(.24))*.1*tt));});
+  const kp=new Painter(1024,128,[0,1,0,1],1024,128);kp.base('#1a2454',.85,.5);for(let i=0;i<1024;i+=6){kp.fill(x=>x.rect(i,0,3,128),{b:.68,c:'#232e66'});}
+  root.add(mesh(kc,physical({...kp.tex(),rough:.9,sheen:1,sheenColor:'#6f7ce0',side:THREE.DoubleSide,bumpScale:2})));}
+ return g;}
+
+function buildTongue(D,root){
+ const T=D.tongue,tp=new Painter(512,512,[0,1,0,1],512,512);tp.base(T.c,D.upperMat.rough+.1,.5);
+ if(T.knit)for(let i=0;i<512;i+=5)tp.fill(x=>x.rect(i,0,2.5,512),{b:.64});
+ tp.fill(x=>x.roundRect(150,40,212,110,26),{c:T.patch,b:.66,r:.4});tp.text('SP',256,95,{font:'900 64px system-ui',c:T.patchText,b:.72});
+ // rounded top edge as alpha
+ tp.layers.c.save();tp.layers.c.globalCompositeOperation='destination-out';tp.layers.c.beginPath();tp.layers.c.moveTo(0,0);tp.layers.c.lineTo(0,60);tp.layers.c.quadraticCurveTo(0,0,90,0);tp.layers.c.closePath();
+ tp.layers.c.moveTo(512,0);tp.layers.c.lineTo(512,60);tp.layers.c.quadraticCurveTo(512,0,422,0);tp.layers.c.closePath();tp.layers.c.fill();tp.layers.c.restore();
+ const n=V(0,0,0),g=grid(60,24,(a,s,o)=>{const u=lerp(.765,.33,a),t=.5+(s*2-1)*(.115+.02*sstep(.44,.33,lerp(.765,.33,a)));upperP(clamp(u,0,1),t,o);upperN(u,t,n);
+  const lift=.07*Math.pow(sstep(.45,.33,u),1.1),back=.004*Math.pow(sstep(.45,.33,u),1.4);return o.addScaledVector(n,-.003).add(V(back,lift,0));},(a,s)=>[s,1-a]);
+ faceOut(g,12*61+50,V(0,1,0));const tt=tp.tex();root.add(mesh(g,physical({...tt,rough:.7,sheen:T.knit?.8:.2,sheenColor:'#8090ff',alphaTest:.5,bumpScale:2})));
+ const mk=document.createElement('canvas');mk.width=mk.height=512;const mq=mk.getContext('2d');mq.fillStyle='#fff';mq.fillRect(0,0,512,512);mq.fillStyle='#000';
+ mq.beginPath();mq.moveTo(0,0);mq.lineTo(0,60);mq.quadraticCurveTo(0,0,90,0);mq.closePath();mq.moveTo(512,0);mq.lineTo(512,60);mq.quadraticCurveTo(512,0,422,0);mq.closePath();mq.fill();
+ root.add(mesh(g,physical({color:D.lining,rough:.85,side:THREE.BackSide,alphaMap:new THREE.CanvasTexture(mk),alphaTest:.5})));
+ if(T.loop){ // pull loop with gold / white stripes at the top of the tongue
+  const base=upperP(.335,.5).add(V(.004,.072,0)),pts=[base.clone().add(V(.01,-.01,0)),base.clone().add(V(-.012,.012,0)),base.clone().add(V(-.03,.012,0)),base.clone().add(V(-.035,-.01,0))];
+  const lp=new Painter(256,32,[0,1,0,1],256,32);lp.base('#141418',.6,.5);for(let i=0;i<256;i+=24){lp.fill(x=>x.rect(i,4,8,24),{c:'#d6b25e'});lp.fill(x=>x.rect(i+12,4,4,24),{c:'#fff'});}
+  root.add(ribbon(pts,.024,V(0,0,1),physical({...lp.tex(),rough:.5,side:THREE.DoubleSide})));}
+}
+function ribbonN(pts,ns,w,mat,rep=1){const pos=[],uv=[],idx=[],N=pts.length-1,T=V(0,0,0),S=V(0,0,0);
+ for(let i=0;i<=N;i++){const a=pts[Math.max(0,i-1)],b=pts[Math.min(N,i+1)];T.subVectors(b,a).normalize();S.crossVectors(T,ns[i]).normalize().multiplyScalar(w/2);const p=pts[i];
+  pos.push(p.x-S.x,p.y-S.y,p.z-S.z,p.x+S.x,p.y+S.y,p.z+S.z);uv.push(0,i/N*rep,1,i/N*rep);if(i<N){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return mesh(g,mat);}
+function ribbon(pts,w,side,mat){const c=new THREE.CatmullRomCurve3(pts),N=40,pos=[],uv=[],idx=[];
+ for(let i=0;i<=N;i++){const p=c.getPoint(i/N),s=side.clone().multiplyScalar(w/2);pos.push(p.x-s.x,p.y-s.y,p.z-s.z,p.x+s.x,p.y+s.y,p.z+s.z);uv.push(i/N,0,i/N,1);if(i<N){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return mesh(g,mat);}
+
+function buildLaces(D,root){
+ const L=D.lace,E=D.eyelet,NP=8,us=[];for(let i=0;i<NP;i++)us.push(lerp(.385,.735,i/(NP-1)));
+ const tOff=u=>throatHalf(u)+.058;
+ const eye=(u,s)=>{const t=.5+s*tOff(u);return {p:upperP(u,t),n:upperN(u,t),u,t};};
+ // lace texture: braided diagonal stripes
+ const lc=document.createElement('canvas');lc.width=64;lc.height=256;const x=lc.getContext('2d');x.fillStyle=L.c;x.fillRect(0,0,64,256);
+ x.strokeStyle=L.c2;x.lineWidth=3;for(let i=-64;i<320;i+=10){x.beginPath();x.moveTo(0,i);x.lineTo(64,i+22);x.stroke();}x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,0,6,256);x.fillRect(58,0,6,256);
+ const lt=new THREE.CanvasTexture(lc);lt.colorSpace=THREE.SRGBColorSpace;lt.wrapS=lt.wrapT=THREE.RepeatWrapping;lt.repeat.set(1,60);
+ const lm=physical({map:lt,rough:.75,sheen:.4,side:THREE.DoubleSide});lt.repeat.set(1,1);
+ const nn=V(0,0,0),seg=(A,B,lift=.0075)=>{const pts=[],ns=[];for(let i=0;i<=24;i++){const f=i/24,u=lerp(A.u,B.u,f),t=lerp(A.t,B.t,f),p=upperP(u,t),n=upperN(u,t);
+  const l=(i===0||i===24)?.001:lift+.004*Math.sin(Math.PI*f);pts.push(p.addScaledVector(n,l));ns.push(n);}
+  root.add(ribbonN(pts,ns,.019,lm,8));};
+ // eyelets
+ const em=physical({color:E.c,rough:E.metal?.22:.5,metal:E.metal?1:0});
+ for(const u of us)for(const s of [1,-1]){const e=eye(u,s);if(E.hidden)continue;const tor=new THREE.Mesh(new THREE.TorusGeometry(E.r,.0022,8,20),em);tor.position.copy(e.p).addScaledVector(e.n,.0012);
+  tor.lookAt(e.p.clone().add(e.n));tor.castShadow=true;root.add(tor);
+  const hole=new THREE.Mesh(new THREE.CircleGeometry(E.r*.8,16),physical({color:'#0c0c0e',rough:1}));hole.position.copy(e.p).addScaledVector(e.n,.0006);hole.lookAt(e.p.clone().add(e.n));root.add(hole);}
+ // bottom bar then criss-cross upward
+ seg(eye(us[NP-1],-1),eye(us[NP-1],1));
+ for(let i=NP-1;i>0;i--){seg(eye(us[i],1),eye(us[i-1],-1),.009);seg(eye(us[i],-1),eye(us[i-1],1),.0068);}
+ // bow
+ const top=upperP(.385,.5).add(upperN(.385,.5).multiplyScalar(.016)),bm=lm;
+ const loop=(s)=>{const pts=[top.clone(),top.clone().add(V(-.012,.016,s*.022)),top.clone().add(V(-.036,.018,s*.046)),top.clone().add(V(-.05,.004,s*.036)),top.clone().add(V(-.02,-.002,s*.01)),top.clone()];
+  root.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),40,.0046,8,false),bm));};
+ loop(1);loop(-1);
+ const knot=new THREE.Mesh(new THREE.SphereGeometry(.0095,12,10),bm);knot.position.copy(top);knot.scale.set(1.2,.75,1.2);root.add(knot);
+ const tail=(s)=>{const a=upperP(.43,.5+s*.16),b=upperP(.47,.5+s*.24),n1=upperN(.43,.5+s*.16),n2=upperN(.47,.5+s*.24);
+  const pts=[top.clone(),top.clone().add(V(.012,-.006,s*.016)),a.addScaledVector(n1,.008),b.addScaledVector(n2,.008)];
+  const c=new THREE.CatmullRomCurve3(pts);root.add(mesh(new THREE.TubeGeometry(c,40,.0046,8,false),bm));
+  const end=c.getPoint(1),dir=c.getTangent(1);const tip=new THREE.Mesh(new THREE.CylinderGeometry(.005,.0046,.022,10),physical({color:L.tip,rough:L.tipMetal?.2:.45,metal:L.tipMetal?1:0}));
+  tip.position.copy(end).addScaledVector(dir,.01);tip.quaternion.setFromUnitVectors(V(0,1,0),dir);tip.castShadow=true;root.add(tip);};
+ tail(1);tail(-1);
+}
+function buildHeelTab(D,root){
+ const T=D.tab,off=V(-.005,0,0),pts=[upperP(0,.34).add(off),upperP(0,.42).add(off),upperP(0,.5).add(off),upperP(0,.5).add(V(-.006,.03,0)),upperP(0,.5).add(V(.012,.036,0))];
+ root.add(ribbon(pts,T.w,V(0,0,1),physical({color:T.c,rough:T.metal?.25:.6,metal:T.metal?1:0,side:THREE.DoubleSide})));}
+
+function buildShoe(D){const root=new THREE.Group(),shoe=new THREE.Group();root.add(shoe);
+ buildSole(D,shoe);buildUpper(D,shoe);buildTongue(D,shoe);buildLaces(D,shoe);buildHeelTab(D,shoe);
+ // overall heel-to-toe length factor (user 12-28: a little shorter); widths and heights stay
+ shoe.scale.x=LEN;shoe.position.set(-.5*LEN,0,0);return root;}
+function disposeTree(o){o.traverse(n=>{if(n.geometry)n.geometry.dispose();const ms=Array.isArray(n.material)?n.material:n.material?[n.material]:[];for(const m of ms){for(const k of ['map','bumpMap','roughnessMap','alphaMap'])m[k]?.dispose();m.dispose();}});}
+function triCount(o){let t=0;o.traverse(n=>{if(!n.geometry)return;const g=n.geometry;t+=(g.index?g.index.count:g.attributes.position.count)/3;});return Math.round(t);}
+
+// ---------- Studio ----------
+function studioEnv(renderer,dark){
+ const s=new THREE.Scene(),room=new THREE.Mesh(new THREE.BoxGeometry(12,8,12),new THREE.MeshBasicMaterial({color:dark?'#2a2e34':'#9a9a96',side:THREE.BackSide}));room.position.y=2;s.add(room);
+ const panel=(w,h,pos,rot,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(1,1,1).multiplyScalar(k),side:THREE.DoubleSide}));m.position.copy(pos);m.rotation.set(...rot);s.add(m);};
+ panel(5,3,V(0,5.8,0),[Math.PI/2,0,0],dark?4:3);panel(1.2,5,V(-5.8,2,1),[0,Math.PI/2,0],dark?5:4);panel(1.2,5,V(5.8,2,-1),[0,-Math.PI/2,0],dark?3:2.5);
+ panel(4,1,V(0,.6,5.8),[0,Math.PI,0],dark?1.5:2);panel(2,2,V(2.5,3,-5.8),[0,0,0],dark?2:1.5);
+ const pm=new THREE.PMREMGenerator(renderer),t=pm.fromScene(s,.035).texture;pm.dispose();return t;}
+const CY=.18,LEN=.93;
+function stageScene(renderer,dark){
+ const sc=new THREE.Scene();sc.environment=studioEnv(renderer,dark);sc.environmentIntensity=dark?.85:1;
+ const key=new THREE.DirectionalLight('#ffffff',dark?1.7:1.3);key.position.set(-.6,2.2,1.2);key.target.position.set(0,0,0);sc.add(key,key.target);
+ key.castShadow=true;Object.assign(key.shadow.camera,{left:-.8,right:.8,top:.8,bottom:-.8,near:.5,far:4.5});key.shadow.camera.updateProjectionMatrix();
+ key.shadow.mapSize.set(2048,2048);key.shadow.radius=10;key.shadow.blurSamples=20;key.shadow.bias=-.0005;
+ const rim=new THREE.DirectionalLight(dark?'#bcd3ff':'#ffffff',dark?1.4:.55);rim.position.set(1.6,1,-1.5);sc.add(rim);
+ const catcher=new THREE.Mesh(new THREE.PlaneGeometry(6,6),new THREE.ShadowMaterial({opacity:dark?.42:.2}));catcher.rotation.x=-Math.PI/2;catcher.position.y=-.0005;catcher.receiveShadow=true;sc.add(catcher);sc.userData.catcher=catcher;
+ return sc;}
+function makeRenderer(cv){const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true,preserveDrawingBuffer:!cv.isConnected});
+ r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1;r.outputColorSpace=THREE.SRGBColorSpace;r.setClearColor(0,0);
+ r.shadowMap.enabled=true;r.shadowMap.type=THREE.VSMShadowMap;ANISO=Math.min(8,r.capabilities.getMaxAnisotropy());return r;}
+const camPos=(cam,o)=>{const t=o.target,cp=Math.cos(o.pitch);cam.position.set(t.x+o.dist*Math.sin(o.yaw)*cp,t.y+o.dist*Math.sin(o.pitch),t.z+o.dist*Math.cos(o.yaw)*cp);cam.lookAt(t);};
+
+// ---------- Cards ----------
+const grid_=document.getElementById('grid'),cards=[];
+DESIGNS.forEach((D,i)=>{const b=document.createElement('button');b.className='card';b.type='button';b.setAttribute('aria-label',`${i+1}번 ${D.ko} 보기`);
+ b.innerHTML=`<canvas width="480" height="360"></canvas><div class="nm"><span class="no">${String(i+1).padStart(2,'0')}</span>${D.ko}</div><div class="chips"><span class="chip k">${D.tier}</span><span class="chip">${D.tag}</span></div>`;
+ b.addEventListener('click',()=>select(i));grid_.appendChild(b);cards.push(b);});
+async function drawThumbs(){const off=document.createElement('canvas');off.width=960;off.height=720;const r=makeRenderer(off);r.setSize(960,720,false);
+ const sc=stageScene(r,false),cam=new THREE.PerspectiveCamera(24,4/3,.05,20);camPos(cam,{target:V(.02,CY-.01,0),dist:2.05,yaw:.62,pitch:.3});
+ for(let i=0;i<DESIGNS.length;i++){const g=buildShoe(DESIGNS[i]);sc.add(g);r.render(sc,cam);const ctx=cards[i].querySelector('canvas').getContext('2d');ctx.clearRect(0,0,480,360);ctx.imageSmoothingQuality='high';ctx.drawImage(off,0,0,480,360);
+  sc.remove(g);disposeTree(g);await new Promise(res=>setTimeout(res,0));}
+ r.dispose();document.getElementById('busy').hidden=true;}
+
+// ---------- Detail view ----------
+const view=document.getElementById('view'),vr=makeRenderer(view);
+let sceneL=stageScene(vr,false),sceneD=null,cur=-1,obj=null,needs=true;
+const cam=new THREE.PerspectiveCamera(24,4/3,.01,60),orb={target:V(0,CY,0),dist:2.6,yaw:.62,pitch:.3};
+const PRESETS=[['제품 사진',[.02,CY-.02,0],2.75,.62,.3],['바깥 옆',[0,CY,0],2.5,0,.06],['안쪽 옆',[0,CY,0],2.5,Math.PI,.06],['앞코',[.1,CY-.02,0],2.1,Math.PI/2,.22],
+ ['뒤꿈치',[-.1,CY+.02,0],2.1,-Math.PI/2+.35,.28],['위',[0,CY,0],2.6,0,1.45],['밑창',[0,.04,0],2.7,0,-1.45],['끈·텅 근접',[.05,.3,0],1.1,.5,.55],['미드솔 근접',[0,.06,.12],1.2,.2,.05]];
+const presetBar=document.getElementById('presets'),presetBtns=[];
+const spin=document.getElementById('spin'),dark=document.getElementById('dark'),shadow=document.getElementById('shadow');
+PRESETS.forEach(([name],i)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.setAttribute('aria-pressed',i===0);b.onclick=()=>applyPreset(i);presetBar.appendChild(b);presetBtns.push(b);});
+function applyPreset(i){const [,t,d,y,p]=PRESETS[i];orb.target.set(...t);orb.dist=d;orb.yaw=y;orb.pitch=p;presetBtns.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));if(i>0)spin.checked=false;placeObjects();}
+function scene(){return dark.checked?(sceneD??=stageScene(vr,true)):sceneL;}
+function placeObjects(){for(const s of [sceneL,sceneD])if(s&&obj)s.remove(obj);const sc=scene();if(obj)sc.add(obj);view.classList.toggle('dark',dark.checked);needs=true;}
+function select(i){if(i===cur)return;cur=i;const D=DESIGNS[i];cards.forEach((c,j)=>c.setAttribute('aria-current',j===i));
+ for(const s of [sceneL,sceneD])if(s&&obj)s.remove(obj);if(obj)disposeTree(obj);obj=buildShoe(D);placeObjects();
+ document.getElementById('dName').textContent=`${String(i+1).padStart(2,'0')} · ${D.ko} (${D.model})`;document.getElementById('dTag').textContent=D.concept;
+ const P=D.spec;const rows=[['단계',`${D.tier} · ${D.tag}`],['갑피',P.upper],['밑창',P.sole],['디테일',P.detail],['무게(설정)',P.weight],['참고',D.ref],
+  ['게임 부담',`삼각형 약 ${triCount(obj).toLocaleString()}개. 게임 캐릭터 발에 넣을 때는 텍스처를 줄이고 끈·아일릿을 한 장의 그림으로 합쳐 가볍게 만듭니다.`]];
+ document.getElementById('dList').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');}
+dark.onchange=placeObjects;shadow.onchange=()=>needs=true;spin.onchange=()=>needs=true;
+const ptrs=new Map();let pinch0=0,dist0=0;
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);spin.checked=false;if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);dist0=orb.dist;}});
+view.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const p=ptrs.get(e.pointerId),dx=e.clientX-p[0],dy=e.clientY-p[1];ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptrs.size===1){orb.yaw-=dx*.008;orb.pitch=clamp(orb.pitch+dy*.006,-1.5,1.5);}else if(ptrs.size===2&&pinch0){const [a,b]=[...ptrs.values()];orb.dist=clamp(dist0*pinch0/Math.hypot(a[0]-b[0],a[1]-b[1]),.3,8);}needs=true;});
+for(const ev of ['pointerup','pointercancel'])view.addEventListener(ev,e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch0=0;});
+view.addEventListener('wheel',e=>{e.preventDefault();orb.dist=clamp(orb.dist*Math.exp(e.deltaY*.0012),.3,8);needs=true;},{passive:false});
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(spin.checked){orb.yaw+=dt*.35;needs=true;}
+ const w=view.clientWidth,h=view.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+ if(view.width!==Math.round(w*dpr)||view.height!==Math.round(h*dpr)){vr.setPixelRatio(dpr);vr.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();needs=true;}
+ if(needs&&w>0){camPos(cam,orb);const sc=scene();sc.userData.catcher.visible=shadow.checked&&orb.pitch>-.05;vr.render(sc,cam);needs=false;}
+ requestAnimationFrame(frame);}
+function ortho(i,view,part){const W=1300,H=view==='top'?700:700,c=document.createElement('canvas');c.width=W;c.height=H;const r=makeRenderer(c);r.setSize(W,H,false);
+ const sc=new THREE.Scene();sc.environment=studioEnv(r,false);const g=buildShoe(DESIGNS[i]);sc.add(g);
+ if(part){const keep=new Set();g.traverse(n=>{if(n.userData.part===part)n.traverse(m=>keep.add(m));});g.traverse(n=>{if(n.isMesh&&!keep.has(n))n.visible=false;});
+  g.traverse(n=>{if(n.isMesh&&n.visible){const m=n.material;n.material=new THREE.MeshBasicMaterial({color:'#000',alphaMap:m.alphaMap??null,map:m.map??null,alphaTest:m.alphaTest||0,side:m.side});n.material.color.set('#000');}});}
+ const k=1000,cam=view==='top'?new THREE.OrthographicCamera(-W/2/k,W/2/k,H/2/k,-H/2/k,.01,10):new THREE.OrthographicCamera(-W/2/k,W/2/k,H/2/k,-H/2/k,.01,10);
+ if(view==='top'){cam.position.set(0,3,0);cam.up.set(0,0,-1);cam.lookAt(0,0,0);}else{cam.position.set(0,.2,3);cam.lookAt(0,.2,0);}
+ r.render(sc,cam);const url=c.toDataURL('image/png');disposeTree(g);r.dispose();return url;}
+window.shoeLab={select,applyPreset,ortho,ready:()=>document.getElementById('busy').hidden};
+select(0);requestAnimationFrame(frame);drawThumbs();
+</script>
+</body>
+</html>

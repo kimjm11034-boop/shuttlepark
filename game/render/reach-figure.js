@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import {LR,ANKLE,HIPX,ARM,TS,torsoW,V,D2R,smooth} from './reach-swings.js';
 import {applyCylUV,getJerseyTextures} from './uniforms-real.js';
+import {createRealShoePair} from './shoe-real.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 
 const std=(hex,rough,double)=>new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:0,side:double?THREE.DoubleSide:THREE.FrontSide});
@@ -89,6 +90,18 @@ export function paintReach(f,colors={}){
   if(colors.jersey)tj.color.set(colors.jersey);
   if(colors.trim)tt.color.set(colors.trim);
  }
+}
+// Real shoes (user 12-28, game/render/shoe-real.js): the shop shoe's 3D model on both feet; the round toy shoe stays as
+// the feet's pose handle but is no longer drawn. Each figure owns its shoe materials so the see-through fade stays per player.
+export function wearReachShoes(f,shoeId){
+ if(f.shoeId===shoeId)return;
+ if(f.shoes){for(const g of [f.shoes.right,f.shoes.left])g.removeFromParent();f.shoes.dispose();f.fadeMats=f.fadeMats.filter(m=>!f.shoes.materials.includes(m));}
+ const p=LR.shoe,s=createRealShoePair(shoeId,{length:.4*p,width:.17*p,height:.155*p,lite:true});
+ f.feet[1].add(s.right);f.feet[0].add(s.left);
+ for(const m of s.materials){m.userData.alpha=m.opacity;m.opacity=m.userData.alpha*f.fade;m.transparent=f.fade<1;m.depthWrite=f.fade>=1;}
+ f.fadeMats.push(...s.materials);f.mats.shoe.visible=f.mats.shoeAccent.visible=false;
+ f.meshes=[];f.root.traverse(o=>{if(o.isMesh)f.meshes.push(o);});
+ f.shoes=s;f.shoeId=shoeId;
 }
 // P: a pose from reach-swings.js poseAt() (figure units, the root's own frame). look: world point the head turns to.
 export function poseReachFigure(f,P,look){

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {addRealAccessory} from './accessories-real.js';
 import {applyCylUV, getJerseyTextures} from './uniforms-real.js';
+import {createRealShoePair} from './shoe-real.js';
 
 export const PELVIS = .6;
 const up = new THREE.Vector3(0, 1, 0);
@@ -83,6 +84,18 @@ export function dressHead(head, ids = []) {
   const g = new THREE.Group(); g.name = 'costume'; head.add(g);
   for (const id of ids) addRealAccessory(g, id);
   return g;
+}
+// Real 3D shoes (user 12-28, game/render/shoe-real.js) on the club player's feet; the toy shoe meshes stay as the
+// feet's pose handles but are hidden.
+export function wearShoes(fig, shoeId, {shadow = true} = {}) {
+  if (fig.shoeId === shoeId) return;
+  if (fig.shoes) { for (const g of [fig.shoes.right, fig.shoes.left]) g.removeFromParent(); fig.shoes.dispose(); }
+  const s = createRealShoePair(shoeId, {length: .36, width: .17, height: .145});
+  fig.feet.forEach((foot, i) => {
+    foot.traverse(c => { if (c.isMesh) c.visible = false; });
+    const g = i ? s.right : s.left; g.traverse(o => { if (o.isMesh) o.castShadow = shadow; }); foot.add(g);
+  });
+  fig.shoes = s; fig.shoeId = shoeId;
 }
 // Equipment colours and optional pro-tour jersey pattern on a figure (uniform and shoes).
 export function paintFigure(root, {jersey, trim, shorts, shoe, shoeAccent, pattern = null} = {}) {

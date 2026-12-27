@@ -292,6 +292,7 @@ button.dash-card:hover{transform:translateY(-3px);border-color:rgba(255,207,115,
 .item.previewing::after{content:"미리보기";position:absolute;right:8px;top:8px;padding:2px 7px;border-radius:99px;background:#d89b28;color:#fff;font-size:10px;font-weight:800}
 .item .pic{height:92px;border-radius:10px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff,#ead9b4)}
 .item .pic svg{height:84px;width:auto;filter:drop-shadow(0 4px 4px rgba(0,0,0,.2))}
+.item .pic.shoe-pic img{height:86px;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.18))}
 .item strong{font-size:14px}.item small{font-size:11px;color:#7a6446}
 .item .stats{display:grid;gap:3px}
 .item .stat{display:grid;grid-template-columns:42px 1fr;align-items:center;gap:5px;font-size:10px;color:#6b5638}
@@ -1331,6 +1332,7 @@ html[data-device=touch] .mobile-arrival{position:fixed;inset:0;z-index:150;displ
   html[data-device=touch] .shop-panel .item:hover{transform:none}
   html[data-device=touch] .shop-panel .item .pic{flex:none;height:76px;overflow:hidden}
   html[data-device=touch] .shop-panel .item .pic svg{width:min(100%,85px);height:68px;transform:none}
+  html[data-device=touch] .shop-panel .item .pic.shoe-pic img{width:min(100%,104px);height:auto;max-height:70px}
   html[data-device=touch] .shop-panel .buy-bar{flex:none;margin:0 8px 8px;padding:7px 8px}
 }
 

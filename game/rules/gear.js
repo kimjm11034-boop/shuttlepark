@@ -55,6 +55,12 @@ export const SHOES = [
   shoe('cushion', '에어 쿠션', '안정 + 전진', [72, 70, 44], '#e8e3d9', '#2fb67c', 1300),
   shoe('sprint', '스프린트 X', '전진 특화', [34, 96, 60], '#ff5a1f', '#1c1c1c', 1400),
   shoe('allcourt', '올코트', '균형 강화', [66, 66, 66], '#111827', '#7dd3fc', 1600),
+  // Real-shoe tier line (user 12-28, docs/racket-head/shoe-real-5.html): LV.1 to LV.5 quality, drawn by game/render/shoe-real.js.
+  shoe('cb100', '코트 베이직 100', '입문 균형', [58, 54, 54], '#f3f2ee', '#1d1d20', 800),
+  shoe('as300', '에어 스텝 300', '전진형 · 가볍게', [50, 82, 62], '#f7f7f5', '#1f2d55', 1500),
+  shoe('sb500', '스톰 블랙 골드', '안정형 · 경기용', [86, 60, 64], '#1b1b1e', '#d2ab56', 2000),
+  shoe('pw700', '프리즘 윙 700', '좌우형 · 대회용', [66, 64, 90], '#f6f5fa', '#9d8fe6', 2600),
+  shoe('akx', '오로라 니트 X', '플래그십 올라운드', [80, 80, 80], '#1b2556', '#ff4b2b', 3200),
 ];
 
 export const UNIFORM_PRICE = 400;

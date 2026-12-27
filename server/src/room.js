@@ -303,7 +303,7 @@ export class Room {
         const grip = wantGrip && ownsItem(owned, 'grip:' + wantGrip, master) ? wantGrip : null;
         const stringColor = wantStrCol && ownsItem(owned, 'stringColor:' + wantStrCol, master) ? wantStrCol : null;
         const dash = DASH_EFFECTS.some(fx => fx.id === m.dash) && ownsItem(owned, 'dash:' + m.dash, master) ? m.dash : 'none';
-        p.visualGear = {dash, account: p.account || null, name: p.name, racket: kit.racket || 'starter', grip, stringColor, stencil: cleanStencil};
+        p.visualGear = {dash, account: p.account || null, name: p.name, racket: kit.racket || 'starter', shoes: kit.shoes || 'basic', grip, stringColor, stencil: cleanStencil};
         this.broadcast({t: 'gears', gears: this.visualGears()});
       });
       return; }

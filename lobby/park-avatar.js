@@ -1,7 +1,7 @@
 // 상점 왼쪽의 내 캐릭터 3D 미리보기 (12-04 실험실). 게임과 같은 장난감 선수(figure.js)와 라켓 모델(racket-model.js)을 쓰고,
 // 장비를 바꾸면 게임과 같은 함수(paintFigure·dressHead)로 바로 칠한다. 드래그로 돌리고, 손을 떼면 천천히 돈다.
 import * as THREE from 'three';
-import {createFigure, poseLimbs, paintFigure, dressHead, PELVIS} from '/game/render/figure.js';
+import {createFigure, poseLimbs, paintFigure, dressHead, wearShoes, PELVIS} from '/game/render/figure.js';
 import {MATCH_RACKET_SCALE} from '/game/render/racket-model.js';
 import {createRealRacketModel} from '/game/render/racket-real.js';
 import {racketById, shoeById, uniformById, smashEffectById} from '/game/rules/gear.js';
@@ -111,6 +111,7 @@ export function createAvatar(canvas) {
     equip = {...next}; lastStencilKey = sKey;
     const u = uniformById(equip.uniform), s = shoeById(equip.shoes);
     paintFigure(fig.root, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent, pattern: u.pattern});
+    wearShoes(fig, s.id);
     dressHead(fig.head, [equip.head, equip.face].filter(Boolean));
     fig.head.getObjectByName('costume')?.traverse(o => { if (o.isMesh) o.castShadow = true; });
     if (newRacket) setRacket();
