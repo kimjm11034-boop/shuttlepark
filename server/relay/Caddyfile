@@ -13,7 +13,7 @@
 		header Upgrade websocket
 	}
 	@edge {
-		method GET
+		method GET OPTIONS
 		path /api/edge
 	}
 	handle @match {
