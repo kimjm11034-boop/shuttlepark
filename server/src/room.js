@@ -69,13 +69,51 @@ function pick(o, keys) {
   return out;
 }
 const PLAYER_KEYS = ['id', 'x', 'y', 'vx', 'vy', 'jump', 'swing', 'strikeAt', 'hand', 'shot', 'hit', 'aim', 'cutSign', 'dash'];
+const PLAYER_FAST_KEYS = ['id', 'x', 'y', 'vx', 'vy'];
+const PLAYER_SLOW_KEYS = ['jump', 'swing', 'strikeAt', 'hand', 'shot', 'hit', 'aim', 'cutSign', 'dash'];
 // 12-04: grade, mishit and the rally-pressure fields travel with the shot so every client shows the same call.
 const SHOT_KEYS = ['id', 'type', 'hand', 'power', 'speed', 'angle', 'error', 'at', 'boost', 'pushed', 'grade', 'mishit', 'kill', 'pressure', 'beaten', 'seq'];
 const BALL_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'drag', 'brake', 'early', 'dive', 'diveAt', 'dir'], PLAN_KEYS = ['x', 'y', 'z', 'at', 'standX', 'standY'];
+const BALL_FAST_KEYS = ['x', 'y', 'z', 'vx', 'vy', 'vz'];
+const BALL_SLOW_KEYS = ['drag', 'brake', 'early', 'dive', 'diveAt', 'dir'];
 // Proposal A (QA-05): slow-changing snapshot fields omitted on opt-in delta ticks unless changed.
 const SLOW_KEYS = ['phase', 'score', 'server', 'receiver', 'last', 'rally', 'serviceFlight', 'deadline', 'event', 'landing', 'gauge', 'gauges', 'plan', 'lastShot'];
+const CRITICAL_SLOW_KEYS = ['phase', 'score', 'server', 'lastShot'];
 const slowSig = v => (v === null || typeof v !== 'object' ? v : JSON.stringify(v));
 const MAX_LOOP_ERRORS = 5, AWAY_TICK_MS = 100;
+// 12-27 (4P doubles live probe): high-RTT (>120ms) delta:2 seats step down to 30Hz on steady ticks (hysteresis <90ms)
+// to halve trans-Pacific in-flight TCP packets while still delivering shots/points/phase changes immediately at 60Hz.
+const HIGH_RTT_ON_MS = 120, HIGH_RTT_OFF_MS = 90;
+function compactPlayerDelta(cur, prev) {
+  if (!cur) return null;
+  if (!prev) return cur;
+  const out = {};
+  for (let i = 0; i < PLAYER_FAST_KEYS.length; i++) {
+    const k = PLAYER_FAST_KEYS[i];
+    if (cur[k] !== undefined) out[k] = cur[k];
+  }
+  if (cur.ack !== undefined && cur.ack !== prev.ack) out.ack = cur.ack;
+  if (cur.ackAge !== undefined && cur.ack !== undefined) out.ackAge = cur.ackAge;
+  for (let i = 0; i < PLAYER_SLOW_KEYS.length; i++) {
+    const k = PLAYER_SLOW_KEYS[i];
+    if (slowSig(cur[k]) !== slowSig(prev[k])) out[k] = cur[k] === undefined ? null : cur[k];
+  }
+  return out;
+}
+function compactBallDelta(cur, prev) {
+  if (!cur) return null;
+  if (!prev) return cur;
+  const out = {};
+  for (let i = 0; i < BALL_FAST_KEYS.length; i++) {
+    const k = BALL_FAST_KEYS[i];
+    if (cur[k] !== undefined) out[k] = cur[k];
+  }
+  for (let i = 0; i < BALL_SLOW_KEYS.length; i++) {
+    const k = BALL_SLOW_KEYS[i];
+    if (cur[k] !== prev[k]) out[k] = cur[k] === undefined ? null : cur[k];
+  }
+  return out;
+}
 export {round4};
 
 export class Room {
@@ -205,7 +243,7 @@ export class Room {
       ws.close(4002, 'expired'); return new Response(null, {status: 101, webSocket: client});
     }
     const p = this.seats.get(seat), old = p.ws, wasAway = !!p.away;
-    clearTimeout(p.awayTimer); p.away = null; p.ws = ws; p.seen = Date.now(); p.posAt = 0; p.deltaBase = null;
+    clearTimeout(p.awayTimer); p.away = null; p.ws = ws; p.seen = Date.now(); p.posAt = 0; p.deltaBase = null; p.snapBase = null;
     this.listen(seat, ws);
     try { old?.close(4003, 'replaced'); } catch {}
     if (wasAway && this.game && !this.over) { this.game.claim?.(seat); if (!this.humans.includes(seat)) this.humans.push(seat); }
@@ -237,11 +275,13 @@ export class Room {
     if (wall - (p.rateAt ?? 0) >= 1000) { p.rateAt = wall; p.rateN = 0; }
     if (++p.rateN > MSG_RATE) { p.dropped = (p.dropped ?? 0) + 1; return; }
     if (m.t === 'ping') { try { p.ws?.send(JSON.stringify({t: 'pong', c: m.c, s: this.game?.s.time ?? 0})); } catch {} return; }
-    if (m.t === 'caps') { p.delta = !!m.delta; p.deltaBase = null; return; }
+    if (m.t === 'caps') { p.delta = m.delta === 2 ? 2 : m.delta ? 1 : 0; p.deltaBase = null; p.snapBase = null; return; }
     if (m.t === 'spong') {
       if (p.spingAt && m.c === p.spingAt && wall >= m.c && wall - m.c < 5000) {
         const sample = wall - m.c;
         p.rttMs = p.rttMs == null ? sample : p.rttMs * .7 + sample * .3;
+        if (p.rttMs > HIGH_RTT_ON_MS) p.lowRate = true;
+        else if (p.rttMs < HIGH_RTT_OFF_MS) p.lowRate = false;
         p.spingAt = null;
       }
       return;
@@ -483,43 +523,77 @@ export class Room {
     if (sh.grade === 'LATE') st.late++;
     if (sh.mishit) st.mishit++;
   }
-  // Proposal A (QA-05) + 12-27 shared delta serialization:
-  // Primitive SLOW_KEYS compare directly without JSON.stringify, and all synchronized delta clients share a single
-  // serialized delta JSON frame per tick (up to 75% less JSON work in 4-player doubles).
-  // Periodic full keyframe every 60 ticks (~1 s) guarantees self-healing even after missed frames.
+  // Proposal A (QA-05) + 12-27 shared delta v1/v2 serialization + adaptive high-RTT 30Hz cadence:
+  // - delta:1 keeps full player/ball arrays (backward compatible).
+  // - delta:2 sends compact per-player & ball diffs (~65% fewer bytes) and steps down to 30Hz on high-RTT (>120ms)
+  //   links for steady ticks while always sending shots/points/phase changes immediately.
+  // - Periodic full keyframe every 60 ticks (~1 s) guarantees self-healing even after missed frames.
   sendState() {
     const snap = this.snapshot();
     const seq = (this.snapSeq = (this.snapSeq ?? 0) + 1);
     const keyframe = seq % 60 === 0;
-    let fullRaw = null, slowCur = null, sharedDeltaRaw = null;
+    let fullRaw = null, slowCur = null, sharedDelta1 = null, sharedDelta2 = null;
     const getFull = () => fullRaw ?? (fullRaw = JSON.stringify({t: 'state', s: snap}));
     const getSlow = () => {
       if (!slowCur) { slowCur = {}; for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; slowCur[k] = slowSig(snap[k]); } }
       return slowCur;
     };
-    const prevSlow = this.lastSlow;
-    const getSharedDelta = () => {
-      if (sharedDeltaRaw !== null) return sharedDeltaRaw;
+    const prevSlow = this.lastSlow, prevSnap = this.lastSnapObj;
+    const criticalChanged = () => {
+      if (!prevSlow) return true;
+      const cur = getSlow();
+      for (let i = 0; i < CRITICAL_SLOW_KEYS.length; i++) { const k = CRITICAL_SLOW_KEYS[i]; if (cur[k] !== prevSlow[k]) return true; }
+      return false;
+    };
+    const getSharedDelta1 = () => {
+      if (sharedDelta1 !== null) return sharedDelta1;
       const cur = getSlow(), patch = {time: snap.time, ball: snap.ball, players: snap.players};
       for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== prevSlow[k]) patch[k] = snap[k]; }
-      sharedDeltaRaw = JSON.stringify({t: 'delta', s: patch});
-      return sharedDeltaRaw;
+      sharedDelta1 = JSON.stringify({t: 'delta', s: patch});
+      return sharedDelta1;
     };
+    const getSharedDelta2 = () => {
+      if (sharedDelta2 !== null) return sharedDelta2;
+      const cur = getSlow();
+      const players = snap.players.map((pl, idx) => compactPlayerDelta(pl, prevSnap?.players?.[idx]));
+      const patch = {time: snap.time, ball: compactBallDelta(snap.ball, prevSnap?.ball), players};
+      for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== prevSlow[k]) patch[k] = snap[k]; }
+      sharedDelta2 = JSON.stringify({t: 'delta', s: patch});
+      return sharedDelta2;
+    };
+    let crit = null;
     for (const p of this.seats.values()) {
       if (!p.ws) continue;
       if (!p.delta || !p.deltaBase || keyframe) {
-        try { p.ws.send(getFull()); if (p.delta) p.deltaBase = getSlow(); } catch { p.deltaBase = null; }
+        try { p.ws.send(getFull()); if (p.delta) { p.deltaBase = getSlow(); p.snapBase = snap; } } catch { p.deltaBase = null; p.snapBase = null; }
+        continue;
+      }
+      // High-RTT delta:2 seats skip odd steady ticks (30Hz) to halve TCP HoL congestion, but never delay shots/scores/phases.
+      if (p.delta === 2 && p.lowRate && (seq & 1) === 1) {
+        if (crit === null) crit = criticalChanged();
+        if (!crit) continue;
+      }
+      if (p.delta === 2) {
+        if (prevSlow && prevSnap && p.deltaBase === prevSlow && p.snapBase === prevSnap) {
+          try { p.ws.send(getSharedDelta2()); p.deltaBase = getSlow(); p.snapBase = snap; } catch { p.deltaBase = null; p.snapBase = null; }
+          continue;
+        }
+        const cur = getSlow();
+        const players = snap.players.map((pl, idx) => compactPlayerDelta(pl, p.snapBase?.players?.[idx]));
+        const patch = {time: snap.time, ball: compactBallDelta(snap.ball, p.snapBase?.ball), players};
+        for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== p.deltaBase[k]) patch[k] = snap[k]; }
+        try { p.ws.send(JSON.stringify({t: 'delta', s: patch})); p.deltaBase = cur; p.snapBase = snap; } catch { p.deltaBase = null; p.snapBase = null; }
         continue;
       }
       if (prevSlow && p.deltaBase === prevSlow) {
-        try { p.ws.send(getSharedDelta()); p.deltaBase = getSlow(); } catch { p.deltaBase = null; }
+        try { p.ws.send(getSharedDelta1()); p.deltaBase = getSlow(); } catch { p.deltaBase = null; }
         continue;
       }
       const cur = getSlow(), patch = {time: snap.time, ball: snap.ball, players: snap.players};
       for (let i = 0; i < SLOW_KEYS.length; i++) { const k = SLOW_KEYS[i]; if (cur[k] !== p.deltaBase[k]) patch[k] = snap[k]; }
       try { p.ws.send(JSON.stringify({t: 'delta', s: patch})); p.deltaBase = cur; } catch { p.deltaBase = null; }
     }
-    if (slowCur) this.lastSlow = slowCur;
+    if (slowCur) { this.lastSlow = slowCur; this.lastSnapObj = snap; }
   }
   // The state as it goes on the wire: {t:'state', s} with numbers already rounded (see r4 above).
   stateMessage() { return JSON.stringify({t: 'state', s: this.snapshot()}); }
@@ -538,7 +612,7 @@ export class Room {
       serviceFlight: r4(s.serviceFlight), deadline: r4(s.deadline), event: r4(s.event),
       ball: s.ball ? pick(s.ball, BALL_KEYS) : null,
       landing: r4(s.landing), gauge: r4(s.gauge), gauges: r4(s.gauges),
-      plan: s.plan ? {actor: r4(s.plan.actor), humans} : null,
+      plan: s.plan ? {actor: r4(s.plan.actor), humans, ...(s.plan.target && !humans?.[s.plan.actor] ? {target: pick(s.plan.target, PLAN_KEYS), ...(s.plan.overhead ? {overhead: s.plan.overhead} : {})} : {})} : null,
       players, lastShot: pick(s.lastShot, SHOT_KEYS)};
   }
   // QA-01 (12-11 hotfix): everything finish() needs from the room is fixed here, before the first await - the

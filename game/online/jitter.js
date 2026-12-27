@@ -1,32 +1,44 @@
 // 온라인 넷코드 지터 측정 및 적응형 보간 버퍼 (2026-12-12, Track E-3):
 //   - RFC 3550 방식의 패킷 도착 간격 지터 EWMA(ms) 계산
 //   - 저지터(LAN/광랜)에서는 32ms 최소 지연을 유지하고, 고지터/우회 경로(예: LAX 160ms+ 모바일 LTE)에서는
-//     보간 버퍼를 최대 110ms까지 부드럽게 확장해 원격 선수 끊김·순간이동을 방지한다.
+//     보간 버퍼를 최대 110ms(실시간 TCP 스톨 구간에서는 최대 220ms)까지 부드럽게 확장해 원격 선수 끊김·순간이동을 방지한다.
 //   - 이동 중에도 미세 오차(0.25~1.6m)를 완만히 수렴시켜 멈출 때 갑자기 끌리는 현상을 완화한다.
 
 export const MIN_INTERP_SEC = 0.032;
 export const MAX_INTERP_SEC = 0.110;
+export const MAX_STALL_INTERP_SEC = 0.220;
 export const SNAP_INTERVAL_MS = 1000 / 60; // Room SNAP_MS = 16.67ms (60Hz)
 
 // Update RFC 3550 inter-arrival jitter EWMA (in ms) from consecutive snapshot arrival timestamps.
-// Large gaps (> 250ms, e.g. tab switch or reconnect) are ignored so they do not poison the estimate.
+// Large gaps (> 250ms, e.g. tab switch or reconnect) do not poison the base EWMA, while active TCP stalls
+// (100..1200ms) temporarily raise `state.stallMs` so the interpolation buffer absorbs trans-Pacific bursts cleanly.
 export function updateJitter(state, arrivalMs, expectedGapMs = SNAP_INTERVAL_MS) {
   if (state.lastArrival != null) {
     const gap = arrivalMs - state.lastArrival;
+    const expect = Number.isFinite(expectedGapMs) && expectedGapMs > 0 && expectedGapMs < 250 ? expectedGapMs : SNAP_INTERVAL_MS;
     if (gap > 0 && gap < 250) {
-      const dev = Math.abs(gap - expectedGapMs);
+      const dev = Math.abs(gap - expect);
       state.jitter = state.jitter == null ? dev : state.jitter + (dev - state.jitter) / 16;
+    }
+    if (gap >= 100 && gap < 1200) {
+      const boost = Math.min(110, (gap - 80) * 0.35);
+      state.stallMs = Math.max(state.stallMs ?? 0, boost);
+    } else if ((state.stallMs ?? 0) > 0) {
+      state.stallMs = Math.max(0, state.stallMs * 0.985 - 0.15);
     }
   }
   state.lastArrival = arrivalMs;
   return state.jitter ?? 0;
 }
 
-// Compute adaptive interpolation delay in seconds from measured jitter (ms).
-// Clean network (jitter <= 4ms) stays pinned at MIN_INTERP_SEC (32ms); noisy links expand up to MAX_INTERP_SEC (110ms).
-export function interpDelay(jitterMs) {
+// Compute adaptive interpolation delay in seconds from measured jitter (ms) and optional active TCP stall boost (ms).
+// Clean network (jitter <= 4ms, stallMs = 0) stays pinned at MIN_INTERP_SEC (32ms); noisy links expand up to
+// MAX_INTERP_SEC (110ms), and active TCP stall bursts smoothly expand up to MAX_STALL_INTERP_SEC (220ms).
+export function interpDelay(jitterMs, stallMs = 0) {
   const excess = Math.max(0, (Number(jitterMs) || 0) - 4);
-  return Math.min(MAX_INTERP_SEC, Math.max(MIN_INTERP_SEC, MIN_INTERP_SEC + (excess * 2) / 1000));
+  const base = Math.min(MAX_INTERP_SEC, Math.max(MIN_INTERP_SEC, MIN_INTERP_SEC + (excess * 2) / 1000));
+  const extra = Math.max(0, Number(stallMs) || 0) / 1000;
+  return Math.min(MAX_STALL_INTERP_SEC, base + extra);
 }
 
 // Smoothly pull local predicted coordinates toward authoritative server coordinates.

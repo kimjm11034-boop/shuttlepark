@@ -194,8 +194,9 @@ function frameAt(v,g,t,o){
  const rc=1+(o.reach-1)*s2,want=clampTo(V(k[0]*rc,k[1]+o.hy*s2,k[2]*rc).applyQuaternion(E).add(pelvis),shR,AUTHOR_ARM*.995).sub(shR).multiplyScalar(ARM/AUTHOR_ARM);
  return {k,b,s,s2,air,hop,E,pelvis,q,m,shR,shL,want,feet,axis:axisOf(k[3],k[4]+o.el*s2).applyQuaternion(E)};
 }
-function poseAt(v,g,t,o=NO){
- const F=frameAt(v,g,t,o),{k,E,pelvis,q,m,shR,shL,feet,air}=F;
+function poseAt(v,g,t,o=NO,scale=null){
+ if(scale)setScale(scale);
+ const F=frameAt(v,g,t,o),{k,E,pelvis,q,m,shR,shL,feet,air,hop}=F;
  let want=F.want,axis=F.axis;
  // The sketch shape is reached exactly at contact. Only the offset from the drawn keys is blended in, so the hand keeps
  // its speed through the hit and the before/after phases stay the original swing.
@@ -209,13 +210,14 @@ function poseAt(v,g,t,o=NO){
  const hint=V(k[6],k[7],k[8]).applyQuaternion(E);
  let n=hint.clone().addScaledVector(axis,-hint.dot(axis));if(n.lengthSq()<1e-4)n=V(0,1,0).addScaledVector(axis,-axis.y);n.normalize();
  const lh=shL.clone().addScaledVector(clampTo(V(...sample(v.LK,t)),V(),AUTHOR_ARM*.995).applyQuaternion(E),ARM/AUTHOR_ARM);
- return {pelvis,q,m,E,shR,shL,hand,axis,normal:n,lh,feet,twist:k[5],air,ow,grip:o.choke||0,hit:o.hit||0};
+ return {pelvis,q,m,E,shR,shL,hand,axis,normal:n,lh,feet,twist:k[5],air:air+hop,ow,grip:o.choke||0,hit:o.hit||0};
 }
 // The match racket (user 12-15: as deployed): MATCH_RACKET_SCALE 1.9 x STRING_BED_HEIGHT 0.455 m from the grip
-// (the hand) to the string-bed centre. In model units that is RACKET_M / the figure's scale (0.88 desktop).
-const RACKET_SCALE=1.9,RACKET_BED=.455,RACKET_M=RACKET_SCALE*RACKET_BED,GAME0=.88,LONG=RACKET_M/GAME0-.528;   // longer than the study racket by
-let RL=RACKET_M/GAME0;
-const HEAD_FLOOR=.03,RACKET_HALF=.26*RACKET_BED*RACKET_SCALE/GAME0;   // frame half-length along the shaft, model units
+// (the hand) to the string-bed centre. In model units that is RACKET_M / the figure's scale (0.88 desktop, 0.97 mobile).
+const RACKET_SCALE=1.9,RACKET_BED=.455,RACKET_M=RACKET_SCALE*RACKET_BED,GAME0=.88;
+const HEAD_FLOOR=.03;
+let RL=RACKET_M/GAME0,LONG=RL-.528,RACKET_HALF=.26*RACKET_BED*RACKET_SCALE/GAME0;
+function setScale(GAME){RL=RACKET_M/GAME;LONG=RL-.528;RACKET_HALF=.26*RACKET_BED*RACKET_SCALE/GAME;}
 // where the racket meets the shuttle: the string-bed centre, less how far up the handle the hand holds (grip) and how
 // far below the centre the strings meet it (hit) - both 0 except for the standing hairpin (user 12-15)
 const headPos=(P,d=RL)=>P.hand.clone().addScaledVector(P.axis,d-(P.grip||0)-(P.hit||0));
@@ -364,7 +366,7 @@ function bhFit(v,g,o,T,c,mid=false){
 function overBend(x){const P=[[.3,0],[0,14],[-.4,28],[-.8,40]];if(x>=P[0][0])return 0;
  for(let i=1;i<P.length;i++)if(x>=P[i][0]){const [x0,b0]=P[i-1],[x1,b1]=P[i];return Math.round(b0+(b1-b0)*(x0-x)/(x0-x1));}return 40;}
 function makePlan(ds,GAME){
- RL=RACKET_M/GAME;   // the match racket at this figure scale (0.88 desktop, 0.97 mobile)
+ setScale(GAME);   // the match racket at this figure scale (0.88 desktop, 0.97 mobile)
  const cfg=DCFG[ds.g],c=classify(cfg,ds.x,ds.f,ds.h,ds.cross,ds.sub||0),row=cfg.rule(c),pk=pickOf(cfg,ds.g,row);
  // target contact in model units; past the longest reach nothing can be hit (user 12-15)
  const T=V(ds.x/GAME,ds.h/GAME,-ds.f/GAME);

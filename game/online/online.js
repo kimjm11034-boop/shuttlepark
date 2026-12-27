@@ -14,7 +14,7 @@ export function mirrorState(st, seat) {
   const gaugeOf = id => (id === 0 ? st.gauge ?? 0 : st.gauges?.[id] ?? 0);
   return {...st, players, score: flip ? [st.score[1], st.score[0]] : st.score, server: swap(st.server), receiver: swap(st.receiver), last: swap(st.last),
     ball: st.ball ? {...pt(st.ball), dir: flip && st.ball.dir ? -st.ball.dir : st.ball.dir} : null, landing: pt(st.landing),
-    plan: st.plan ? {actor: swap(st.plan.actor), humans} : null,
+    plan: st.plan ? {actor: swap(st.plan.actor), humans, ...(st.plan.target ? {target: pt(st.plan.target)} : {}), ...(st.plan.overhead ? {overhead: st.plan.overhead} : {})} : null,
     lastShot: st.lastShot ? {...st.lastShot, id: swap(st.lastShot.id)} : null,
     gauge: gaugeOf(seat), gauges: Object.fromEntries([1, 2, 3].map(k => [k, gaugeOf(k ^ seat)]))};
 }
@@ -36,6 +36,29 @@ export function learnEdge(wsUrl) {
   } catch {}
 }
 export function knownEdge() { try { const c = localStorage.getItem(EDGE_KEY); return /^[A-Z]{3}$/.test(c) ? c : null; } catch { return null; } }
+// 12-27: on a fresh browser/app with no cached edge yet, probe /api/lobby/status -> direct Worker /api/edge
+// (bounded to 1.2s) BEFORE POST /api/room/create so KT first-visit rooms never default to apac (300ms bounce).
+async function ensureEdge() {
+  const cached = knownEdge();
+  if (cached) return cached;
+  try {
+    const st = await fetch('/api/lobby/status', {signal: AbortSignal.timeout?.(800)}).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (!st?.edgeUrl) return null;
+    const j = await fetch(st.edgeUrl, {signal: AbortSignal.timeout?.(1000)}).then(r => r.ok ? r.json() : null).catch(() => null);
+    if (/^[A-Z]{3}$/.test(j?.colo)) { try { localStorage.setItem(EDGE_KEY, j.colo); } catch {} return j.colo; }
+  } catch {}
+  return null;
+}
+function mergeDelta(prev, patch) {
+  const out = {...prev, ...patch};
+  if (Array.isArray(patch.players) && Array.isArray(prev.players)) {
+    out.players = patch.players.map((dp, i) => (dp && prev.players[i] ? {...prev.players[i], ...dp} : dp));
+  }
+  if (patch.ball !== undefined) {
+    out.ball = patch.ball === null ? null : (prev.ball ? {...prev.ball, ...patch.ball} : patch.ball);
+  }
+  return out;
+}
 
 // 12-16 Seoul relay (server/relay/): with it on, match addresses go through a Seoul VM and also come with the Worker's
 // own address (wsDirect). A relay socket that has not opened within RELAY_WAIT_MS is dropped and the direct address is
@@ -100,11 +123,12 @@ const RESUME_MS = 60000, SILENT_MS = 3500;
 // resume ({code, key, ws, seat}, 12-06): after a page reload, go straight back to the seat with its key; the handlers
 // hear on.resumed(hello) - with the room's players - instead of on.hello.
 export async function connectOnline({mode, code, target, doubles, name, matched, manualReady=false, resume=null}, on) {
-  const info = resume ? {code: resume.code, ws: resume.ws} : matched ?? await post(mode === 'create' ? '/api/room/create' : '/api/room/join', {code, target, doubles, name, edge: knownEdge()});
+  const edge = !resume && !matched && mode === 'create' ? await ensureEdge() : knownEdge();
+  const info = resume ? {code: resume.code, ws: resume.ws} : matched ?? await post(mode === 'create' ? '/api/room/create' : '/api/room/join', {code, target, doubles, name, edge});
   let lastMsg = performance.now(), lostAt = 0, attempt = 0, retryTimer = null, deadline = null, gone = false, first = !!resume, hasPong = false;
-  const jitterState = { lastArrival: null, jitter: null };
+  const jitterState = { lastArrival: null, jitter: null, stallMs: 0 };
   let base = socketBase(info);
-  const net = {code: info.code, name: info.name, wsUrl: base, seat: resume?.seat ?? null, rtt: 120, jitter: 0, pace: .72, ws: null, open: false, est: null, key: null, started: false, over: false,
+  const net = {code: info.code, name: info.name, wsUrl: base, seat: resume?.seat ?? null, rtt: 120, jitter: 0, stallMs: 0, pace: .72, ws: null, open: false, est: null, key: null, started: false, over: false,
     get reconnecting() { return !!lostAt; },
     send(m) { if (net.ws?.readyState === 1) net.ws.send(JSON.stringify(m)); },
     // Estimated match time on the server now (for swing timing): last snapshot time + half the round trip + time since.
@@ -131,11 +155,11 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
     retryTimer = setTimeout(() => { if (net.ws === ws && lostAt) { drop(ws); lost({code: 1006}); } }, 4000);
   }
   function open(url) {
-    let rawState = null;
+    let rawState = null, prevSrvTime = null;
     // 12-16: through the Seoul relay when it is on; if that does not open, the same request on the Worker directly.
     const ws = openWithFallback(info, base, url, (socket, retryUrl) => { if (socket) return; base = info.wsDirect; net.wsUrl = base; if (net.ws === ws && !gone) open(retryUrl); });
     net.ws = ws; lastMsg = performance.now();
-    ws.onopen = () => { net.open = true; lastMsg = performance.now(); net.send({t: 'caps', delta: 1}); net.send({t: 'ping', c: performance.now()}); };
+    ws.onopen = () => { net.open = true; lastMsg = performance.now(); net.send({t: 'caps', delta: 2}); net.send({t: 'ping', c: performance.now()}); };
     ws.onmessage = e => {
       lastMsg = performance.now();
       let m; try { m = JSON.parse(e.data); } catch { return; }
@@ -148,8 +172,18 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
         on.hello?.(m); return;
       }
       if (m.t === 'start') net.started = true;
-      if (m.t === 'state') { rawState = m.s; net.jitter = updateJitter(jitterState, lastMsg); net.est = {time: rawState.time, at: lastMsg}; on.state?.(mirrorState(rawState, net.seat)); return; }
-      if (m.t === 'delta') { if (!rawState) return; rawState = {...rawState, ...m.s}; net.jitter = updateJitter(jitterState, lastMsg); net.est = {time: rawState.time, at: lastMsg}; on.state?.(mirrorState(rawState, net.seat)); return; }
+      if (m.t === 'state' || m.t === 'delta') {
+        if (m.t === 'delta' && !rawState) return;
+        rawState = m.t === 'state' ? m.s : mergeDelta(rawState, m.s);
+        const srvGap = prevSrvTime != null && typeof rawState.time === 'number' && rawState.time > prevSrvTime
+          ? ((rawState.time - prevSrvTime) / net.pace) * 1000 : undefined;
+        prevSrvTime = typeof rawState.time === 'number' ? rawState.time : prevSrvTime;
+        net.jitter = updateJitter(jitterState, lastMsg, srvGap);
+        net.stallMs = jitterState.stallMs ?? 0;
+        net.est = {time: rawState.time, at: lastMsg};
+        on.state?.(mirrorState(rawState, net.seat));
+        return;
+      }
       if (m.t === 'over') { net.over = true; lostAt = 0; clearTimeout(deadline); const mine = net.seat >> 1; on.over?.({...m, won: (m.winnerTeam ?? (m.winnerSeat >> 1)) === mine, score: mine ? [m.score[1], m.score[0]] : m.score}); return; }
       on[m.t]?.(m);
     };

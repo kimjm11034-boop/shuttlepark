@@ -70,7 +70,7 @@ export default {
             return r.ok ? await r.json() : {waiting: 0, courts: 0};
           } catch { return {waiting: 0, courts: 0}; }
         }));
-        const data = {waiting: (counts[0]?.waiting || 0) + (counts[1]?.waiting || 0), courts: counts[0]?.courts || 0};
+        const data = {waiting: (counts[0]?.waiting || 0) + (counts[1]?.waiting || 0), courts: counts[0]?.courts || 0, edgeUrl: new URL('/api/edge', request.url).href};
         if (env.QUEUE) lobbyStatusCache.set(env.QUEUE, {at: now, data});
         return json(200, data, {'Cache-Control': 'public, max-age=3'});
       }

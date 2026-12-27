@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createReachMotion } from '../game/render/reach-motion.js';
+import { makePlan } from '../game/render/reach-swings.js';
+import { JUMP_V } from '../game/rules/simulation.js';
 
 // Input combo motions (user 12-24) on body A: the dash leap lifts the feet and moves the lead foot toward the dash,
 // the jump raises the left hand, the landing sinks the body; every pose stays finite.
@@ -30,9 +32,74 @@ test('jump: the left hand goes up in the air and the body sinks on landing', () 
   const at = () => m.update({ now: t, dt, me, s, human: true, yaw: 0 });
   for (let i = 0; i < 30; i++) { t += dt; at(); }
   const lh0 = at().pose.lh.y, pel0 = at().pose.pelvis.y;
-  let v = 3.65, lhTop = -1;
+  let v = JUMP_V, lhTop = -1;
   while (true) { t += dt; v -= 9.81 * dt; me.jump = Math.max(0, me.jump + v * dt); const o = at(); assert.ok(finite(o.pose)); lhTop = Math.max(lhTop, o.pose.lh.y); if (!me.jump) break; }
   assert.ok(lhTop > lh0 + .3, `left hand up ${lhTop} vs ${lh0}`);
   let low = Infinity; for (let i = 0; i < 20; i++) { t += dt; low = Math.min(low, at().pose.pelvis.y); }
   assert.ok(low < pel0 - .03, `landing sink ${low} vs ${pel0}`);
+});
+
+test('auto-prep never cancels physical jump height, dash leap or running stride', () => {
+  const m = createReachMotion({ scale: .88, netHeading: 0 });
+  const me = { id: 0, x: 0, y: -4.5, vx: 0, vy: 0, jump: 0, dash: false, swing: -10, strikeAt: -10 };
+  const target = { x: .2, y: -4.3, z: 2.35, at: 1.5 };
+  const s = { phase: 'rally', plan: { actor: 0, human: target, target }, ball: { x: .2, y: -2.0, z: 3.0, vx: 0, vy: -3.5, vz: -1.0 }, lastShot: null, players: [me] };
+  let t = 0; const dt = 1 / 120;
+  for (let i = 0; i < 36; i++) { t += dt; m.update({ now: t, dt, me, s, human: true, yaw: 0 }); }
+  // 1) Jumping during prep must still lift the figure by the full physical jump height.
+  let v = JUMP_V, maxZ = 0, maxPhys = 0;
+  while (true) {
+    t += dt; v -= 9.81 * dt; me.jump = Math.max(0, me.jump + v * dt); maxPhys = Math.max(maxPhys, me.jump);
+    const o = m.update({ now: t, dt, me, s, human: true, yaw: 0 });
+    assert.ok(finite(o.pose)); maxZ = Math.max(maxZ, o.z);
+    if (!me.jump) break;
+  }
+  assert.ok(maxZ > maxPhys * .85, `prep jump height kept: z=${maxZ.toFixed(3)} vs phys=${maxPhys.toFixed(3)}`);
+
+  // 2) Running during prep must keep alternating footwork instead of ice-skating.
+  target.at = t + 1.2; me.vx = 3.5; me.vy = 0;
+  let minFx = Infinity, maxFx = -Infinity;
+  for (let i = 0; i < 45; i++) {
+    t += dt; const o = m.update({ now: t, dt, me, s, human: true, yaw: 0 });
+    minFx = Math.min(minFx, o.pose.feet[1].x); maxFx = Math.max(maxFx, o.pose.feet[1].x);
+  }
+  assert.ok(maxFx - minFx > .25, `running feet still stride during prep (${(maxFx - minFx).toFixed(3)})`);
+
+  // 3) Dashing during prep must preserve the full leap (not shrunk to 35% by prep w=1).
+  me.dash = true; me.vx = 4; me.vy = 0;
+  let dashRx = -Infinity, dashRy = -Infinity;
+  for (let i = 0; i < 36; i++) {
+    t += dt; const o = m.update({ now: t, dt, me, s, human: true, yaw: 0 });
+    dashRx = Math.max(dashRx, o.pose.feet[1].x);
+    dashRy = Math.max(dashRy, o.pose.feet[1].y);
+  }
+  assert.ok(dashRx > .38 && dashRy > .1, `dash leap preserved during prep (rx=${dashRx.toFixed(3)}, ry=${dashRy.toFixed(3)})`);
+});
+
+test('recovery after a hit glides smoothly out of anchor instead of snapping at t=0.88', () => {
+  const m = createReachMotion({ scale: .88, netHeading: 0 });
+  const me = { id: 0, x: 0, y: -4.5, vx: 0, vy: 0, jump: 0, dash: false, swing: -10, strikeAt: -10 };
+  const s = { phase: 'rally', plan: null, ball: { x: .2, y: -4.3, z: 2.1, vx: 0, vy: 12, vz: -2 }, lastShot: null, players: [me] };
+  let t = 0; const dt = 1 / 120;
+  for (let i = 0; i < 12; i++) { t += dt; m.update({ now: t, dt, me, s, human: true, yaw: 0 }); }
+  me.swing = t; me.strikeAt = t + .065; me.shot = 'smash'; me.hit = { x: .2, y: -4.3, z: 2.1 }; me.aim = 0;
+  // Advance past contact + 0.25 s while the player runs right at 4 m/s.
+  let maxStep = 0, prevX = 0;
+  for (let i = 0; i < 70; i++) {
+    t += dt;
+    if (i > 10) { me.vx = 4; me.x += 4 * dt; }
+    const o = m.update({ now: t, dt, me, s, human: true, yaw: 0 });
+    if (i > 10) maxStep = Math.max(maxStep, Math.abs(o.x - prevX));
+    prevX = o.x;
+  }
+  assert.ok(maxStep < .09, `no snap warp during post-hit recovery (maxStep=${maxStep.toFixed(4)})`);
+  assert.ok(Math.abs(prevX - me.x) < .05, `figure caught up to player cleanly (${prevX.toFixed(3)} vs ${me.x.toFixed(3)})`);
+});
+
+test('mobile scale (0.97) and desktop scale (0.88) keep consistent contact fit without cross-scale drift', () => {
+  const pc = makePlan({ g: 'under', x: .45, f: .7, h: .25, cross: false, sub: 0 }, .88);
+  const mob = makePlan({ g: 'under', x: .45, f: .7, h: .25, cross: false, sub: 0 }, .97);
+  const mobNet = makePlan({ g: 'net', x: -.95, f: .8, h: .5, cross: false, sub: 0 }, .97);
+  assert.ok(pc.miss < .03 && mob.miss < .03, `underhand contact miss tight (PC ${pc.miss.toFixed(4)}, Mobile ${mob.miss.toFixed(4)})`);
+  assert.ok(mobNet.miss < .03, `mobile backhand hairpin miss tight (${mobNet.miss.toFixed(4)})`);
 });

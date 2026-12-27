@@ -75,17 +75,25 @@ export function planFor(gid,x,f,h,cross,scale,band=null){
 const bandFor=(type,h)=>type==='long'||type==='short'?'serve':type==='net'||type==='crossNet'?(h>=1.3?'push':'net'):type==='push'?'push':null;
 
 // Pose blending (all fields of a reach-swings.js pose that the figure and the racket use).
+// legW lets preparation (undecided backswing) load the upper body and racket while the feet keep running/leaping.
 const VEC=['pelvis','shR','shL','hand','lh'];
-function mixPose(a,b,w,out={}){
- if(w<=0)return copyPose(a,out);if(w>=1)return copyPose(b,out);
+function mixPose(a,b,w,out={},legW=w){
+ if(w<=0&&legW<=0)return copyPose(a,out);if(w>=1&&legW>=1)return copyPose(b,out);
  for(const k of VEC)out[k]=(out[k]||V()).lerpVectors(a[k],b[k],w);
+ if(legW!==w){
+  // Keep pelvis horizontally over the running feet (legW) while preserving upper-body load relative to pelvis.
+  const px=a.pelvis.x+(b.pelvis.x-a.pelvis.x)*legW,pz=a.pelvis.z+(b.pelvis.z-a.pelvis.z)*legW;
+  const dx=px-out.pelvis.x,dz=pz-out.pelvis.z;
+  out.pelvis.x=px;out.pelvis.z=pz;
+  for(const k of ['shR','shL','hand','lh']){out[k].x+=dx;out[k].z+=dz;}
+ }
  out.q=(out.q||new THREE.Quaternion()).slerpQuaternions(a.q,b.q,w);
  out.E=(out.E||new THREE.Quaternion()).slerpQuaternions(a.E,b.E,w);
  out.axis=(out.axis||V()).lerpVectors(a.axis,b.axis,w).normalize();
  out.normal=(out.normal||V()).lerpVectors(a.normal,b.normal,w);
  out.normal.addScaledVector(out.axis,-out.normal.dot(out.axis));if(out.normal.lengthSq()<1e-6)out.normal.copy(b.normal);out.normal.normalize();
- out.feet=[0,1].map(i=>(out.feet?.[i]||V()).lerpVectors(a.feet[i],b.feet[i],w));
- out.twist=a.twist+(b.twist-a.twist)*w;out.air=a.air+(b.air-a.air)*w;out.ow=a.ow+(b.ow-a.ow)*w;
+ out.feet=[0,1].map(i=>(out.feet?.[i]||V()).lerpVectors(a.feet[i],b.feet[i],legW));
+ out.twist=a.twist+(b.twist-a.twist)*w;out.air=a.air+(b.air-a.air)*legW;out.ow=a.ow+(b.ow-a.ow)*w;
  out.grip=(a.grip||0)+((b.grip||0)-(a.grip||0))*w;out.hit=(a.hit||0)+((b.hit||0)-(a.hit||0))*w;
  return out;
 }
@@ -99,7 +107,7 @@ function copyPose(a,out={}){
 
 // scale: the figure's drawing scale (game metres per figure unit). netHeading: world heading facing the net.
 export function createReachMotion({scale,netHeading}){
- const ready=poseAt(READY_V,READY_G,0,NO);
+ const ready=poseAt(READY_V,READY_G,0,NO,scale);
  const base=copyPose(ready),final=copyPose(ready),from=copyPose(ready),tmp=copyPose(ready);
  const st={stroke:null,lastSwing:null,lastShot:undefined,gait:0,walk:0,fromAt:-1,heading:netHeading,
   dashAt:-9,dashOn:false,dashDir:{x:0,z:-1},airAt:-9,airOn:false,landAt:-9,splitAt:-9,
@@ -152,8 +160,8 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
   st.stroke={plan:p,decided:true,contactAt:ready?ev.at:Math.max(ev.at,now+(same?.03:FADE)),t0:Math.min(.48,t||.3),at0:now,anchor:{x:me.x,y:me.y},offset:point&&bandFor(ev.shot,point.z)==='serve'?serveIn(point,me):null,target:point,abort:null};
  }
 
- // ---- input combo motions (user 12-24), laid over the pose; strokes keep their own feet and arms (w) ----
- const ax=V(),qt=new THREE.Quaternion(),UPV=V(0,1,0),UPPER=['pelvis','shR','shL','hand','lh'];
+ // ---- input combo motions (user 12-24), laid over the pose; decided strokes keep their own feet and arms (activeW) ----
+ const ax=V(),qt=new THREE.Quaternion(),lhGoal=V(),UPPER=['pelvis','shR','shL','hand','lh'];
  // the upper body (pelvis up) moves and tilts as one: dy up, tilt rad about the horizontal axis across dir
  function upper(P,dy,tilt,dx=0,dz=0){
   if(tilt){ax.set(dz,0,-dx).normalize();qt.setFromAxisAngle(ax,tilt);
@@ -163,7 +171,9 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
  }
  const arc=(u,a,b)=>u>a&&u<b?Math.sin(Math.PI*(u-a)/(b-a)):0,ramp=(u,a,b)=>clamp((u-a)/(b-a));
  function combo(P,me,s,now,k,w,heading){
-  const u0=1/scale,free=1-w;
+  // Preparation (undecided backswing) must never cancel dash leaps, jump air/arms or split steps;
+  // decided strokes own the body through contact and core follow-through (t <= 0.68), then smoothly yield to recovery combos.
+  const u0=1/scale,activeW=k?.decided?w*(1-between(lerpT(k,now),.68,.88)):0,free=1-activeW;
   // edges: dash start, take-off, landing, the opponent's shot
   if(me.dash&&!st.dashOn)st.dashAt=now;st.dashOn=!!me.dash;
   const air=(me.jump||0)>0;if(air&&!st.airOn)st.airAt=now;if(!air&&st.airOn)st.landAt=now;st.airOn=air;
@@ -186,19 +196,19 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
   // jump: legs tuck and the left arm points up on the way up; legs scissor (R back -> R forward) before the landing
   if(air){
    const ua=now-st.airAt,up=ramp(ua,0,.12),sc=ramp(ua,JUMP_AIR*.55,JUMP_AIR*.85),m=free;
-   const [L,R]=P.feet,tuck=.07*u0*up*(1-sc*.6);
+   const [L,R]=P.feet,tuck=.07*u0*up*(1-sc*.6)*m;
    R.y+=tuck;L.y+=tuck;R.z+=(.12-.26*sc)*u0*up*m;L.z+=(-.1+.22*sc)*u0*up*m;
    const arm=up*(1-ramp(ua,JUMP_AIR*.6,JUMP_AIR*.9))*m;
-   if(arm>0)P.lh.lerp(ax.copy(P.shL).add(V(-.06,.42,-.14).applyQuaternion(P.E)),arm);
+   if(arm>0){lhGoal.set(-.06,.42,-.14).applyQuaternion(P.E).add(P.shL);P.lh.lerp(lhGoal,arm);}
   }
   // landing: the body sinks and comes back up
   const ul=now-st.landAt;
-  if(ul>=0&&ul<LAND)upper(P,-.075*u0*Math.sin(Math.PI*ul/LAND)*(1-w*.5),0);
+  if(ul>=0&&ul<LAND)upper(P,-.075*u0*Math.sin(Math.PI*ul/LAND)*(1-activeW*.5),0);
   // split step on the opponent's shot: a small hop on the spot
   const us=now-st.splitAt;
   if(us>=0&&us<SPLIT&&!air&&!me.dash){const h=.035*u0*Math.sin(Math.PI*us/SPLIT)*free;P.feet[0].y+=h;P.feet[1].y+=h;upper(P,h*.6-.02*u0*arc(us,SPLIT*.6,SPLIT),0);}
   // waiting for the shuttle with the stroke set (human, more than 0.25 s to go): the feet keep ticking (잔발)
-  if(k&&!k.decided&&!k.abort&&k.human&&!air&&sp<.4&&k.contactAt-now>.25){
+  if(k&&!k.decided&&!k.abort&&k.human&&!air&&!me.dash&&sp<.4&&k.contactAt-now>.25){
    const ph=now*14,fade=ramp(k.contactAt-now,.25,.4);
    P.feet[0].y+=.018*u0*Math.max(0,Math.sin(ph))*fade;P.feet[1].y+=.018*u0*Math.max(0,-Math.sin(ph))*fade;
   }
@@ -238,10 +248,10 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
     if(now-me.swing<.3&&me.strikeAt>me.swing+1e-6)decide({shot:me.shot,point:me.hit,at:me.strikeAt,aim:me.aim},me,now);
    }
    // the shot itself (AI, serves, or a human swing seen only as its result)
-   const ls=s.lastShot;
-   if(st.lastShot===undefined)st.lastShot=ls?.at??null;
-   else if(ls&&ls.at!==st.lastShot){
-    st.lastShot=ls.at;
+   const ls=s.lastShot,lsKey=ls?(ls.seq??ls.at):null;
+   if(st.lastShot===undefined)st.lastShot=lsKey;
+   else if(ls&&lsKey!==st.lastShot){
+    st.lastShot=lsKey;
     k=st.stroke;
     if(ls.id===id&&now-ls.at<.3&&!(k?.decided&&!k.abort&&Math.abs(k.contactAt-ls.at)<.3)){
      const b=s.ball,point=me.hit&&Math.abs(me.swing-ls.at)<.02?me.hit:k?.target&&Math.abs((k.target.at??ls.at)-ls.at)<.25?k.target:b?{x:b.x,y:b.y,z:b.z}:null;
@@ -277,16 +287,25 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
     base.pelvis.y+=.025*W*Math.abs(Math.sin(ph))/scale;
     [LFOOT,RFOOT].forEach(([fx,fz],i)=>{const sw=Math.sin(ph+(i?Math.PI:0)),stride=.2/scale;
      base.feet[i].set(fx+lx*stride*sw*W,Math.max(0,sw)*.09/scale*W,fz+lz*stride*sw*W);});}
-   if(k)mixPose(base,poseAt(k.plan.v,k.plan.g,t,k.plan.o),w,final);else copyPose(base,final);
+   // During undecided preparation while running, dashing or jumping, keep the feet alive (no ice-skating) while the upper body loads.
+   // After a decided hit (t > 0.64), if the player starts recovering (running/dashing/jumping), release the legs smoothly into footwork.
+   const dashActive=me.dash||(now-st.dashAt>=0&&now-st.dashAt<DASH+DASH_BACK);
+   const recovering=st.walk>.12||dashActive||(me.jump||0)>0;
+   const legW=k?(k.decided?(recovering?w*(1-between(t,.64,.82)):w):(me.jump>0||dashActive?0:w*(1-clamp(st.walk*1.4)))):0;
+   if(k)mixPose(base,poseAt(k.plan.v,k.plan.g,t,k.plan.o,scale),w,final,legW);else copyPose(base,final);
    if(now<st.fromAt+FADE){copyPose(final,tmp);mixPose(from,tmp,between(now,st.fromAt,st.fromAt+FADE),final);}
    combo(final,me,s,now,k,w,heading);
-   // where the figure stands: on the player, held at the stroke's start from the decision through the contact
+   // where the figure stands: held at the stroke's start through impact (t <= 0.58), then smoothly glides to me.x/y
+   // instead of snapping at t = 0.88 when the player starts recovering right after a shot.
    let x=me.x,y=me.y;
-   if(k?.decided&&k.anchor){x+=(k.anchor.x-x)*w;y+=(k.anchor.y-y)*w;}
+   const anchorW=k?.decided?w*(1-between(t,.58,.76)):0;
+   if(k?.decided&&k.anchor){x+=(k.anchor.x-x)*anchorW;y+=(k.anchor.y-y)*anchorW;}
    if(k?.offset){x+=k.offset.x*w;y+=k.offset.y*w;}
-   Object.assign(st.out,{x,y,z:(me.jump||0)*(1-w),heading,pose:final,t,w,label:k?k.plan.label:''});
+   // Combine physical jump with the clip's own air/hop without double-jumping and without dropping to the floor during prep/swings.
+   const clipAir=Math.max(0,(final.air||0)*scale);
+   Object.assign(st.out,{x,y,z:Math.max(0,(me.jump||0)-clipAir),heading,pose:final,t,w,label:k?k.plan.label:''});
    return st.out;
   },
-  reset(){st.stroke=null;st.fromAt=-1;st.dashAt=st.airAt=st.landAt=st.splitAt=-9;st.dashOn=st.airOn=false;}
+  reset(){st.stroke=null;st.lastSwing=null;st.lastShot=undefined;st.splitSeen=null;st.fromAt=-1;st.dashAt=st.airAt=st.landAt=st.splitAt=-9;st.dashOn=st.airOn=false;st.gait=st.walk=0;}
  };
 }

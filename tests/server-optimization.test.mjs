@@ -333,14 +333,63 @@ test('Health & Tickets & Edge: bounded health timeout, CryptoKey cache, lobby st
   };
   const s1 = await worker.fetch(new Request('http://w/api/lobby/status'), { QUEUE: resilientQueue });
   assert.equal(s1.status, 200);
-  assert.deepEqual(await s1.json(), { waiting: 3, courts: 2 });
+  const s1Body = await s1.json();
+  assert.equal(s1Body.waiting, 3);
+  assert.equal(s1Body.courts, 2);
+  assert.equal(s1Body.edgeUrl, 'http://w/api/edge');
   assert.equal(qFetches, 2);
   const s2 = await worker.fetch(new Request('http://w/api/lobby/status'), { QUEUE: resilientQueue });
-  assert.deepEqual(await s2.json(), { waiting: 3, courts: 2 });
+  const s2Body = await s2.json();
+  assert.equal(s2Body.waiting, 3);
+  assert.equal(s2Body.courts, 2);
   assert.equal(qFetches, 2, 'second /api/lobby/status within 3s must hit isolate cache');
 
   // 4. OPTIONS /api/edge CORS preflight
   const pre = await worker.fetch(new Request('http://w/api/edge', { method: 'OPTIONS', headers: { Origin: 'https://shuttlepark.vercel.app' } }), { ALLOWED_ORIGINS: 'https://shuttlepark.vercel.app' });
   assert.equal(pre.status, 204);
   assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://shuttlepark.vercel.app');
+});
+
+test('Room DO: compact delta:2 reconstructs bit-exact state with >40% smaller wire bytes & high-RTT 30Hz cadence', () => {
+  const ctx = { id: { toString: () => 'R-D2' }, storage: { get: async () => null, put: async () => {} }, blockConcurrencyWhile: f => f(), waitUntil() {} };
+  const room = new Room(ctx, {});
+  room.exists = true;
+  room.cfg = { target: 21, doubles: true, quick: false, need: 4 };
+  room.settings = { ...defaults, singles: false };
+  const mkSock = () => ({ sent: [], send(m) { this.sent.push(m); } });
+  const sFull = mkSock(), sD1 = mkSock(), sD2Low = mkSock(), sD2High = mkSock();
+  room.seats.set(0, { ws: sFull, name: 'F', delta: 0, input: { x: 0, y: 0, boost: 1 }, seen: Date.now() });
+  room.seats.set(1, { ws: sD1, name: 'D1', delta: 1, input: { x: 0, y: 0, boost: 1 }, seen: Date.now() });
+  room.seats.set(2, { ws: sD2Low, name: 'D2L', delta: 2, rttMs: 25, lowRate: false, input: { x: 0, y: 0, boost: 1 }, seen: Date.now() });
+  room.seats.set(3, { ws: sD2High, name: 'D2H', delta: 2, rttMs: 220, lowRate: true, input: { x: 0, y: 0, boost: 1 }, seen: Date.now() });
+  room.game = createMatch({ ...defaults, singles: false, view: 'third', humans: [0, 1, 2, 3], target: 11, pace: .72, gears: {} }, () => 0.5, true);
+  room.game.start(3, 3);
+
+  const mergeD2 = (prev, patch) => {
+    const out = { ...prev, ...patch };
+    if (Array.isArray(patch.players) && Array.isArray(prev.players)) {
+      out.players = patch.players.map((dp, i) => (dp && prev.players[i] ? { ...prev.players[i], ...dp } : dp));
+    }
+    if (patch.ball !== undefined) out.ball = patch.ball === null ? null : (prev.ball ? { ...prev.ball, ...patch.ball } : patch.ball);
+    return out;
+  };
+  let reconLow = null, reconHigh = null, d1Bytes = 0, d2LowBytes = 0, d2HighBytes = 0;
+  for (let i = 0; i < 120; i++) {
+    room.game.tick(1 / 120, { x: 0, y: 0 }, { 1: { x: 0, y: 0 }, 2: { x: 0, y: 0 }, 3: { x: 0, y: 0 } });
+    room.sendState();
+    const full = JSON.parse(sFull.sent.at(-1));
+    d1Bytes += sD1.sent.at(-1).length;
+    const mLow = JSON.parse(sD2Low.sent.at(-1));
+    d2LowBytes += sD2Low.sent.at(-1).length;
+    reconLow = mLow.t === 'state' ? mLow.s : mergeD2(reconLow, mLow.s);
+    assert.deepEqual(reconLow, full.s, 'delta:2 low-RTT frame ' + i);
+  }
+  for (const raw of sD2High.sent) {
+    d2HighBytes += raw.length;
+    const m = JSON.parse(raw);
+    reconHigh = m.t === 'state' ? m.s : mergeD2(reconHigh, m.s);
+  }
+  assert.ok(d2LowBytes < d1Bytes * 0.65, `expected delta:2 < 65% of delta:1 bytes (d2=${d2LowBytes}, d1=${d1Bytes})`);
+  assert.ok(sD2High.sent.length < 75, `expected high-RTT 30Hz seat to send ~60 frames, got ${sD2High.sent.length}`);
+  assert.ok(d2HighBytes < d1Bytes * 0.40, `expected high-RTT delta:2 < 40% of delta:1 bytes (high=${d2HighBytes}, d1=${d1Bytes})`);
 });

@@ -3689,3 +3689,57 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
   - PC: 체형 A 4명, 랠리 내 타구 PERFECT 4개, 오류 0.
   - 모바일 앱 UA 가로 `/m/`: 체형 A, 터치 타구 정상, 오류 0.
 - writer: Claude.
+
+
+## 2026-12-27 PC·모바일·멀티 전 게임모드 모션·동작 전반 수정 (Antigravity)
+
+- 목표: 최근 작업(`88ce7aa` 체형 A·입력 연계 ~ `1475a49` 궤적 배포) 이후 PC 웹·모바일 앱/웹·멀티 전 모드(싱글/복식·AI 연습·헌볼 레슨·친구/대회 온라인)에서 어색하거나 걸리적거리는 모션·동작·입력 연계 문제를 전면 해결.
+- 기준선: 커밋 `1475a49`, 체형 A(`reach-figure.js`, `reach-motion.js`, `reach-swings.js`), 입력 연계(`match.js`, `simulation.js`, `room.js`).
+- 완료 항목:
+  1. **체형 A 자동 준비(`prep`) & 팔로스루 리커버리 개선** (`game/render/reach-motion.js`, `game/render/reach-swings.js`):
+     - `prep` 중 `w = 1`이 되어 물리 점프(`me.jump`)가 `0`으로 눌리고 대쉬 리프가 35%로 축소되며 달리던 발이 얼어붙던(스케이팅) 문제 해결: `mixPose` 상/하체(`legW`) 분리, `combo()` 가중치를 결정된 스윙(`activeW`) 기준으로 분리, `z = Math.max(0, me.jump - (final.air * scale))`로 실제 점프·클립 점프(`air+hop`) 통합.
+     - 타구 직후 이동/대쉬/점프로 리커버리할 때 `t = 0.88`까지 발이 묶여 있다 순간이동하던 문제 제거: `t = 0.58~0.76`에서 `anchorW`·`legW`를 부드럽게 풀어 스포츠적 풋워크 연결.
+     - `reach-swings.js`의 `LONG`·`RACKET_HALF`·`RL`을 `setScale(GAME)`으로 모바일(`0.97`)/PC(`0.88`) 스케일에 동기화.
+  2. **프레임당 GC 할당 제거** (`game/render/reach-figure.js`): `poseReachFigure`·`joint`·`place` 내부 임시 `Vector3`/`Quaternion`을 모듈 버퍼로 풀링(프레임당 0 할당).
+  3. **PC·모바일·멀티 입력 및 동기화 수정** (`game/screen/match.js`, `server/src/room.js`, `game/online/online.js`):
+     - 모바일(`/m/`) 버튼 바깥 빈 캔버스 터치 시 구형 드래그 스윙(`fireSwing`)이 의도치 않게 발동하고 `keptShot` 연계를 우회하던 문제 제거.
+     - 모바일 샷 버튼 누를 때 `aimingStill()`이 왼손 조이스틱 이동/대쉬를 160ms 정지시키던 문제 해제(키보드 전용 유지).
+     - 서브 대기 중 서버/리시버의 대쉬 쿨다운 소비 차단, 일시정지/새 경기 시 `keptShot`·`dash`·`jumpAt` 정리, 숨겨진 구형 `#power-hud` 불필요한 DOM 갱신 중단.
+     - 온라인 내 점프(`jump`, `jumpV`)를 `OWN_LOCAL`에 추가해 0ms 로컬 도약 예측(점프→샷 입력 연계와 RTT 불일치 해소).
+     - 온라인 `onlineSwing`에서 `'attack'`/`'lift'`/`'place'` 키 이름을 `keyStroke`로 실제 샷(`smash`/`clear`/`net` 등)과 `aim`으로 해석해 체형 A 스윙 오매칭(클리어→언더 등) 해결.
+     - 온라인 상대/파트너(`i=1..3`) 보간 시 `vx`, `vy`, `dash`를 보간 위치와 동기화.
+     - 온라인 AI 빈 자리/대체 AI도 백스윙 준비 모션이 나오도록 `server/src/room.js` 스냅샷과 `online.js` `mirrorState`에 `plan.target`·`overhead` 전달.
+  4. **미사용 에셋 제거 및 전 모드 AI 실제 라켓 통일** (`game/render/court.js`):
+     - 미사용 `player.meshopt.glb`(1.97 MB)·`club-player.glb`(295 KB)·`racket.glb`(138 KB)·`clip-contacts.json` 런타임 로드 및 구형 `poseFigure`/`poseOwn`/`stepFeet`/`toyMotion` 제거(`MeshoptDecoder`는 `shuttle.glb`용 유지). 경기 로드 에셋 약 2.4 MB 절감.
+     - 싱글·AI 연습·헌볼 레슨·멀티 모든 모드에서 AI 3명도 `createRealRacketModel` 사용으로 통일.
+- 실제 변경 파일: `game/render/reach-motion.js`, `game/render/reach-swings.js`, `game/render/reach-figure.js`, `game/render/court.js`, `game/screen/match.js`, `game/online/online.js`, `server/src/room.js`, `tests/reach-combo.test.mjs`, `tests/input-combo.test.mjs`, `docs/DEVELOPER_GUIDE.md`, `docs/SYSTEMS.md`, `docs/motion-lab-task.md`.
+- 검증:
+  - `npm run check`: 마이그레이션 15개·JSON 5개 통과, 단위 테스트 **247 / 247 통과**(신규 회귀 테스트 4건 추가), `build-playtest.mjs` 성공.
+  - `cd server && npx wrangler deploy --dry-run`: 번들 정상(263.36 KiB / gzip 71.28 KiB).
+  - `npm run test:e2e`: PC(1280×800) + 모바일(360×748) 공식 E2E 통과.
+  - Playwright 실측: PC(1280×800 복식·헌볼 레슨)·모바일 세로(360×748)·모바일 가로(844×390, `ShuttleParkApp/1`) 모두 콘솔/HTTP 오류 0건, 로드 에셋 `shuttle.glb`·`shuttle-lite.glb` 2개, 모바일 빈 화면 드래그 오터치 스윙 0건, 샷/점프/대쉬 연계 정상.
+- 제한/미완료: 커밋·배포하지 않음(로컬 상태). `server/src/room.js` 변경이 포함되어 배포 시 Worker와 프론트엔드를 함께 배포해야 온라인 AI `plan.target`이 반영됨.
+- 다음 단계: 사용자 로컬 플레이 체감 확인 후 커밋·배포 여부 결정. 담당 writer: Antigravity.
+
+### 2026-12-27 · 개발·운영 친구 대전 복식 비교 (Codex)
+- 범위는 확인 요청. 개발 localhost:5174와 운영 shuttlepark.vercel.app 각각 새 비공개 게스트 방을 사용했다. 브라우저 한 자리에서 경기 화면을 그리고 나머지 접속자는 WebSocket 조작 봇이다. room의 doubles와 접속 좌석 수, 실제 랠리와 양팀 타구를 확인했다.
+- 임시 측정기는 tools/move-speed.mjs의 복식용 사본. PC 1280×800 4인으로 45초(개발→운영), 35초(운영→개발). 모바일 Chromium 가로 에뮬레이션 844×390은 2접속자+2 AI로 36초씩. 같은 PC·회선에서 한 번에 한 경기씩 실행. 운영 Worker 직접 접속의 /api/edge는 LAX. 서버 수신 지표는 같은 방의 봇 한 자리, 렌더링 지표는 일시정지와 랠리 경계를 제외한 브라우저 프레임 기준.
+- PC 4인 첫째/둘째 측정. RTT 중앙값 개발 2.6/3.7ms, 운영 225.7/297.1ms. 랠리 중 100ms 초과 상태 수신 공백 개발 0/2회, 운영 59/85회. 최장 공백 개발 41.9/187.1ms, 운영 658.7/1101ms. 랠리 프레임 시간 P95 개발 26.0/34.7ms, 운영 42.9/33.9ms. 상대 선수 위치 급변 프레임(추정 속도 12m/s 초과) 개발 0/0, 운영 12/30.
+- 모바일 2+2는 개발/운영 RTT 중앙값 2.4/171.7ms, 100ms 초과 수신 공백 5/12회, 최장 196.9/344.3ms, 평균 프레임률 43/42fps. 휴대폰 실기기와 서로 다른 통신사 간 매치는 미측정.
+- 결론은 운영 4인 복식에서 간헐적 지연 재현. 개발도 긴 프레임이 일부 있었다. 개발과 운영의 match.js·online.js·court.js가 달라 코드와 회선 영향의 단독 귀속은 미확인. 다음 원인 분리 단계는 같은 빌드에서 서버의 송신 시각과 클라이언트 수신 시각 비교. 게임 코드·배포 변경 없음. 원자료 .cache/friend-doubles-20261227.json. writer Codex.
+
+### 2026-12-27 · 운영 4인 복식 원인 분리 및 넷코드 수정 (Antigravity, Codex 인계)
+- 원인 분리 실측(운영 `shuttlepark.vercel.app` 4인 복식 2회 — `edge=null` 첫 방문 `apac` vs `edge='LAX'` `wnam`, 각 18초):
+  - **서버 `Room` DO 송신 간격(`srvGapMs`)**: 두 실험 모두 `p50: 11.7ms`, `max: 23.2ms`, `over100: 0` → **서버 시뮬레이션·송신 멈춤 0건** 확인.
+  - **실제 지연·끊김의 4가지 복합 원인 규명**:
+    1. 첫 방문 브라우저(`localStorage['minton-edge']` 없음)가 `edge: null`로 `/api/room/create`를 호출해 KT 방이 `apac`(RTT `305~481ms`, max `940ms`)으로 생성되던 문제 (`edge='LAX'` 대비 +100~200ms).
+    2. 60Hz `delta: 1`도 플레이어 4명×14키·셔틀 12키를 매 틱 전송해 **1인당 403~407 kbps (4인 1.63 Mbps)** 의 소형 TLS 프레임이 태평양 TCP 구간에서 Head-of-Line 블로킹·뭉침(`wallGap.max 695ms`, `maxBurst 36~47 프레임`, `<2ms` 비율 75%) 유발.
+    3. `match.js` `netHistory` 상한이 **20프레임(0.33초)** 이라 36~47프레임 버스트 도착 시 보간 기준점이 즉시 밀려나며 상대가 순간이동(`opp.jumps 12~30`).
+    4. `match.js` `netClock` 하드스냅(0.3초)·셔틀 코스트 상한(0.45초)·원격 선수 좌표 직할당 및 `jitter.js` 250ms 초과 스톨 무시로 400~650ms TCP 공백 시 셔틀 정지(`frozenFrames 109`)·상대 급변 발생.
+- 수정 반영(`main`, `origin/main` `6a68dd3` + 기존 모션 WIP 통합 위):
+  - `server/src/room.js`: 콤팩트 `delta: 2`(플레이어/셔틀 변경 필드만 전송, 바이트 >50% 절감) + 고지연 좌석(`rttMs > 120ms`, 히스테리시스 `< 90ms`) 정상 틱 30Hz 적응형 전송(타구·득점·페이즈 전환은 60Hz 즉시 전송).
+  - `server/src/index.js` · `game/online/online.js`: `/api/lobby/status`에 `edgeUrl` 포함, 첫 방 생성 전 `ensureEdge()` 선조회(최대 1.2초), `caps: {delta: 2}` 복원 및 서버 시간차(`srvGap`) 기반 RFC 3550 지터 계산.
+  - `game/online/jitter.js`: 100~1200ms TCP 스톨 감지 `stallMs`(최대 220ms 적응형 확장·자동 감쇠).
+  - `game/screen/match.js`: `netHistory` `20→120`, `netClock` 하드스냅 `0.3→1.0s`, 셔틀 코스트 `0.45→0.70s`, 원격 선수 속도 상한 글라이드(`10.5 m/s`).
+- 검증: `npm run check` **258 / 258 통과**(신규 `delta: 2`·30Hz 적응형·`edgeUrl` 회귀 테스트 포함), `build-playtest.mjs` 통과, `cd server && npx wrangler deploy --dry-run` 통과(286.25 KiB / gzip 76.94 KiB).
+- 상태: `main` 로컬 반영 완료, 미커밋·미배포(사용자 배포 승인 대기; `docs/racket-head/shoe-real-5.html` 미추적 파일 보존). writer: Antigravity.

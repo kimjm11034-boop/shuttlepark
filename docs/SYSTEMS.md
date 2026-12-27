@@ -19,8 +19,9 @@
 | 3D 장면·카메라·선수 | `game/render/` | `court.js` | 코트·경기장 렌더, **카메라(`preset`·`chase`)**, 내 라켓 표시(`poseOwn`), 착지 표시, **바닥의 콕(미끄러짐·레슨 때 남기기)**, 콕을 가리는 선수 반투명 | `racket-face`(일부) |
 | | | `racket-model.js` | 내 라켓 모델(참고 디자인 시트: 프레임·네온 띠·스트링·그립) | |
 | | | `arena.js` · `crowd.js` | 관중석·전광판 · 관중 | |
-| | | `figure.js` | 장난감 선수 몸(머리·몸통·손·발), 유니폼 색(`paintFigure`), 코스튬(`dressHead`) | |
-| | | `player-motion.js` · `motion-rules.js` | 상대·파트너 모션(클립 재생·발놀림·타점 맞춤) | `player-motion`, `doubles-player` |
+| | | `figure.js` | 상점 피팅 모델·코스튬(`dressHead`) | `club-player` |
+| | | `reach-figure.js` · `reach-motion.js` · `reach-swings.js` · `racket-real.js` | 경기 4인 체형 A(팔 2/3) 절차적 선수·거리 규칙 스윙·입력 연계(대쉬 리프·점프·스플릿·리커버리)·실제 라켓 모델 | `reach-combo`, `input-combo`, `netcode-perf` |
+| | | `player-motion.js` · `motion-rules.js` | 구형 GLB 모션 실험실/테스트용 클립 컨트롤러 | `player-motion`, `doubles-player` |
 | 라켓 스윙 | `game/racket/` | `swing.js` | 내 라켓의 **준비 자세·콕 추적·백스윙·스윙 경로·임팩트 면 정렬·팔로스루와 마무리 유지·손 도달 48cm**, 마우스 제스처 추적 | `racket-face`, `third` |
 | | | `config.js` | 스윙 감도 등 조정값 | |
 | 조작법 그림 | `game/guide/` | `guide.js` | 조작법 창: 키보드 3키·타이밍 5단계·코스 그림, 모바일 버튼 | |
