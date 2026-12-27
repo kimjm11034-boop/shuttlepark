@@ -110,7 +110,7 @@ export function createAvatar(canvas) {
     const newRacket = !racket || equip.racket !== next.racket || equip.grip !== next.grip || equip.stringColor !== next.stringColor || lastStencilKey !== sKey;
     equip = {...next}; lastStencilKey = sKey;
     const u = uniformById(equip.uniform), s = shoeById(equip.shoes);
-    paintFigure(fig.root, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent});
+    paintFigure(fig.root, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent, pattern: u.pattern});
     dressHead(fig.head, [equip.head, equip.face].filter(Boolean));
     fig.head.getObjectByName('costume')?.traverse(o => { if (o.isMesh) o.castShadow = true; });
     if (newRacket) setRacket();

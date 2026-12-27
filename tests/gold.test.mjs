@@ -52,8 +52,14 @@ test('single play score validation blocks ties, inflated scores and mismatches',
 test('shop catalogue: prices, free items, consumable ticket', () => {
   assert.deepEqual(catalogItem('racket:thunder'), { item: 'racket:thunder', price: 1800, minTier: 0 });
   assert.equal(catalogItem('racket:starter').price, 0);
-  assert.equal(catalogItem('head:cap').price, 500);
+  assert.equal(catalogItem('head:cap').price, 300);
+  assert.equal(catalogItem('head:crown').price, 300);
+  assert.equal(catalogItem('head:headphones').price, 300);
+  assert.equal(catalogItem('face:browline').price, 300);
   assert.equal(catalogItem('face:cap'), null);
+  assert.equal(catalogItem('uniform:blue').price, 400);
+  assert.equal(catalogItem('uniform:taegeuk').price, 400);
+  assert.equal(catalogItem('uniform:aurora').price, 400);
   assert.equal(catalogItem('grip:#f4f4f0').price, 0);
   assert.equal(catalogItem('grip:#e23b3b').price, 200);
   assert.equal(catalogItem('rename').consumable, true);
@@ -118,9 +124,9 @@ test('ledger: sign-up gift, single play once, buying, renaming, promotion gifts,
   assert.equal((await send('result', { match: '1-2-3-5', rank: 0, won: true, margin: 1, score: [9, 15], token: start5.token }, cookie)).status, 400);
   assert.equal((await send('result', { match: '1-2-3-5', rank: 0, won: false, margin: 0, score: [15, 15], token: start5.token }, cookie)).status, 400);
   assert.equal((await send('result', { match: '1-2-3-5', rank: 0, won: true, margin: 30, score: [30, 0], token: start5.token }, cookie)).status, 400);
-  // Buying: a 500 uniform, then a racket that costs more than what is left.
+  // Buying: a 400 uniform (flat price), then a racket that costs more than what is left.
   const bought = await send('buy', { item: 'uniform:blue' }, cookie);
-  assert.equal(bought.user.coins, 52);
+  assert.equal(bought.user.coins, 152);
   assert.deepEqual(bought.user.owned, ['uniform:blue']);
   assert.equal((await send('buy', { item: 'uniform:blue' }, cookie)).status, 409);
   assert.equal((await send('buy', { item: 'racket:thunder' }, cookie)).status, 402);
@@ -132,17 +138,17 @@ test('ledger: sign-up gift, single play once, buying, renaming, promotion gifts,
   raw.prepare("INSERT INTO gold_log(account, amount, reason, ref, at) VALUES(?, 2000, 'test', 'test', ?)").run(id, Date.now());
   const renamed = await send('nickname', { nickname: '새금화왕' }, cookie);
   assert.equal(renamed.user.nickname, '새금화왕');
-  assert.equal(renamed.user.coins, 52 + 2000 - 1000);
+  assert.equal(renamed.user.coins, 152 + 2000 - 1000);
   // Promotion gift (12-11): by the ranking tier. Single-play promotions pay nothing; three big tournament wins reach
   // D조 -> +300, once.
   const me = async () => (await (await fetch(root + 'me', { headers: { cookie } })).json()).user;
   for (let i = 0; i < 4; i++) raw.prepare('INSERT INTO ranked_log(account, match, rank, won, at, margin) VALUES(?,?,?,?,?,?)').run(id, 'p' + i, 0, 1, Date.now() + i, 15);
-  assert.equal((await me()).coins, 1052);
+  assert.equal((await me()).coins, 1152);
   for (let i = 0; i < 3; i++) raw.prepare('INSERT INTO ranking_log(account, room, won, margin, at) VALUES(?,?,?,?,?)').run(id, 'r' + i, 1, 15, Date.now() + i);
   const promoted = await me();
   assert.equal(promoted.ranking.rank, 1);
-  assert.equal(promoted.coins, 1052 + 300);
-  assert.equal((await me()).coins, 1352);
+  assert.equal(promoted.coins, 1152 + 300);
+  assert.equal((await me()).coins, 1452);
 });
 
 test('tier benefits switched off: only the sign-up gift', async () => {

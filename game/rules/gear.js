@@ -57,20 +57,32 @@ export const SHOES = [
   shoe('allcourt', '올코트', '균형 강화', [66, 66, 66], '#111827', '#7dd3fc', 1600),
 ];
 
-// Uniforms: colours only - jersey, trim band, shorts.
-const uniform = (id, name, jersey, trim, shorts, price = 0, owned = false) => ({id, name, jersey, trim, shorts, price, owned});
+export const UNIFORM_PRICE = 400;
+export const COSTUME_PRICE = 300;
+// Uniforms: colours + optional pro-tour jersey pattern (game/render/uniforms-real.js). All paid uniforms share UNIFORM_PRICE (400G).
+const uniform = (id, name, jersey, trim, shorts, price = UNIFORM_PRICE, owned = false, extra = {}) =>
+  ({id, name, jersey, trim, shorts, price, owned, ...extra});
 export const UNIFORMS = [
-  // Reference club kit and the original white outfit are both starter looks.
+  // Reference club kit and the original white outfit are both free starter looks.
   uniform('basic', '클럽 블루', '#3158b7', '#fbfaf4', '#191e29', 0, true),
   uniform('white', '기본 흰 티', '#f4f4f0', '#f4f4f0', '#d6d8d3', 0, true),
-  uniform('blue', '블루 경기복', '#2f7de1', '#ffffff', '#1b2735', 500),
-  uniform('lime', '라임 스트라이프', '#c8f03c', '#1b2735', '#1b2735', 600),
-  uniform('redwhite', '화이트 레드', '#f6f6f2', '#e23b3b', '#e23b3b', 600),
-  uniform('blackgold', '블랙 골드', '#17181c', '#f5c542', '#17181c', 800),
-  uniform('sky', '스카이 블루', '#8fd3ff', '#ffffff', '#24476b', 600),
-  uniform('pink', '파스텔 핑크', '#ffb7cf', '#ffffff', '#6b4b5e', 600),
-  uniform('purple', '미드나잇 퍼플', '#4b2c83', '#c9a7ff', '#1c1330', 700),
-  uniform('sunset', '오렌지 썬셋', '#ff8a3d', '#ffe08a', '#3b2316', 700),
+  uniform('blue', '블루 경기복', '#2f7de1', '#ffffff', '#1b2735'),
+  uniform('lime', '라임 스트라이프', '#c8f03c', '#1b2735', '#1b2735'),
+  uniform('redwhite', '화이트 레드', '#f6f6f2', '#e23b3b', '#e23b3b'),
+  uniform('blackgold', '블랙 골드', '#17181c', '#f5c542', '#17181c'),
+  uniform('sky', '스카이 블루', '#8fd3ff', '#ffffff', '#24476b'),
+  uniform('pink', '파스텔 핑크', '#ffb7cf', '#ffffff', '#6b4b5e'),
+  uniform('purple', '미드나잇 퍼플', '#4b2c83', '#c9a7ff', '#1c1330'),
+  uniform('sunset', '오렌지 썬셋', '#ff8a3d', '#ffe08a', '#3b2316'),
+  // 12-27 (user): 8 pro-tour patterned badminton uniforms (400G flat price).
+  uniform('taegeuk', '코리아 네이비 태극', '#13285e', '#e11d48', '#0f1f45', UNIFORM_PRICE, false, {pattern: 'taegeuk', note: '국가대표 태극 웨이브 · 투어 저지'}),
+  uniform('thunder', '썬더 볼트 지오메트릭', '#14171f', '#a3e635', '#14171f', UNIFORM_PRICE, false, {pattern: 'thunder', note: '네온 라임·시안 번개 절개 패턴'}),
+  uniform('sakura', '사쿠라 블로섬 투어', '#fbcfe8', '#be185d', '#5b2a44', UNIFORM_PRICE, false, {pattern: 'sakura', note: '파스텔 핑크 그라데이션 · 벚꽃 잎'}),
+  uniform('blaze', '블레이즈 파이어 웨이브', '#b91c1c', '#fbbf24', '#18181b', UNIFORM_PRICE, false, {pattern: 'blaze', note: '크림슨 불꽃 3중 V-쉐브론'}),
+  uniform('aqua', '아쿠아 스피드 메쉬', '#0284c7', '#5eead4', '#f1f5f9', UNIFORM_PRICE, false, {pattern: 'aqua', note: '스카이블루·민트 사선 · 쿨링 메쉬'}),
+  uniform('champgold', '챔프 블랙 & 24K 골드', '#111318', '#fde68a', '#111318', UNIFORM_PRICE, false, {pattern: 'champgold', note: '매트 블랙 & 24K 골드 더블 쉐브론'}),
+  uniform('clubpolo', '클럽 클래식 민트 폴로', '#124e41', '#fbf7ec', '#1b2a24', UNIFORM_PRICE, false, {pattern: 'clubpolo', note: '명문 클럽 아이보리 카라 폴로'}),
+  uniform('aurora', '오로라 프리즘 리미티드', '#f8f7f4', '#c9a24e', '#e7e5e4', UNIFORM_PRICE, false, {pattern: 'aurora', note: '펄 화이트 · 파스텔 오로라 웨이브'}),
 ];
 
 // Grips: any colour; these are the shelf colours (a custom colour can be picked too).
@@ -179,12 +191,14 @@ export function applyStringWear(state, stats = {}, rng = Math.random) {
   };
 }
 
-// Costumes: one per slot (head, face).
-const costume = (id, name, slot, price) => ({id, name, slot, price});
+// Costumes: one per slot (head, face). Upgraded realistic 3D models + 3 new items, all at flat COSTUME_PRICE (300G).
+const costume = (id, name, slot, price = COSTUME_PRICE) => ({id, name, slot, price});
 export const COSTUMES = [
-  costume('cap', '야구 모자', 'head', 500), costume('beanie', '비니', 'head', 500), costume('headband', '헤드밴드', 'head', 300),
-  costume('visor', '썬캡', 'head', 400), costume('bucket', '버킷햇', 'head', 500), costume('crown', '왕관', 'head', 1500),
-  costume('round', '동그란 안경', 'face', 400), costume('sunglasses', '선글라스', 'face', 500), costume('goggles', '스포츠 고글', 'face', 600),
+  costume('cap', '프로 볼캡', 'head'), costume('beanie', '리브 니트 비니', 'head'), costume('headband', '프로 테리 헤드밴드', 'head'),
+  costume('visor', '투어 스포츠 썬캡', 'head'), costume('bucket', '코튼 트윌 버킷햇', 'head'), costume('crown', '챔프 골드 크라운', 'head'),
+  costume('bandana', '프로 스포츠 반다나', 'head'), costume('headphones', '스튜디오 무선 헤드폰', 'head'),
+  costume('round', '티타늄 라운드 안경', 'face'), costume('sunglasses', '웨이페어러 선글라스', 'face'), costume('goggles', '에어로 스포츠 고글', 'face'),
+  costume('browline', '하프림 브로우라인 안경', 'face'),
 ];
 
 export const racketById = id => RACKETS.find(r => r.id === id) ?? RACKETS[0];

@@ -3,6 +3,7 @@
 // stay per player. No racket here: the match places its own racket models from the pose.
 import * as THREE from 'three';
 import {LR,ANKLE,HIPX,ARM,TS,torsoW,V,D2R,smooth} from './reach-swings.js';
+import {applyCylUV,getJerseyTextures} from './uniforms-real.js';
 const TAU=Math.PI*2,UP=new THREE.Vector3(0,1,0);
 
 const std=(hex,rough,double)=>new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:0,side:double?THREE.DoubleSide:THREE.FrontSide});
@@ -36,7 +37,12 @@ export function createReachFigure({jersey}={}){
  const p=LR,root=new THREE.Group(),pelvis=new THREE.Group();root.add(pelvis);pelvis.matrixAutoUpdate=false;
  const add=(geo,mat,parent=root)=>{const m=new THREE.Mesh(geo,mat);parent.add(m);return m;};
  const f={root,pelvis,body:pelvis,mats:M,hands:[],arms:[],legs:[],feet:[]};
- add(surfaceGeo(TS.map(t=>{const w=torsoW(t);return rowRing([-.07+t*p.torsoH,w,w*p.depth]);}),40,TS.slice(1).map((_,i)=>(i===6||i===8)?1:0)),[M.jersey,M.trim],pelvis);
+ // Torso uses its own jersey/trim materials so patterned pro jerseys paint cleanly on the torso while upper-arm sleeves keep solid base colour.
+ const torsoJersey=M.jersey.clone(),torsoTrim=M.trim.clone();
+ const torsoGeo=surfaceGeo(TS.map(t=>{const w=torsoW(t);return rowRing([-.07+t*p.torsoH,w,w*p.depth]);}),40,TS.slice(1).map((_,i)=>(i===6||i===8)?1:0));
+ applyCylUV(torsoGeo);
+ f.torsoMats=[torsoJersey,torsoTrim];
+ add(torsoGeo,f.torsoMats,pelvis);
  const h=p.hipW,b=-(p.hipDrop+.076),dz=.68*p.depth/.66;
  add(surfaceGeo([[b,.8*h],[b+.017,.96*h],[b+.077,h],[-.038,.98*h],[-.02,.92*h]].map(([y,r])=>rowRing([y,r,r*dz])),36,null),M.shorts,pelvis);
  const top=p.torsoH-.07,cw=torsoW(1);
@@ -56,7 +62,7 @@ export function createReachFigure({jersey}={}){
  const fg=tubeGeo([[0,.8*aw],[.06,.94*aw],[.4,.95*aw],[.9,.78*aw],[1,.55*aw]],null);
  for(let i=0;i<2;i++)f.arms.push([add(ug,[M.jersey,M.skin]),add(fg,M.skin)]);
  f.hand=f.hands[1];f.meshes=[];root.traverse(o=>{if(o.isMesh){o.castShadow=false;f.meshes.push(o);}});
- f.fadeMats=Object.values(M);for(const m of f.fadeMats)m.userData.alpha=m.opacity;f.fade=1;
+ f.fadeMats=[...Object.values(M),...f.torsoMats];for(const m of f.fadeMats)m.userData.alpha=m.opacity;f.fade=1;
  return f;
 }
 function joint(a,b,l1,l2,hint){const ax=V().subVectors(b,a);let d=ax.length();ax.divideScalar(d||1);d=Math.min(Math.max(d,1e-3),l1+l2-1e-4);
@@ -64,8 +70,20 @@ function joint(a,b,l1,l2,hint){const ax=V().subVectors(b,a);let d=ax.length();ax
  return a.clone().addScaledVector(ax,x).addScaledVector(perp,h);}
 function place(m,a,b){const d=V().subVectors(b,a),L=d.length()||1e-4;m.position.copy(a);m.quaternion.setFromUnitVectors(UP,d.divideScalar(L));m.scale.set(1,L,1);}
 
-// Team colours / the shop uniform and shoes on one figure.
-export function paintReach(f,colors={}){for(const [k,c] of Object.entries(colors))if(c&&f.mats[k])f.mats[k].color.set(c);}
+// Team colours / the shop uniform (solid or pro-tour patterned) and shoes on one figure.
+export function paintReach(f,colors={}){
+ for(const [k,c] of Object.entries(colors))if(c&&f.mats[k])f.mats[k].color.set(c);
+ const tex=colors.pattern?getJerseyTextures(colors.pattern):null;
+ const [tj,tt]=f.torsoMats||[];
+ if(!tj||!tt)return;
+ if(tex){
+  for(const m of [tj,tt]){m.color.set('#ffffff');m.map=tex.map;m.bumpMap=tex.bumpMap;m.bumpScale=.005;m.needsUpdate=true;}
+ }else{
+  for(const m of [tj,tt]){if(m.map||m.bumpMap){m.map=null;m.bumpMap=null;m.needsUpdate=true;}}
+  if(colors.jersey)tj.color.set(colors.jersey);
+  if(colors.trim)tt.color.set(colors.trim);
+ }
+}
 // P: a pose from reach-swings.js poseAt() (figure units, the root's own frame). look: world point the head turns to.
 export function poseReachFigure(f,P,look){
  f.pelvis.position.copy(P.pelvis);f.pelvis.quaternion.copy(P.q);f.pelvis.updateMatrix();

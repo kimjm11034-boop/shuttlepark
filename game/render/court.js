@@ -123,7 +123,7 @@ export async function createCourt(canvas,settings){
   f.groundShade.rotation.x=-Math.PI/2;scene.add(f.groundShade);
  }
  // My uniform, shoes and costume (12-04, shop).
- {const u=uniformById(kit.uniform),sh=shoeById(kit.shoes);paintReach(figures[0],{jersey:u.jersey,trim:u.trim,shorts:u.shorts,shoe:sh.color,shoeAccent:sh.accent});
+ {const u=uniformById(kit.uniform),sh=shoeById(kit.shoes);paintReach(figures[0],{jersey:u.jersey,trim:u.trim,shorts:u.shorts,shoe:sh.color,shoeAccent:sh.accent,pattern:u.pattern});
   // Costumes are made for the club player's 0.3 head; body A's head is smaller.
   dressHead(figures[0].head,[kit.head,kit.face].filter(Boolean)).scale.setScalar(LR.head/.3);}
  // A figure standing between the camera and the shuttle turns see-through so the shuttle never disappears behind it.
