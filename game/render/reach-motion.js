@@ -34,7 +34,8 @@ export function groupForShot(type,h){
   case 'slice':return h>=1.4?'cutA':'cutD';
   case 'drive':return 'drive';
   case 'block':return 'block';
-  case 'lift':case 'long':case 'short':return 'under';
+  case 'lift':return 'under';
+  case 'long':case 'short':return 'serve';
   // a net shot met high (the match plays it up to head height): a push-style tap, not a hairpin swing
   case 'net':case 'crossNet':return h>=1.3?'push':'net';
   case 'push':return 'push';
@@ -57,9 +58,9 @@ export function guessGroup(h,front,overhead=null){
 const FIT=.1;
 const FALLBACK={net:['net','push','block','drive','under'],push:['push','drive','block'],   // a push never turns into a hairpin
  high:['over','cutA','push','drive'],mid:['drive','under','block','back','cutD','push'],low:['under','block','cutD','net','drive'],
- serve:['under','block','back','drive','push']};
-export function planFor(gid,x,f,h,cross,scale,band=null){
- const at=(id,k=1)=>makePlan({g:id,x:x*k,f:f*k,h,cross,sub:0},scale);
+ serve:['serve','under','block','back','drive','push']};
+export function planFor(gid,x,f,h,cross,scale,band=null,sub=0){
+ const at=(id,k=1)=>makePlan({g:id,x:x*k,f:f*k,h,cross,sub},scale);
  const edge=id=>{const c=makePlan({g:id,x,f,h,cross,sub:0},scale).c;return at(id,c.max*.97/Math.max(c.d,1e-3));};
  const first=at(gid);if(!first.none&&first.miss<=FIT)return first;
  const list=FALLBACK[band??(h>=1.4?'high':h>=.6?'mid':'low')].filter(id=>id!==gid);
@@ -95,6 +96,7 @@ function mixPose(a,b,w,out={},legW=w){
  out.feet=[0,1].map(i=>(out.feet?.[i]||V()).lerpVectors(a.feet[i],b.feet[i],legW));
  out.twist=a.twist+(b.twist-a.twist)*w;out.air=a.air+(b.air-a.air)*legW;out.ow=a.ow+(b.ow-a.ow)*w;
  out.grip=(a.grip||0)+((b.grip||0)-(a.grip||0))*w;out.hit=(a.hit||0)+((b.hit||0)-(a.hit||0))*w;
+ out.elbowBias=w>=.5&&b.elbowBias?b.elbowBias.clone():w<.5&&a.elbowBias?a.elbowBias.clone():null;
  return out;
 }
 function copyPose(a,out={}){
@@ -102,7 +104,8 @@ function copyPose(a,out={}){
  out.q=(out.q||new THREE.Quaternion()).copy(a.q);out.E=(out.E||new THREE.Quaternion()).copy(a.E);
  out.axis=(out.axis||V()).copy(a.axis);out.normal=(out.normal||V()).copy(a.normal);
  out.feet=[0,1].map(i=>(out.feet?.[i]||V()).copy(a.feet[i]));
- out.twist=a.twist;out.air=a.air;out.ow=a.ow;out.grip=a.grip||0;out.hit=a.hit||0;return out;
+ out.twist=a.twist;out.air=a.air;out.ow=a.ow;out.grip=a.grip||0;out.hit=a.hit||0;
+ out.elbowBias=a.elbowBias?a.elbowBias.clone():null;return out;
 }
 
 // scale: the figure's drawing scale (game metres per figure unit). netHeading: world heading facing the net.
@@ -117,47 +120,56 @@ export function createReachMotion({scale,netHeading}){
 // only between strokes)
 const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy*d,h:p.z};};
 
- function plan(gid,point,me,cross,band=null){
+ function plan(gid,point,me,cross,band=null,sub=0){
   const l=local(point,me);
-  // serves: the basic underhand swing, played straight (every serve goes diagonally, it is not a cross lift); the
-  // shuttle is held 0.94 m out, so the figure steps SERVE_IN closer and the distance rule picks the basic stroke
+  // Backhand serve (user 12-28): keep the server's exact court spot (doubles front, singles center) without stepping forward.
   if(band==='serve'){cross=false;const d=Math.hypot(l.x,l.f);if(d>SERVE_D){const k=SERVE_D/d;l.x*=k;l.f*=k;}}
-  return planFor(gid,l.x,l.f,Math.max(.05,l.h),cross,scale,band);
+  return planFor(gid,l.x,l.f,Math.max(.05,l.h),cross,scale,band,sub);
  }
- // the figure's offset toward a serve's shuttle (court metres), so the racket still meets it
- function serveIn(point,me){const l=local(point,me),d=Math.hypot(l.x,l.f);if(d<=SERVE_D)return null;const k=(d-SERVE_D)/d;return {x:(point.x-me.x)*k,y:(point.y-me.y)*k};}
  function lerpT(s,now){
-  if(!s.decided){const set=SET*clamp((now-s.startAt)/.2),back=s.human&&!s.serve?SET+(s.hold-SET)*clamp((now-(s.contactAt-PRESS_HIT-LOAD))/LOAD):.5*(1-(s.contactAt-now)/Math.max(.05,Math.min(BACK,s.contactAt-s.startAt)));
-   return Math.min(s.hold,Math.max(set,back));}
+  if(!s.decided){
+   // Backhand serve holds cleanly in the ready setup pose (t = 0.22) while waiting, then draws into backswing right before contact.
+   if(s.serve){
+    const setup=.22*clamp((now-s.startAt)/.18);
+    if(s.human)return setup;
+    const draw=s.contactAt-now<=.26?.22+(.40-.22)*clamp(1-(s.contactAt-now)/.26):setup;
+    return Math.min(.42,Math.max(setup,draw));
+   }
+   const set=SET*clamp((now-s.startAt)/.2),back=s.human?SET+(s.hold-SET)*clamp((now-(s.contactAt-PRESS_HIT-LOAD))/LOAD):.5*(1-(s.contactAt-now)/Math.max(.05,Math.min(BACK,s.contactAt-s.startAt)));
+   return Math.min(s.hold,Math.max(set,back));
+  }
   if(now<s.contactAt)return s.t0+(.5-s.t0)*clamp((now-s.at0)/Math.max(1e-3,s.contactAt-s.at0));
   return .5+(now-s.contactAt)/FOLLOW*.5;
  }
  function crossfade(now){copyPose(final,from);st.fromAt=now;}
  function prep(target,me,now,human,length,gid=null,serve=false){
   const front=Math.abs(target.y)<length*.18;
-  gid??=guessGroup(target.z,front,st.overhead);const band=serve?'serve':front&&(gid==='net'||gid==='push')?gid:null,p=plan(gid,target,me,false,band);
+  gid??=guessGroup(target.z,front,st.overhead);const band=serve?'serve':front&&(gid==='net'||gid==='push')?gid:null,p=plan(gid,target,me,false,band,0);
   if(!p)return;
-  st.stroke={plan:p,decided:false,gid,band,offset:band==='serve'?serveIn(target,me):null,startAt:now,contactAt:target.at,target:{...target},hold:human?HOLD_HUMAN:HOLD_AI,human,replanAt:now+REPLAN,abort:null,seenAt:now,serve};
+  st.stroke={plan:p,decided:false,gid,band,offset:null,startAt:now,contactAt:target.at,target:{...target},hold:human?HOLD_HUMAN:HOLD_AI,human,replanAt:now+REPLAN,abort:null,seenAt:now,serve};
  }
  // The stroke is known: which shot, where (point; null = a swing at nothing) and when the strings meet the shuttle.
  function decide(ev,me,now){
   const s=st.stroke,point=ev.point||s?.target||null;
   let p=null;
+  const sub=ev.shot==='long'?1:0;
   if(point){
    const h=point.z,l=local(point,me);
    const cross=ev.shot==='crossNet'||(Math.abs(ev.aim||0)>.3&&Math.sign(ev.aim)!==Math.sign(l.x||1));
-   p=plan(groupForShot(ev.shot,h),point,me,cross,bandFor(ev.shot,h));
+   p=plan(groupForShot(ev.shot,h),point,me,cross,bandFor(ev.shot,h),sub);
   }else{
    const gid=groupForShot(ev.shot,1),ex=DCFG[gid].rows[0][3],cfg=DCFG[gid];
-   p=planFor(gid,ex.x,ex.f,ex.h??cfg.h,false,scale);
+   p=planFor(gid,ex.x,ex.f,ex.h??cfg.h,false,scale,bandFor(ev.shot,1),sub);
   }
   if(!p)return;
-  const t=s&&!s.abort?lerpT(s,now):0,same=s&&!s.abort&&s.plan.v===p.v;
+  const isServe=p.g.id==='serve';
+  const t=s&&!s.abort?lerpT(s,now):0,same=s&&!s.abort&&(s.plan.v===p.v||(isServe&&s.plan.g.id==='serve'));
   if(!same)crossfade(now);
   // a shot that already left (AI, serve) after a backswing of the same swing that was ready for it: the contact is
   // the shot itself; another swing first blends in (FADE) and meets the shuttle where it was, just after
   const ready=same&&ev.at<=now&&t>=.45;
-  st.stroke={plan:p,decided:true,contactAt:ready?ev.at:Math.max(ev.at,now+(same?.03:FADE)),t0:Math.min(.48,t||.3),at0:now,anchor:{x:me.x,y:me.y},offset:point&&bandFor(ev.shot,point.z)==='serve'?serveIn(point,me):null,target:point,abort:null};
+  const contactAt=isServe&&ev.at<=now?now+.10:(ready?ev.at:Math.max(ev.at,now+(same?.03:FADE)));
+  st.stroke={plan:p,decided:true,contactAt,t0:Math.min(.48,t||(isServe?.22:.3)),at0:now,anchor:{x:me.x,y:me.y},offset:null,target:point,abort:null};
  }
 
  // ---- input combo motions (user 12-24), laid over the pose; decided strokes keep their own feet and arms (activeW) ----
@@ -222,13 +234,14 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
    // predicted contact for this player
    const target=(P?.humans?.[id])??(id===0?P?.human:null)??(P?.actor===id?P.target:null);
    let k=st.stroke;
-   // the server: an AI serve leaves at the deadline from the shuttle held in front of the server; a human serves
-   // whenever they press, so their backswing comes up and waits (t = HOLD_HUMAN) until the serve leaves
+   // the server: holds the semi-side backhand serve setup pose right from the start of the serve phase (both human
+   // and AI) until the serve is struck, then transitions smoothly into short or flick (long) follow-through.
    if(s.phase==='serve'&&s.server===id&&s.ball){
     const ball={x:s.ball.x,y:s.ball.y,z:s.ball.z};
-    if(!human&&!k&&s.deadline!=null&&s.deadline>now&&s.deadline-now<PREP+.05)prep({...ball,at:s.deadline},me,now,false,length,'under',true);
-    else if(human&&!k)prep({...ball,at:now+PREP},me,now,true,length,'under',true);
-    else if(human&&k&&!k.decided&&k.serve)k.contactAt=Math.max(k.contactAt,now+PREP*(1-HOLD_HUMAN/.5));
+    if(!human&&!k)prep({...ball,at:s.deadline??now+1.5},me,now,false,length,'serve',true);
+    else if(!human&&k&&!k.decided&&k.serve&&s.deadline!=null)k.contactAt=s.deadline;
+    else if(human&&!k)prep({...ball,at:now+PREP},me,now,true,length,'serve',true);
+    else if(human&&k&&!k.decided&&k.serve)k.contactAt=Math.max(k.contactAt,now+PREP);
    }
    const b=s.ball,near=b&&Math.hypot(b.x-me.x,b.y-me.y,b.z-CHEST-(me.jump||0))<=PREP_DIST;
    if(target&&target.at>now-.02&&(near||k&&!k.decided&&!k.abort)&&s.phase==='rally'){

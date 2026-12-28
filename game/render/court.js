@@ -181,7 +181,7 @@ export async function createCourt(canvas,settings){
  const serviceOffset=V();
  const wrap=angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
  let lastInReach=null,lastCourtW=0,lastCourtL=0;
- const COLOR_REACH=new T.Color('#d7f65a'),COLOR_IDLE=new T.Color('#81efd2'),shuttleVelTmp=V(),serviceTmp=V(),aimTmp=V();
+ const COLOR_REACH=new T.Color('#d7f65a'),COLOR_IDLE=new T.Color('#81efd2'),shuttleVelTmp=V(),serviceTmp=V(),aimTmp=V(),serveHandTmp=V(),serveFwdTmp=V(),serveQuatTmp=new T.Quaternion();
  // E-2 (12-12): removed duplicate adaptResolution() which fought with adaptQuality() below and ignored ?quality=.
  // 12-24: the shuttle turns to its flight like a real one - it flips over just after the hit (skirt first to cork
  // first) and swings round as it turns over at the end of a flight, faster the faster it flies, instead of snapping
@@ -251,6 +251,18 @@ export async function createCourt(canvas,settings){
    f.body.localToWorld(toyAnchor.set(0,.48,0));toyYaw.setFromAxisAngle(toyUp,yaw);twist=o.pose.twist*Math.PI/180;
    racketWorld(f,o,own.position,own.quaternion);}
   own.updateMatrix();keepOffFloor(own,ownRing);
+  // Backhand serve (user 12-28): while waiting in serve phase, visually pinch the shuttle in the server's left hand
+  // right in front of the backhand string bed; the moment the serve launches, normal physics coordinates take over.
+  if(s.phase==='serve'&&b&&figures[s.server]?.root.visible){
+   const sf=figures[s.server],sh=sf.lastO?.heading??0;
+   sf.hands[0].getWorldPosition(serveHandTmp);
+   serveFwdTmp.set(-Math.sin(sh),0,-Math.cos(sh));
+   shuttle.position.copy(serveHandTmp).addScaledVector(serveFwdTmp,.015*FIGURE);
+   shuttle.position.y-=.095*FIGURE;
+   serveQuatTmp.setFromEuler(new T.Euler(-.42,sh+.1,.06,'YXZ'));
+   shuttle.quaternion.copy(serveQuatTmp);shuttleAimed=false;
+   shadow.position.set(shuttle.position.x,.012,shuttle.position.z);
+  }
   for(const f of figures){
     f.groundShade.visible=f.root.visible;
     if(!f.root.visible)continue;

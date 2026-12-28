@@ -111,8 +111,11 @@ export function poseReachFigure(f,P,look){
  _invQ.copy(P.E).invert();
  _loc.subVectors(P.hand,P.pelvis).applyQuaternion(_invQ);
  const hi=smooth((_loc.y-.45)/.4),cross=smooth((.05-_loc.x)/.3);
- _high.set(.85,.35,-.2).lerp(_tmpA.set(1,.05,-.05),P.ow);
- _hintR.set(.75,-.35,.45).lerp(_high,hi).lerp(_tmpB.set(.4,.3,-.85),cross).applyQuaternion(P.E);
+ if(P.elbowBias){_hintR.copy(P.elbowBias).applyQuaternion(P.E);}
+ else{
+  _high.set(.85,.35,-.2).lerp(_tmpA.set(1,.05,-.05),P.ow);
+  _hintR.set(.75,-.35,.45).lerp(_high,hi).lerp(_tmpB.set(.4,.3,-.85),cross).applyQuaternion(P.E);
+ }
  joint(P.shR,P.hand,ARM/2,ARM/2,_hintR,_ePos);place(f.arms[1][0],P.shR,_ePos);place(f.arms[1][1],_ePos,P.hand);
  _hintL.set(-.75,-.35,.4).applyQuaternion(P.E);
  joint(P.shL,P.lh,ARM/2,ARM/2,_hintL,_ePos);place(f.arms[0][0],P.shL,_ePos);place(f.arms[0][1],_ePos,P.lh);

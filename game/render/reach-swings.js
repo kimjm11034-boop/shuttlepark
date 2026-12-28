@@ -111,6 +111,16 @@ const GROUPS=[
    [r(0),[.3,.35,.7,-.35,10,95,0],[.5,.33,.65,-.6,10,60,5],[.6,.32,.35,-.65,10,10,6],[.85,.34,.02,-.4,15,55,0],r(1)],{stop:.04,trail:.1,burst:.9,punch:.4}),
   S('크로스 푸시','바깥쪽을 보여 주다가 손을 몸 안쪽으로 보내 반대쪽을 찌릅니다.',
    [r(0),[.3,.5,.4,-.35,45,70,-10],[.5,.35,.42,-.62,20,55,5],[.64,0,.35,-.68,-35,40,25],[.85,.34,.02,-.4,15,55,0],r(1)],{stop:.03,trail:.1,burst:.8,punch:.3},{flight:'xpush'})]}),
+ // User 12-28: semi-side open backhand serve (Concept E) with upper-middle handle grip (56% up the handle).
+ // Items[0] = short serve, Items[1] = long (flick) serve from the exact same backhand setup.
+ G('serve','백핸드 서브','실제 복식·단식 프로 선수 기준 세미-사이드 오픈 백핸드 서브입니다. 왼손으로 콕 깃털 끝을 쥐고 오른손은 그립 중상단을 잡아 밀어냅니다.',
+  {face:[0,.25,-1],body:{c:[.11,.13],l:[10,13],j:0,st:[0,0],sc:0},left:'mid',inb:[0,.9,-1.1],cam:{ty:.95,d:4.0},flight:'short',items:[
+  S('백핸드 쇼트 서브','오른어깨 28° 반측면 셋업에서 간결하게 밀어낸 뒤 네트 정면으로 열리며 3구 준비로 전환합니다.',
+   [[0,.40,.20,-.16,-54,-16,-24],[.18,.40,.20,-.18,-56,-18,-28],[.38,.44,.18,-.07,-66,-21,-32],[.50,.36,.20,-.25,-52,-8,-14],[.68,.31,.25,-.34,-24,18,-2],[1,.26,.06,-.36,15,55,0]],
+   {stop:.02,trail:.06,burst:.5,punch:.1},{serveMode:'short'}),
+  S('백핸드 플릭(롱) 서브','쇼트 서브와 동일한 백핸드 셋업에서 임팩트 순간 손목 스냅으로 라켓 헤드를 위로 튕겨 깊게 보냅니다.',
+   [[0,.40,.20,-.16,-54,-16,-24],[.18,.40,.20,-.18,-56,-18,-28],[.38,.44,.18,-.07,-68,-22,-32],[.50,.36,.21,-.26,-46,2,-12],[.68,.32,.36,-.36,-12,46,-2],[1,.26,.06,-.36,15,55,0]],
+   {stop:.03,trail:.12,burst:.8,punch:.3},{serveMode:'long'})]}),
 ];
 
 // Extra swings used by the distance view only (user 12-15): backhand cut for the attack cut's left zones, backhand hairpin.
@@ -194,7 +204,40 @@ function frameAt(v,g,t,o){
  const rc=1+(o.reach-1)*s2,want=clampTo(V(k[0]*rc,k[1]+o.hy*s2,k[2]*rc).applyQuaternion(E).add(pelvis),shR,AUTHOR_ARM*.995).sub(shR).multiplyScalar(ARM/AUTHOR_ARM);
  return {k,b,s,s2,air,hop,E,pelvis,q,m,shR,shL,want,feet,axis:axisOf(k[3],k[4]+o.el*s2).applyQuaternion(E)};
 }
+// Semi-side open backhand serve (user 12-28, Concept E): grip sits at 56% up the handle (between butt cap and cone)
+// regardless of figure scale (0.88 PC / 0.97 mobile), left hand pinches the shuttle feathers right in front of the
+// backhand string bed during setup/backswing and releases cleanly at impact.
+const SERVE_GRIP_M=.168;
+const SERVE_FEET=[V(-.24,0,.28),V(.16,0,-.28)],SERVE_ELBOW=V(.95,.08,.25),SERVE_REL=V(-.24,-.12,.18);
+const SERVE_WS=[[0,[-.02]],[.35,[-.04]],[.55,[.03]],[.75,[.05]],[1,[0]]];
+const SERVE_CR=[[0,[.11,10]],[.18,[.12,12]],[.38,[.13,13]],[.50,[.12,13]],[.68,[.09,9]],[1,[.06,4]]];
+function serveCore(v,t,grip){
+ const k=sample(v.K,t),[crouch,lean]=sample(SERVE_CR,t),[ws]=sample(SERVE_WS,t);
+ const pelvis=V(0,Y0-crouch,-ws),E=new THREE.Quaternion();
+ const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean*D2R,k[5]*D2R,0,'YXZ'));
+ const feet=[SERVE_FEET[0].clone(),SERVE_FEET[1].clone()],LEG=(LR.thigh+LR.shin)*.99,cap=LEG*.93;
+ [-1,1].forEach((side,i)=>{const hip=V(side*HIPX,-LR.hipDrop,0).applyQuaternion(q).add(pelvis),ft=feet[i],ank=V(ft.x,ft.y+ANKLE,ft.z+.02);
+  const dx=ank.x-hip.x,dz=ank.z-hip.z,hz=Math.hypot(dx,dz);if(hz>cap){ft.x-=dx*(1-cap/hz);ft.z-=dz*(1-cap/hz);}
+  const top=ank.y+Math.sqrt(LEG*LEG-Math.min(hz,cap)**2);if(hip.y>top)pelvis.y-=hip.y-top;});
+ const m=new THREE.Matrix4().compose(pelvis,q,ONE),shR=V(SHX,SHY,0).applyMatrix4(m),shL=V(-SHX,SHY,0).applyMatrix4(m);
+ const hand=clampTo(V(k[0],k[1],k[2]).add(pelvis),shR,ARM*.98),axis=axisOf(k[3],k[4]).normalize();
+ const hint=V(0,.25,-1).normalize(),normal=hint.clone().addScaledVector(axis,-hint.dot(axis)).normalize();
+ const bed=hand.clone().addScaledVector(axis,RL-grip);
+ return {pelvis,q,m,E,shR,shL,hand,axis,normal,feet,twist:k[5],air:0,ow:0,grip,hit:0,elbowBias:SERVE_ELBOW.clone(),bed};
+}
+function servePoseAt(v,t,o,scale){
+ const gScale=scale||GAME0;setScale(gScale);
+ const grip=o?.choke>0?o.choke:SERVE_GRIP_M/gScale;
+ const P=serveCore(v,t,grip),Pc=serveCore(v,.5,grip);
+ const lhHold=clampTo(Pc.bed.clone().add(V(.01,.11,-.02)),P.shL,ARM*.97);
+ const lhRel=clampTo(lhHold.clone().add(SERVE_REL),P.shL,ARM*.98);
+ const lhReady=clampTo(P.shL.clone().add(V(-.18,-.28,-.18)),P.shL,ARM*.98);
+ const relW=smooth((t-.45)/.14),recW=smooth((t-.72)/.26);
+ P.lh=lhHold.clone().lerp(lhRel,relW).lerp(lhReady,recW);
+ return P;
+}
 function poseAt(v,g,t,o=NO,scale=null){
+ if(g.id==='serve')return servePoseAt(v,t,o,scale);
  if(scale)setScale(scale);
  const F=frameAt(v,g,t,o),{k,E,pelvis,q,m,shR,shL,feet,air,hop}=F;
  let want=F.want,axis=F.axis;
@@ -269,6 +312,8 @@ const DCFG={
  push:{h:1.2,hr:[.9,2.0],cross:1,high:1.4,rows:[['9-1','기본',0,{x:.4,f:.75}],['9-2','크로스 푸시',2,{x:.4,f:.75,cross:1}],['9-3','공이 선수 위에 있을 때',1,{x:.35,f:.7,h:1.5}],['9-4','왼쪽 앞 · 백핸드 푸시 (그림 8)','x:bpush',{x:-.35,f:.7},'bh'],
   ['9-5','정면 ±40° 밖 (그림 2)',null,{x:.85,f:.3},'no']],
   rule:c=>Math.abs(c.a)>40?4:c.x<-.03?3:c.high?2:c.cross?1:0},
+ serve:{h:1.05,hr:[.6,1.5],sub:1,max:2.5,rows:[['10-1','백핸드 쇼트 서브',0,{x:0,f:.6,h:1.05,sub:0}],['10-2','백핸드 플릭(롱) 서브',1,{x:0,f:.6,h:1.05,sub:1}]],
+  rule:c=>c.sub?1:0},
 };
 // backhand edge for drive / block / defensive cut (user 12-15): a curve that passes x0 beside the player and bends back to
 // about x -0.2 at the far front and back of the reach; left of it is played with the backhand
@@ -373,6 +418,11 @@ function makePlan(ds,GAME){
  if(!pk||c.out){const g=GROUPS.find(x=>x.id===ds.g);
   return {cfg,g,c,row,v:g.items[0],o:{...NO,still:1},T,contact:T.clone(),miss:0,none:1,far:c.out};}
  const {g,v}=pk,o={...NO};
+ if(ds.g==='serve'){
+  o.choke=SERVE_GRIP_M/GAME;
+  const contact=headPos(poseAt(v,g,.5,o,GAME));
+  return {cfg,g,c,row,v,o,T,contact,miss:0,label:pk.label};
+ }
  if(ds.g==='block'&&c.cross)o.turn=T.x>=0?35:-35;
  // very close hairpins (0.3 m or less) are played standing, arm only; the backhand one turns the chest only 45°
  // 0.3 to 0.6 m blends from standing to the full step (user 12-15: no sudden change at the edge)

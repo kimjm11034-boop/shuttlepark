@@ -173,3 +173,41 @@ test('serve setup clears stale dash state and split step deduplicates by shot se
   const after = m.update({ now: t + dt, dt, me, s, human: true, yaw: 0 });
   assert.ok(after.pose.feet[0].y < .02, 'split step finished and did not re-trigger on same seq');
 });
+
+test('semi-side backhand serve: mid-upper handle grip, short vs flick follow-through, court position unchanged', () => {
+  const pcShort = makePlan({ g: 'serve', x: .14, f: .94, h: 1.1, cross: false, sub: 0 }, .88);
+  const pcLong = makePlan({ g: 'serve', x: .14, f: .94, h: 1.1, cross: false, sub: 1 }, .88);
+  const mobShort = makePlan({ g: 'serve', x: .14, f: .94, h: 1.1, cross: false, sub: 0 }, .97);
+  assert.equal(pcShort.v.serveMode, 'short');
+  assert.equal(pcLong.v.serveMode, 'long');
+  // Consistent physical grip offset (~0.168 m up the handle = upper-middle handle below cone) on both PC and mobile
+  assert.ok(Math.abs(pcShort.o.choke * .88 - .168) < .002 && Math.abs(mobShort.o.choke * .97 - .168) < .002);
+
+  // Motion controller holds setup without shifting the server's court position (doubles front / singles center preserved)
+  const m = createReachMotion({ scale: .88, netHeading: 0 });
+  const me = { id: 0, x: .85, y: -2.05, vx: 0, vy: 0, jump: 0, dash: false, swing: -10, strikeAt: -10 };
+  const s = { phase: 'serve', server: 0, plan: null, ball: { x: .99, y: -1.11, z: 1.1, vx: 0, vy: 0, vz: 0 }, lastShot: null, players: [me] };
+  let t = 0; const dt = 1 / 120;
+  let o;
+  for (let i = 0; i < 36; i++) { t += dt; o = m.update({ now: t, dt, me, s, human: true, yaw: 0 }); assert.ok(finite(o.pose)); }
+  assert.ok(Math.abs(o.x - me.x) < 1e-6 && Math.abs(o.y - me.y) < 1e-6, 'server stands at exact court spot');
+  assert.ok(o.pose.grip > .18 && o.pose.grip < .21, `mid-upper handle grip held (${o.pose.grip.toFixed(3)})`);
+  assert.ok(o.pose.twist < -15, `semi-side open torso twist (${o.pose.twist.toFixed(1)})`);
+  assert.ok(o.pose.elbowBias != null, 'serve elbow bias active');
+
+  // Trigger flick (long) serve and confirm upward snap finishes higher than short serve
+  const runFollow = (type) => {
+    const mm = createReachMotion({ scale: .88, netHeading: 0 });
+    const p = { ...me };
+    const st = { ...s, ball: { ...s.ball }, lastShot: null, players: [p] };
+    let tt = 0;
+    for (let i = 0; i < 30; i++) { tt += dt; mm.update({ now: tt, dt, me: p, s: st, human: true, yaw: 0 }); }
+    st.phase = 'rally';
+    st.lastShot = { id: 0, seq: 1, at: tt, type };
+    let maxAxisY = -1;
+    for (let i = 0; i < 40; i++) { tt += dt; const r = mm.update({ now: tt, dt, me: p, s: st, human: true, yaw: 0 }); maxAxisY = Math.max(maxAxisY, r.pose.axis.y); }
+    return maxAxisY;
+  };
+  const shortY = runFollow('short'), longY = runFollow('long');
+  assert.ok(longY > shortY + .15, `flick serve finishes higher than short serve (${longY.toFixed(3)} vs ${shortY.toFixed(3)})`);
+});
