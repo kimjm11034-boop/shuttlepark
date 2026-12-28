@@ -827,10 +827,18 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    const q=s.players[id];
    if(s.phase==='serve'&&(id===s.server||id===s.receiver)){q.vx=q.vy=q.jump=q.jumpV=0;q.dash=false;continue;}
    const inp=id===0?(input??{}):(others?.[id]??{}),dx=Number.isFinite(inp.x)?inp.x:0,dy=Number.isFinite(inp.y)?inp.y:0,n=Math.max(1,Math.hypot(dx,dy)),boost=Number.isFinite(inp.boost)?clamp(inp.boost,1,2.5):1,sd=side(id);
-   const shoes=gearOf(id);   // shoes: side-to-side and front-back pace
-   let x=clamp(q.x+dx/n*4.65*boost*shoes.lateral*dt,-half()-.36,half()+.36),y=q.y+dy/n*4.65*boost*shoes.forward*dt;
-   y=sd<0?clamp(y,-deep()-.43,-.35):clamp(y,.35,deep()+.43);
-   move(q,x,y,5*boost,dt);q.dash=boost>1;q.jumpV-=9.81*dt;q.jump=Math.max(0,q.jump+q.jumpV*dt);if(!q.jump)q.jumpV=0;
+   // 12-29 (user): while airborne after a jump, lock horizontal position until landing (arrows still aim strokes);
+   // movement resumes immediately on landing if direction keys stay held. Ground strokes still allow movement right after.
+   const airborne=q.jump>0||q.jumpV>0;
+   if(airborne){
+    q.vx=q.vy=0;q.dash=false;
+   }else{
+    const shoes=gearOf(id);   // shoes: side-to-side and front-back pace
+    let x=clamp(q.x+dx/n*4.65*boost*shoes.lateral*dt,-half()-.36,half()+.36),y=q.y+dy/n*4.65*boost*shoes.forward*dt;
+    y=sd<0?clamp(y,-deep()-.43,-.35):clamp(y,.35,deep()+.43);
+    move(q,x,y,5*boost,dt);q.dash=boost>1;
+   }
+   q.jumpV-=9.81*dt;q.jump=Math.max(0,q.jump+q.jumpV*dt);if(!q.jump)q.jumpV=0;
   }
   if(s.phase==='feed'){
    if(settings.tutorial){

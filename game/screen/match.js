@@ -87,8 +87,9 @@ function controlLabels(){
 // recovery dashes right after a stroke fire immediately.
 function dashNow(){shotStill=0;const d=heldDirection(keys,moveKeys());startDash(d?{x:d.x,y:d.y}:{x:0,y:1});}
 function startDash(d){
+ const me=s.players[0];
  const canWalk=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0)||(tutorial&&s.phase==='feed');
- if(!canWalk||s.time<dash.ready)return;
+ if(!canWalk||s.time<dash.ready||(me&&(me.jump>0||me.jumpV>0)))return;
  Object.assign(dash,{x:d.x,y:d.y,start:s.time,until:s.time+DASH_TIME,ready:s.time+.55});
  if(court){
   const p=s.players[0],cs=Math.cos(court.yaw),sn=Math.sin(court.yaw);
@@ -1164,7 +1165,7 @@ function releaseKept(){
 }
 function jumpNow(){
  const me=s.players[0],canJump=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0)||(tutorial&&s.phase==='feed');
- if(canJump&&!(me.jump>0)){jumpAt=s.time;if(online){me.jumpV=JUMP_V;me.jump=1e-4;}}
+ if(canJump&&!(me.jump>0)){jumpAt=s.time;dash.until=-1;if(online){me.jumpV=JUMP_V;me.jump=1e-4;}}
  if(online)net?.send({t:'jump'});else game.jump();
 }
 // A shot key with no shuttle to play (a lesson between feeds, the dead ball after a point): the racket still swings so
@@ -1429,8 +1430,11 @@ function gauge(){
  cue.hidden=false;cue.style.left=((uv.x+1)*50)+'%';cue.style.top=((1-uv.y)*50)+'%';$('ring').setAttribute('r',contactRing(error));
 }
 // Movement input in court coordinates (camera-relative keys / stick, dash), shared by local and online play.
+// 12-29 (user): while airborne from a jump, lock horizontal movement until landing (held arrows/stick still aim shots
+// and resume moving automatically the instant the player lands). Ground strokes keep moving right after contact.
+const isAirborne=()=>Boolean(s.players[0]&&((s.players[0].jump||0)>0||(s.players[0].jumpV||0)>0));
 function moveInput(){
- if(aimingStill())return {x:0,y:0,boost:1};
+ if(aimingStill()||isAirborne())return {x:0,y:0,boost:1};
  const now=performance.now(),h=s.plan?.human;
  // Wait AIM_WAIT only before an upcoming stroke (never after we just struck the shuttle).
  const justHit=s.lastShot?.id===0&&s.time-s.lastShot.at<.35;
@@ -1585,11 +1589,17 @@ function onlineStep(dt){
  if((s.phase==='rally'||s.phase==='serve'&&s.server!==0&&s.receiver!==0)&&!paused){
   const n=Math.max(1,Math.hypot(inp.x,inp.y)),v=4.65*inp.boost*dt*pace,shoes=gearEffect(settings.gear);
   const half=defaults.width*.5*(settings.singles?5.18/6.10:1),deep=defaults.length*.5;
-  const beforeX=me.x,beforeY=me.y;me.dash=inp.boost>1;
-  me.x=clamp(me.x+inp.x/n*v*shoes.lateral,-half-.36,half+.36);
-  me.y=clamp(me.y+inp.y/n*v*shoes.forward,-deep-.43,-.35);
+  const beforeX=me.x,beforeY=me.y;
+  const airborneNow=(me.jump||0)>0||(me.jumpV||0)>0;
+  if(airborneNow){
+   me.dash=false;
+  }else{
+   me.dash=inp.boost>1;
+   me.x=clamp(me.x+inp.x/n*v*shoes.lateral,-half-.36,half+.36);
+   me.y=clamp(me.y+inp.y/n*v*shoes.forward,-deep-.43,-.35);
+  }
   // Local jump arc runs at the same gravity and pace as the server so jump->shot combos have zero RTT lag.
-  if((me.jump||0)>0||(me.jumpV||0)>0){
+  if(airborneNow){
    const step=dt*pace;me.jumpV=(me.jumpV||0)-9.81*step;me.jump=Math.max(0,(me.jump||0)+me.jumpV*step);
    if(!me.jump)me.jumpV=0;
   }

@@ -324,7 +324,8 @@ export class Room {
       // 12-03: the player's own screen leads its movement. Its position is taken when it is plausible - within what
       // a dash could cover since the last message plus a margin - and stays on the player's half of the court.
       const q = this.game.s.players[seat], s = this.game.s;
-      const canWalk = s.phase === 'rally' || (s.phase === 'serve' && seat !== s.server && seat !== s.receiver);
+      const airborne = Boolean(q && (q.jump > 0 || q.jumpV > 0));
+      const canWalk = !airborne && (s.phase === 'rally' || (s.phase === 'serve' && seat !== s.server && seat !== s.receiver));
       const effect = p.visualGear?.dash;
       if (canWalk && q && effect && effect !== 'none' && p.dashStart !== previousDash && (p.input.x || p.input.y)) {
         this.broadcast({t:'dashFx', seat, effect, x:q.x, y:q.y, dx:p.input.x, dy:p.input.y});

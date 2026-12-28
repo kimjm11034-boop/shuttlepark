@@ -109,14 +109,20 @@ test('lesson feed matches single/practice motion: jump & dash work in feed, coac
   g.start(0, 0);
   g.lesson('smash', true);
   assert.equal(g.s.phase, 'feed');
-  // Jump and dash work during feed waiting phase just like rally
-  g.jump(0);
+  // Dash (ground) and jump (airborne lock) both work during lesson feed just like rally
   let maxJump = 0, sawDash = false, coachMoved = 0, maxCoachStep = 0;
   let prevCx = g.s.players[2].x, prevCy = g.s.players[2].y;
-  for (let i = 0; i < 60; i++) {
-    g.tick(1 / 120, { x: 1, y: 1, boost: i < 15 ? 1.8 : 1 });
-    maxJump = Math.max(maxJump, g.s.players[0].jump);
+  for (let i = 0; i < 20; i++) {
+    g.tick(1 / 120, { x: 1, y: 1, boost: 1.8 });
     if (g.s.players[0].dash) sawDash = true;
+    const step = Math.hypot(g.s.players[2].x - prevCx, g.s.players[2].y - prevCy);
+    coachMoved += step; maxCoachStep = Math.max(maxCoachStep, step);
+    prevCx = g.s.players[2].x; prevCy = g.s.players[2].y;
+  }
+  g.jump(0);
+  for (let i = 0; i < 40; i++) {
+    g.tick(1 / 120, { x: 1, y: 1, boost: 1 });
+    maxJump = Math.max(maxJump, g.s.players[0].jump);
     const step = Math.hypot(g.s.players[2].x - prevCx, g.s.players[2].y - prevCy);
     coachMoved += step; maxCoachStep = Math.max(maxCoachStep, step);
     prevCx = g.s.players[2].x; prevCy = g.s.players[2].y;
@@ -210,4 +216,36 @@ test('semi-side backhand serve: mid-upper handle grip, short vs flick follow-thr
   };
   const shortY = runFollow('short'), longY = runFollow('long');
   assert.ok(longY > shortY + .15, `flick serve finishes higher than short serve (${longY.toFixed(3)} vs ${shortY.toFixed(3)})`);
+});
+
+test('jump locks horizontal movement until landing, then held direction resumes immediately; ground swing stays movable', () => {
+  const g = createMatch({ ...defaults, view: 'third', singles: true }, () => .5, false);
+  g.start(0, 0);
+  g.swing('fore', [], .1, { force: { type: 'long', power: .8 } });
+  const p = g.s.players[0];
+  // Advance a moment into rally on the ground: ground swing allows moving immediately
+  g.tick(1 / 120, { x: 1, y: 0, boost: 1 });
+  const groundX0 = p.x;
+  for (let i = 0; i < 12; i++) g.tick(1 / 120, { x: 1, y: 0, boost: 1 });
+  assert.ok(p.x > groundX0 + .2, `ground movement works after normal swing (${groundX0.toFixed(3)} -> ${p.x.toFixed(3)})`);
+
+  // Jump while holding direction + dash: horizontal spot stays locked until landing!
+  const jumpX = p.x, jumpY = p.y;
+  g.jump(0);
+  let peaked = false, landedAt = -1;
+  for (let i = 0; i < 140; i++) {
+    const wasAir = p.jump > 0 || p.jumpV > 0;
+    g.tick(1 / 120, { x: -1, y: 1, boost: 1.8 });
+    if (p.jump > .5) peaked = true;
+    if (wasAir) {
+      assert.equal(p.x, jumpX, `airborne tick ${i}: x locked`);
+      assert.equal(p.y, jumpY, `airborne tick ${i}: y locked`);
+      assert.equal(p.dash, false, `airborne tick ${i}: dash suppressed`);
+    }
+    if (peaked && p.jump === 0 && p.jumpV === 0) { landedAt = i; break; }
+  }
+  assert.ok(peaked && landedAt > 0, 'jump peaked and landed');
+  // Holding the same direction after landing immediately resumes moving without releasing the key
+  for (let i = 0; i < 15; i++) g.tick(1 / 120, { x: -1, y: 1, boost: 1 });
+  assert.ok(p.x < jumpX - .2 && p.y > jumpY + .2, `movement resumed immediately on landing (${p.x.toFixed(3)}, ${p.y.toFixed(3)})`);
 });
