@@ -1576,13 +1576,101 @@ html[data-device=touch] .rk-empty{border-radius:14px;background:rgba(8,29,40,.84
 .item .rk-meta{display:flex;flex-wrap:wrap;gap:4px}
 .item .rk-meta span{font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:99px;background:#e6d4ae;color:#3d2b15;line-height:1.35}
 .item .rk-mat{font-size:10px;font-weight:700;color:#7a6242;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.item .rk-flex{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px;padding:3px 6px;border-radius:8px;background:rgba(138,104,54,.11);font-size:10px;color:#5c472d}
-.item .rk-flex span{font-weight:700;white-space:nowrap}
-.item .rk-flex .flex-svg{width:100%;max-width:64px;height:16px;justify-self:center;overflow:visible}
-.item .rk-flex b{font-size:10px;font-weight:900;white-space:nowrap}
+.item .rk-flex-card{display:grid;gap:3px;margin:2px 0}
+.item .rk-flex-hd{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:9.5px;font-weight:800;line-height:1.1}
+.item .rk-flex-hd span{color:#c96d6d}
+.item .rk-flex-hd b{color:#3d2b15;font-weight:900}
+.item .rk-flex-pill{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:#262629}
+.item .rk-flex-pill em{font-style:normal;font-size:8.5px;font-weight:700;color:#d6d8de;letter-spacing:-.01em;white-space:nowrap}
+.item .rk-flex-track{position:relative;height:12px;margin:0 4px}
+.item .rk-flex-track .rk-line{position:absolute;left:0;right:0;top:50%;height:4px;transform:translateY(-50%);border-radius:99px;background:#f09696}
+.item .rk-flex-track .rk-dot{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#f09696;transform:translate(-50%,-50%)}
+.item .rk-flex-track .rk-dot.on{width:11px;height:11px;background:#f09696;box-shadow:inset 0 0 0 2.5px #f09696}
+.item .rk-flex-track .rk-dot.on::after{content:"";position:absolute;inset:2px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.8px #fff}
+.item .rk-flex-track .rk-dot.on::before{content:"";position:absolute;inset:3.8px;border-radius:50%;background:#f09696;z-index:1}
 @media(max-width:700px){
   .stage3d.preview-mode .dash-preview{width:min(80%,340px);max-height:58%}
-  .item .rk-flex{padding:2px 4px;gap:3px}
-  .item .rk-flex span{font-size:9.5px}
-  .item .rk-flex b{font-size:9.5px}
+  .item .rk-flex-pill{padding:4px 6px;gap:5px}
+  .item .rk-flex-pill em{font-size:7.8px}
 }
+
+/* ── 2.2 상점 필터 바 · 2.3 스탯 비교 델타 · 2.4 미리보기 초기화 ── */
+.shop-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 20px 8px}
+.sf-group{display:inline-flex;gap:4px;padding:3px;border-radius:99px;background:rgba(255,255,255,.07)}
+.sf-group button{padding:4px 9px;border-radius:99px;font-size:11px;font-weight:800;color:#d6c8a8;transition:background .15s,color .15s}
+.sf-group button[aria-pressed=true]{background:linear-gradient(#f3d58f,#e0b25a);color:#3a2508}
+.sf-reset-fit{margin-left:auto;padding:4px 10px;border-radius:99px;background:rgba(255,122,107,.18);border:1px solid rgba(255,140,122,.45);color:#ffd2ca;font-size:11px;font-weight:800}
+.sf-reset-fit:hover{background:rgba(255,122,107,.32)}
+.shop-empty{display:grid;place-items:center;gap:10px;padding:36px 16px;color:#d8cbb0;font-size:13px;font-weight:700;text-align:center}
+.shop-empty button{padding:8px 14px;border-radius:10px;background:linear-gradient(#f3d58f,#e0b25a);color:#3a2508;font-size:12px;font-weight:900}
+.item .stat{display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:5px}
+.item .stat .st-d{font-style:normal;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums;min-width:22px;text-align:right}
+.item .stat .st-d.up{color:#1b8a5a}
+.item .stat .st-d.dn{color:#d13b3b}
+.shop-reset-fit{position:absolute;top:14px;right:14px;z-index:4;padding:7px 12px;border-radius:999px;background:rgba(16,28,40,.84);border:1px solid rgba(255,227,165,.48);color:#ffe3a5;font-size:12px;font-weight:800;box-shadow:0 4px 14px rgba(0,0,0,.38);backdrop-filter:blur(6px);transition:transform .15s,background .15s}
+.shop-reset-fit:hover{background:rgba(255,227,165,.22);transform:translateY(-1px)}
+
+/* ── 3.1 경기 요약 리포트 · 3.3 게스트 원클릭 로그인 유도 ── */
+.res-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.rs-chip{display:grid;gap:2px;padding:7px 6px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.11);text-align:center}
+.rs-chip span{font-size:10.5px;color:#a9bbd0;font-weight:700}
+.rs-chip b{font-size:13px;color:#fff;font-weight:900;font-variant-numeric:tabular-nums}
+.res-gold.guest{cursor:pointer;transition:border-color .15s,background .15s}
+.res-gold.guest:hover{border-color:rgba(255,227,165,.55);background:rgba(255,227,165,.1)}
+.rg-login{margin-top:8px;width:100%;padding:9px 12px;border-radius:11px;background:linear-gradient(#ffe39c,#ffbd4f);color:#3a2508;font-size:13px;font-weight:900;text-align:center;box-shadow:0 4px 14px rgba(255,189,79,.28)}
+.rg-login:hover{filter:brightness(1.06)}
+
+/* ── 4.1 모바일 터치 편집기 슬라이더 ── */
+.touch-sliders{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin:8px 0 6px;padding:8px 12px;border-radius:12px;background:rgba(12,26,34,.82);border:1px solid rgba(155,227,205,.32);font-size:12px;color:#eaf6f4}
+.touch-sliders label{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.touch-sliders input[type=range]{width:84px;accent-color:#9be3cd}
+.touch-sliders output{min-width:34px;font:800 11px ui-monospace,monospace;color:#9be3cd}
+.touch-sliders .th-check{cursor:pointer}
+.touch-sliders .th-check input{width:16px;height:16px;accent-color:#9be3cd}
+
+/* ── 4.2 라켓 줄 내구도 사전 경고 ── */
+.str-warn-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:999px;background:rgba(217,59,59,.24);border:1px solid rgba(255,122,107,.75);color:#ffd5cf;font-size:11.5px;font-weight:800;white-space:nowrap;animation:str-warn-pulse 1.6s ease-in-out infinite}
+.str-warn-pill:hover{background:rgba(217,59,59,.42)}
+@keyframes str-warn-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,122,107,.35)}50%{box-shadow:0 0 0 5px rgba(255,122,107,0)}}
+.arena-str-warn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 2px;padding:9px 12px;border-radius:11px;background:#fff1ef;border:1.5px solid #e4584f;color:#6e1814;font-size:12px;line-height:1.4}
+.arena-str-warn button{flex:none;padding:6px 10px;border-radius:8px;background:#d93b3b;color:#fff;font-size:11.5px;font-weight:800;white-space:nowrap}
+.arena-str-warn button:hover{filter:brightness(1.08)}
+@media (max-width:700px){
+  .shop-filters{padding:0 12px 6px;gap:4px}
+  .sf-group button{padding:3.5px 7px;font-size:10.5px}
+  .res-stats{grid-template-columns:repeat(2,1fr)}
+  .shop-reset-fit{top:8px;right:8px;padding:5px 9px;font-size:11px}
+}
+
+/* ── 3.2 승급 축하 연출 — 시안 D (스타디움 스포트라이트) ── */
+.promo-stage{position:fixed;inset:0;z-index:20;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,rgba(26,46,72,.94),rgba(8,14,24,.97) 72%,rgba(4,8,14,.99));backdrop-filter:blur(8px)}
+.promo-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.promo-spot{position:absolute;top:-40px;width:min(280px,42vw);height:120vh;pointer-events:none;opacity:0;z-index:1;filter:blur(10px)}
+.promo-spot.l{left:12%;transform-origin:top center;background:linear-gradient(180deg,rgba(255,235,165,.44),transparent 78%)}
+.promo-spot.r{right:12%;transform-origin:top center;background:linear-gradient(180deg,rgba(124,227,202,.4),transparent 78%)}
+.promo-center{position:relative;z-index:4;display:grid;justify-items:center;gap:12px;padding:24px 20px;text-align:center;max-width:min(440px,92vw)}
+.promo-kicker{font-size:12px;font-weight:900;letter-spacing:.24em;color:#ffe3a5;opacity:0}
+.promo-emblem{position:relative;width:124px;height:124px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:30px;color:#fff;box-shadow:0 16px 42px rgba(0,0,0,.6),0 0 36px rgba(255,227,165,.28);opacity:0}
+.promo-emblem::before{content:"";position:absolute;inset:-7px;border-radius:50%;border:2px solid rgba(255,235,175,.75)}
+.promo-shine{position:absolute;inset:0;border-radius:50%;overflow:hidden;pointer-events:none}
+.promo-shine::after{content:"";position:absolute;top:-20%;left:-120%;width:65%;height:140%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.8),transparent);transform:skewX(-18deg)}
+.promo-title{margin:0;font-size:clamp(24px,4.8vw,32px);font-weight:900;letter-spacing:-.04em;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.65);opacity:0}
+.promo-sub{margin:0;font-size:14px;font-weight:700;color:#d6e4f2;opacity:0}
+.promo-unlock{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:999px;background:linear-gradient(90deg,rgba(255,212,110,.24),rgba(255,140,80,.2));border:1px solid rgba(255,224,140,.7);color:#ffe8a8;font-size:13px;font-weight:800;opacity:0}
+.promo-ok{margin-top:8px;padding:11px 34px;border-radius:14px;background:linear-gradient(#ffe39c,#ffbd4f);color:#3a2508;font-size:15px;font-weight:900;box-shadow:0 8px 24px rgba(255,189,79,.34);opacity:0}
+.promo-ok:hover{filter:brightness(1.06)}
+.promo-stage.play .promo-spot.l{animation:promo-spot-l 1.1s .05s ease-out forwards}
+.promo-stage.play .promo-spot.r{animation:promo-spot-r 1.1s .05s ease-out forwards}
+.promo-stage.play .promo-kicker{animation:promo-up .4s .24s forwards}
+.promo-stage.play .promo-emblem{animation:promo-descend .82s .16s cubic-bezier(.16,1.15,.32,1) forwards}
+.promo-stage.play .promo-shine::after{animation:promo-sweep .8s .66s ease forwards}
+.promo-stage.play .promo-title{animation:promo-up .42s .46s forwards}
+.promo-stage.play .promo-sub{animation:promo-up .4s .58s forwards}
+.promo-stage.play .promo-unlock{animation:promo-pop .48s .72s cubic-bezier(.2,1.3,.35,1) forwards}
+.promo-stage.play .promo-ok{animation:promo-up .38s .88s forwards}
+@keyframes promo-spot-l{0%{opacity:0;transform:rotate(28deg)}35%{opacity:.95;transform:rotate(-16deg)}100%{opacity:.78;transform:rotate(-8deg)}}
+@keyframes promo-spot-r{0%{opacity:0;transform:rotate(-28deg)}35%{opacity:.95;transform:rotate(16deg)}100%{opacity:.78;transform:rotate(8deg)}}
+@keyframes promo-descend{0%{opacity:0;transform:translateY(-56px) scale(.74);filter:brightness(2)}70%{opacity:1;transform:translateY(4px) scale(1.05);filter:brightness(1.2)}100%{opacity:1;transform:translateY(0) scale(1);filter:brightness(1)}}
+@keyframes promo-sweep{from{left:-120%}to{left:150%}}
+@keyframes promo-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes promo-pop{from{opacity:0;transform:translateY(18px) scale(.86)}to{opacity:1;transform:translateY(0) scale(1)}}

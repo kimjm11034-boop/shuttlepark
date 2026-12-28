@@ -192,12 +192,30 @@ function bind() {
   }
   const coinsEl = $('live-coins');
   if (coinsEl) coinsEl.hidden = !user;
+  const swEl = $('str-warn-pill'), lw = lowStringWarn();
+  if (swEl) {
+    swEl.hidden = !lw;
+    if (lw) swEl.textContent = `🧵 줄 ${lw.dur}%`;
+  }
   if (!user) { rankingChanged = false; lastRankPos = {singles: null, doubles: null}; rankSeenAccount = null; }
   else if (rankSeenAccount !== user.name) { rankSeenAccount = user.name; checkRankingChange(); }
   syncBadges();
   if ($('missions') && !$('missions').hidden) renderMissions();
 }
 const marginToPromote = (points=me.single.points) => Array.from({length:15},(_,i)=>i+1).find(i=>points+pointsFor(true,i)>=100);
+function lowStringWarn() {
+  if (!user) return null;
+  const ss = me.stringState;
+  if (!ss) return null;
+  const spec = stringById(ss.id);
+  if (!spec || spec.infinite) return null;
+  const dur = Math.round(ss.durability ?? 100);
+  return dur < 25 ? {name: spec.name, dur} : null;
+}
+$('str-warn-pill')?.addEventListener('click', () => {
+  enter('shop');
+  setTimeout(() => openShop('racket', 'string'), 420);
+});
 
 /* ───────── 게임 설정 저장소 (경기 화면과 같은 키) ───────── */
 const incoming=new URLSearchParams(location.search);
@@ -487,6 +505,7 @@ matchMedia('(orientation:portrait)').addEventListener?.('change', () => {
 });
 $('back').onclick = () => backOne();
 function backOne() {
+  if ($('promo-stage') && !$('promo-stage').hidden) return closePromoSpotlight();
   if (!$('result').hidden) return toPark();
   if (closeOverlays()) return;
   if (scene === 'match') return toPark();
@@ -571,8 +590,10 @@ function setChecked(root, key, val) { for (const b of root.querySelectorAll(`.op
 const form = {fmt: null, mode: null, multi: null, joined: false, matched: false, code: ''};
 function arenaBoard() {
   Object.assign(form, {fmt: null, mode: null, multi: null, joined: false, matched: false, code: ''});
+  const lw = lowStringWarn();
+  const strBanner = lw ? `<div class="arena-str-warn"><span>⚠️ 장착 중인 <b>${esc(lw.name)}</b> 내구도가 <b>${lw.dur}%</b>입니다. 경기 중 끊어질 수 있어요!</span><button type="button" data-go-string>줄 교체하기</button></div>` : '';
   $('board-wrap').innerHTML = `<div class="board" id="board"><div class="clip"></div><div class="paper">
-    ${paperHead('대회 참가 신청서', 'SHUTTLE PARK OPEN', formDate())}
+    ${paperHead('대회 참가 신청서', 'SHUTTLE PARK OPEN', formDate())}${strBanner}
     <div class="field"><h3><i>1</i>종목</h3><div class="opts" role="radiogroup" aria-label="종목">
       ${optHtml({key: 'fmt', val: 'singles', title: '단식', sub: '코트 전체를 혼자', kbd: '1', icon: '<span class="mini-court"></span>'})}
       ${optHtml({key: 'fmt', val: 'doubles', title: '복식', sub: '파트너와 둘이서', kbd: '2', icon: '<span class="mini-court dbl"></span>'})}</div></div>
@@ -585,6 +606,10 @@ function arenaBoard() {
     <div class="paper-foot"><div class="sign-line">신청인<b>${esc(me.name)}</b></div><button class="submit" id="submit" disabled>신청서 제출 <kbd>Enter</kbd></button></div>
     <div class="stamp" id="stamp">접수 완료</div></div></div>`;
   const board = $('board');
+  board.querySelector('[data-go-string]')?.addEventListener('click', () => {
+    enter('shop');
+    setTimeout(() => openShop('racket', 'string'), 420);
+  });
   board.addEventListener('click', e => {
     const o = e.target.closest('.opt'); if (!o) return;
     pickArena(o.dataset.k, o.dataset.v);
@@ -783,18 +808,101 @@ async function submitLesson() {
   startMatch(config);
 }
 
-/* 상점 */
-const svgRacket = (frame, accent, grip = '#f4f4f0') => `<svg viewBox="0 0 60 150"><ellipse cx="30" cy="38" rx="22" ry="30" fill="none" stroke="${frame}" stroke-width="5"/>
-  <ellipse cx="30" cy="38" rx="18.5" ry="26.5" fill="none" stroke="${accent}" stroke-width="1.6"/>
-  <g stroke="${accent}" stroke-width=".6" opacity=".8">${Array.from({length: 7}, (_, i) => `<line x1="${15 + i * 5}" y1="${14 + Math.abs(3 - i) * 1.6}" x2="${15 + i * 5}" y2="${62 - Math.abs(3 - i) * 1.6}"/>`).join('')}${Array.from({length: 9}, (_, i) => `<line x1="${11 + Math.abs(4 - i) * 1.4}" y1="${18 + i * 5}" x2="${49 - Math.abs(4 - i) * 1.4}" y2="${18 + i * 5}"/>`).join('')}</g>
-  <path d="M27 67 30 76 33 67" fill="${frame}"/><rect x="28.5" y="74" width="3" height="46" rx="1.5" fill="${frame}"/><rect x="29.4" y="80" width="1.2" height="36" fill="${accent}"/>
-  <rect x="25.5" y="118" width="9" height="28" rx="4" fill="${grip}" stroke="rgba(0,0,0,.25)"/><path d="M26 124l8 4M26 131l8 4M26 138l8 4" stroke="rgba(0,0,0,.18)"/></svg>`;
-const svgShoe = (c, a) => `<svg viewBox="0 0 120 70"><path d="M8 50c0-12 4-26 14-30 8-3 14 4 22 6 10 3 20-6 30-2 14 6 28 14 36 22 4 4 2 10-4 10H14c-4 0-6-2-6-6z" fill="${c}" stroke="rgba(0,0,0,.25)"/>
-  <path d="M8 56h104c2 0 3 4 0 6H12c-3 0-4-3-4-6z" fill="${a}" stroke="rgba(0,0,0,.2)"/><path d="M40 30l8 12M50 28l8 12M60 28l8 12" stroke="${a}" stroke-width="3" stroke-linecap="round"/>
-  <path d="M74 38c10 2 20 8 26 14" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+/* 상점 — 실제 3D 게임 아이템(racket-real.js / shoe-real.js / uniforms-real.js / accessories-real.js) 기준 1:1 재구성 */
+const RACKET_THUMB = {
+  school100:    {base:'#1d4fb0', band:'#f4f6f8', acc:'#f4f6f8', shaft0:'#c3c8cf', shaft1:'#eef1f4', cone:'#1b1c1f', grip:'#1a1a1c', str:'#f4f2ea', style:'band'},
+  flare300:     {base:'#121214', band:'#d4161e', acc:'#ff4a3a', shaft0:'#141416', shaft1:'#1c1c1f', cone:'#141416', grip:'#dc2a2e', str:'#f2f2ee', style:'flare'},
+  spark330:     {base:'#111214', band:'#e3272c', acc:'#d8b36a', shaft0:'#121315', shaft1:'#1a1b1e', cone:'#111214', grip:'#151517', str:'#f6f6f2', style:'shards'},
+  airstream200: {base:'#0b0c0f', band:'#1f5fe0', acc:'#d9b35b', shaft0:'#0d0e11', shaft1:'#151922', cone:'#0d0e11', grip:'#121214', str:'#f6f6f2', style:'shards'},
+  petal5u:      {base:'#f6f5f2', band:'#f3b6cb', acc:'#b48ae6', shaft0:'#f2f1ee', shaft1:'#ffffff', cone:'#f2f1ee', grip:'#f5f5f3', str:'#fbfbf8', style:'top'},
+  blaze800:     {base:'#131315', band:'#d0161c', acc:'#caa24a', shaft0:'#d21d1f', shaft1:'#151517', cone:'#cf1d1f', grip:'#2a2b2f', str:'#f6f6f2', style:'blaze'},
+  mintguard70:  {base:'#0f1113', band:'#5fe0c8', acc:'#8a6ad8', shaft0:'#101214', shaft1:'#15181b', cone:'#f2f3f2', grip:'#f3f4f3', str:'#f6f6f2', style:'mid'},
+  novapro99:    {base:'#1b2430', band:'#ff5a7a', acc:'#9cf05a', shaft0:'#e8331f', shaft1:'#ff7a1a', cone:'#d92a1d', grip:'#141518', str:'#f6f6f2', style:'nova'},
+  carbonx:      {base:'#16171a', band:'#3a3c42', acc:'#d6b25e', shaft0:'#16171a', shaft1:'#2a2c32', cone:'#141518', grip:'#0f1012', str:'#26272b', style:'carbon'},
+  aurora:       {base:'#f3f1ec', band:'#cfe6ff', acc:'#d4ae5a', shaft0:'#f1efe9', shaft1:'#f7f5f0', cone:'#c9a24e', grip:'#f6f4ef', str:'#f7f3e6', style:'aurora'},
+};
+const svgRacket = (r, gripOverride = null, strOverride = null) => {
+  const id = r?.id || 'starter';
+  const preset = RACKET_THUMB[id];
+  const base = preset?.base || r?.frame || '#f3f4f1';
+  const acc = preset?.acc || (r?.accent === base ? '#9aa3ae' : (r?.accent || '#d4a017'));
+  const band = preset?.band || acc;
+  const sh0 = preset?.shaft0 || base, sh1 = preset?.shaft1 || base;
+  const cone = preset?.cone || base;
+  const grip = gripOverride || preset?.grip || (id === 'starter' ? '#f4f4f0' : '#1b1d22');
+  const strCol = strOverride || preset?.str || (base === '#f3f4f1' || base === '#f2f4f7' ? '#cbd5e1' : r?.accent || '#f4f4f0');
+  const style = preset?.style || (/공격/.test(r?.type) ? 'top' : /수비/.test(r?.type) ? 'mid' : /스피드/.test(r?.type) ? 'shards' : /컨트롤/.test(r?.type) ? 'ctrl' : /올라운드/.test(r?.type) ? 'band' : 'clean');
+  const uid = `rk-${id}`;
+  const headPath = 'M40 8 C56 8 64 23 64 42 C64 59 55 71 44 74 L36 74 C25 71 16 59 16 42 C16 23 24 8 40 8 Z';
+  let deco = '';
+  if (style === 'top' || style === 'flare') {
+    deco = `<path d="M18 32 C20 15 29 8 40 8 C51 8 60 15 62 32" fill="none" stroke="${band}" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M17 45 C18 54 22 62 28 67 M63 45 C62 54 58 62 52 67" fill="none" stroke="${acc}" stroke-width="3.2" stroke-linecap="round"/>`;
+  } else if (style === 'blaze') {
+    deco = `<path d="M19 28 C22 14 30 8 40 8 C50 8 58 14 61 28" fill="none" stroke="#d0161c" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M16.5 34 C16 44 17 51 20 57 M63.5 34 C64 44 63 51 60 57" fill="none" stroke="#caa24a" stroke-width="4.4" stroke-linecap="round"/>`;
+  } else if (style === 'nova') {
+    deco = `<path d="M19 28 C22 14 30 8 40 8 C50 8 58 14 61 28" fill="none" stroke="url(#${uid}-nv)" stroke-width="5.2" stroke-linecap="round"/>
+      <path d="M16.5 38 L17.5 47 M63.5 38 L62.5 47" stroke="#9cf05a" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M21 56 L26 64 M59 56 L54 64" stroke="#ff4f8b" stroke-width="3.2" stroke-linecap="round"/>`;
+  } else if (style === 'shards') {
+    deco = `<path d="M18 28 L21 20 M62 28 L59 20 M16.5 43 L17.5 35 M63.5 43 L62.5 35 M20 58 L25 65 M60 58 L55 65" stroke="${band}" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M23 18 L27 13 M57 18 L53 13 M17 51 L19 56 M63 51 L61 56" stroke="${acc}" stroke-width="3" stroke-linecap="round"/>`;
+  } else if (style === 'mid' || style === 'band') {
+    deco = `<path d="M16.5 31 C16 41 16.5 49 19 56 M63.5 31 C64 41 63.5 49 61 56" fill="none" stroke="${band}" stroke-width="4.6" stroke-linecap="round"/>
+      <path d="M26 11 C31 9 35 8 40 8 C45 8 49 9 54 11" fill="none" stroke="${acc}" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>`;
+  } else if (style === 'ctrl') {
+    deco = `<path d="M16.8 36 C16.8 44 18 52 21 58 M63.2 36 C63.2 44 62 52 59 58" fill="none" stroke="${acc}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M25 14 L30 11 M55 14 L50 11" stroke="${acc}" stroke-width="2.4" stroke-linecap="round"/>`;
+  } else if (style === 'carbon') {
+    deco = `<path d="${headPath}" fill="none" stroke="url(#${uid}-cb)" stroke-width="4.4" stroke-dasharray="3.5 2.5"/>
+      <path d="M16.5 34 C16.5 44 18 53 22 60 M63.5 34 C63.5 44 62 53 58 60" fill="none" stroke="#d6b25e" stroke-width="1.6"/>`;
+  } else if (style === 'aurora') {
+    deco = `<path d="M18 32 C20 17 28 9 40 8 C52 9 60 17 62 32" fill="none" stroke="url(#${uid}-au)" stroke-width="4.8" stroke-linecap="round"/>
+      <path d="M16.5 42 C17 52 22 62 29 68 M63.5 42 C63 52 58 62 51 68" fill="none" stroke="#d4ae5a" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  const mains = Array.from({length: 9}, (_, i) => {
+    const x = 22 + i * 4.5, dx = Math.abs(x - 40) / 21, dy = Math.sqrt(Math.max(0, 1 - dx * dx)) * 28.5;
+    return `<line x1="${x.toFixed(1)}" y1="${(41 - dy).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(41 + dy * .96).toFixed(1)}"/>`;
+  }).join('');
+  const crosses = Array.from({length: 11}, (_, i) => {
+    const y = 16 + i * 5, dy = (y - 41) / 30, dx = Math.sqrt(Math.max(0, 1 - dy * dy)) * 21.5;
+    return `<line x1="${(40 - dx).toFixed(1)}" y1="${y}" x2="${(40 + dx).toFixed(1)}" y2="${y}"/>`;
+  }).join('');
+  return `<svg viewBox="0 0 80 160" aria-hidden="true">
+    <defs>
+      <linearGradient id="${uid}-sh" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${sh0}"/><stop offset="1" stop-color="${sh1}"/></linearGradient>
+      <linearGradient id="${uid}-nv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff7a2a"/><stop offset="1" stop-color="#ff4f8b"/></linearGradient>
+      <linearGradient id="${uid}-cb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#484b52"/><stop offset=".5" stop-color="#1d1e22"/><stop offset="1" stop-color="#5a5d66"/></linearGradient>
+      <linearGradient id="${uid}-au" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a5d8ff"/><stop offset=".5" stop-color="#f6c7eb"/><stop offset="1" stop-color="#d8c4ff"/></linearGradient>
+    </defs>
+    <g stroke="${strCol}" stroke-width=".75" opacity=".88">${mains}${crosses}</g>
+    <path d="${headPath}" fill="none" stroke="${base}" stroke-width="5.2" stroke-linejoin="round"/>
+    ${deco}
+    <path d="M23 19 C28 12 34 9.5 40 9.5" fill="none" stroke="#fff" stroke-width="1.2" opacity=".42" stroke-linecap="round"/>
+    <path d="M35.5 72.5 Q40 76 44.5 72.5 L42.5 81 L37.5 81 Z" fill="${base}" stroke="rgba(0,0,0,.22)" stroke-width=".6"/>
+    <rect x="38.2" y="80" width="3.6" height="40" rx="1.6" fill="url(#${uid}-sh)"/>
+    <rect x="38.2" y="84" width="3.6" height="2" fill="${acc}" opacity=".9"/>
+    <rect x="38.2" y="102" width="3.6" height="6" fill="${acc}" opacity=".85"/>
+    <path d="M37.4 118 L42.6 118 L44.4 127 L35.6 127 Z" fill="${cone}" stroke="rgba(0,0,0,.24)" stroke-width=".6"/>
+    <rect x="35.6" y="125.5" width="8.8" height="2" fill="${acc}"/>
+    <rect x="35.2" y="127.5" width="9.6" height="25.5" rx="2.2" fill="${grip}" stroke="rgba(0,0,0,.28)" stroke-width=".8"/>
+    <path d="M35.6 132 L44.4 135.5 M35.6 137.5 L44.4 141 M35.6 143 L44.4 146.5 M35.6 148.5 L44.4 152" stroke="rgba(0,0,0,.22)" stroke-width="1.1"/>
+    <rect x="34.8" y="152" width="10.4" height="4.2" rx="1.4" fill="${cone}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>
+  </svg>`;
+};
+const svgShoe = (c, a, id = 'basic') => `<svg viewBox="0 0 132 82" aria-hidden="true">
+  <defs><linearGradient id="sh-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".86"/></linearGradient></defs>
+  <ellipse cx="66" cy="73" rx="52" ry="4.5" fill="rgba(0,0,0,.14)"/>
+  <path d="M16 55 C15 41 18 25 27 20 C33 17 38 24 46 25 C54 26 60 17 69 20 C83 25 97 35 112 44 C118 48 119 55 113 59 L20 59 C16 59 16 57 16 55 Z" fill="url(#sh-${id})" stroke="rgba(0,0,0,.28)" stroke-width="1.4"/>
+  <path d="M16 55 C16 42 19 30 27 24 L36 33 C33 42 32 50 32 58 L20 58 C17 58 16 57 16 55 Z" fill="${a}" opacity=".88"/>
+  <path d="M40 48 C56 44 72 37 89 34 C81 42 66 49 46 53 Z" fill="${a}"/>
+  <path d="M14 58 L116 58 C119 58 120 64 115 66 L18 66 C13 66 12 61 14 58 Z" fill="#f5f5f2" stroke="rgba(0,0,0,.22)" stroke-width="1.2"/>
+  <path d="M16 66 L115 66 C116 69 114 71 110 71 L20 71 C16 71 15 69 16 66 Z" fill="#c98b42" stroke="rgba(0,0,0,.28)" stroke-width="1"/>
+</svg>`;
 // 12-28: the shoe icons are snapshots of the real 3D shoes (game/render/shoe-real.js); the flat icon shows until one is ready.
 const shoeThumbs = {};
-const shoePic = x => shoeThumbs[x.id] ? `<img src="${shoeThumbs[x.id]}" alt="">` : svgShoe(x.color, x.accent);
+const shoePic = x => shoeThumbs[x.id] ? `<img src="${shoeThumbs[x.id]}" alt="">` : svgShoe(x.color, x.accent, x.id);
 function fillShoeThumbs(root) {
   const els = [...root.querySelectorAll('[data-shoe-thumb]')].filter(el => !shoeThumbs[el.dataset.shoeThumb]);
   if (!els.length) return;
@@ -803,26 +911,42 @@ function fillShoeThumbs(root) {
   }).catch(() => {});
 }
 const svgShirt = u => {
-  const j = u.jersey, t = u.trim, s = u.shorts, p = u.pattern;
-  const bodyPath = 'M30 8l-24 16 10 18 10-6v44h48V36l10 6 10-18L70 8c-4 6-12 9-20 9S34 14 30 8z';
+  const j = u.jersey, t = u.trim, s = u.shorts, p = u.pattern, uid = `sh-${u.id}`;
+  const bodyPath = 'M35 10 L10 26 L20 45 L30 39 L30 82 L80 82 L80 39 L90 45 L100 26 L75 10 C70 17 62 20 55 20 C48 20 40 17 35 10 Z';
   const art = p === 'taegeuk'
-    ? `<path d="M26 52 Q50 38 74 30 L74 42 Q50 50 26 64 Z" fill="#e11d48"/><path d="M26 64 Q50 52 74 44 L74 55 Q50 63 26 74 Z" fill="#2563eb"/><path d="M38 11 L50 24 L62 11" fill="none" stroke="#f8fafc" stroke-width="4"/><text x="61" y="34" font-size="8" font-weight="900" font-style="italic" fill="#fbbf24">SP</text>`
+    ? `<path d="M30 52 Q55 38 80 30 L80 43 Q55 51 30 65 Z" fill="#e11d48"/><path d="M30 65 Q55 53 80 45 L80 56 Q55 64 30 75 Z" fill="#2563eb"/><path d="M40 12 L55 27 L70 12" fill="none" stroke="#f8fafc" stroke-width="4.2"/><text x="66" y="34" font-size="8.5" font-weight="900" font-style="italic" fill="#fbbf24">SP</text>`
     : p === 'thunder'
-    ? `<polygon points="28,46 53,33 48,46 72,38 45,60 51,48" fill="#a3e635"/><path d="M26 61 L74 47 L74 52 L26 66 Z" fill="#22d3ee"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#a3e635" stroke-width="3.5"/>`
+    ? `<polygon points="32,47 58,32 52,46 78,37 49,62 55,49" fill="#a3e635"/><path d="M30 63 L80 48 L80 53 L30 68 Z" fill="#22d3ee"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#a3e635" stroke-width="3.8"/>`
     : p === 'sakura'
-    ? `<defs><linearGradient id="skg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7fb"/><stop offset=".55" stop-color="#fbcfe8"/><stop offset="1" stop-color="#f472b6"/></linearGradient></defs><path d="${bodyPath}" fill="url(#skg)"/><ellipse cx="42" cy="40" rx="5" ry="2.5" transform="rotate(25 42 40)" fill="#fff"/><ellipse cx="58" cy="48" rx="5" ry="2.5" transform="rotate(-25 58 48)" fill="#fff"/><ellipse cx="48" cy="58" rx="4.5" ry="2.2" transform="rotate(15 48 58)" fill="#fff"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#be185d" stroke-width="3.5"/>`
+    ? `<path d="${bodyPath}" fill="url(#${uid}-g)"/><ellipse cx="46" cy="40" rx="5.2" ry="2.6" transform="rotate(25 46 40)" fill="#fff"/><ellipse cx="64" cy="48" rx="5.2" ry="2.6" transform="rotate(-25 64 48)" fill="#fff"/><ellipse cx="52" cy="60" rx="4.6" ry="2.3" transform="rotate(15 52 60)" fill="#fff"/><ellipse cx="67" cy="64" rx="4" ry="2" transform="rotate(-18 67 64)" fill="#fff"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#be185d" stroke-width="3.8"/>`
     : p === 'blaze'
-    ? `<path d="M26 36 L50 52 L74 36 L74 44 L50 60 L26 44 Z" fill="#f97316"/><path d="M26 50 L50 66 L74 50 L74 58 L50 74 L26 58 Z" fill="#fbbf24"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#111827" stroke-width="4"/>`
+    ? `<path d="M10 26 L35 10 L42 18 L20 45 Z M100 26 L75 10 L68 18 L90 45 Z" fill="#18181b" opacity=".82"/><path d="M30 37 L55 54 L80 37 L80 45 L55 62 L30 45 Z" fill="#f97316"/><path d="M30 51 L55 68 L80 51 L80 59 L55 76 L30 59 Z" fill="#fbbf24"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#111827" stroke-width="4.2"/>`
     : p === 'aqua'
-    ? `<defs><linearGradient id="aqg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0284c7"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs><path d="${bodyPath}" fill="url(#aqg)"/><polygon points="26,32 74,50 74,62 26,44" fill="#f8fafc"/><polygon points="26,44 74,62 74,66 26,48" fill="#0f172a"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#0f172a" stroke-width="3.5"/>`
+    ? `<path d="${bodyPath}" fill="url(#${uid}-g)"/><polygon points="30,33 80,52 80,64 30,45" fill="#f8fafc"/><polygon points="30,45 80,64 80,68 30,49" fill="#0f172a"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#0f172a" stroke-width="3.8"/>`
     : p === 'champgold'
-    ? `<path d="M27 37 L50 56 L73 37" fill="none" stroke="#fde68a" stroke-width="4.5"/><path d="M27 47 L50 66 L73 47" fill="none" stroke="#ca8a04" stroke-width="2.5"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#d4af5a" stroke-width="3.5"/>`
+    ? `<path d="M31 38 L55 58 L79 38" fill="none" stroke="#fde68a" stroke-width="4.6"/><path d="M31 49 L55 69 L79 49" fill="none" stroke="#ca8a04" stroke-width="2.6"/><path d="M15 35 L25 41 M95 35 L85 41" stroke="#fde68a" stroke-width="2.6"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#d4af5a" stroke-width="3.8"/>`
     : p === 'clubpolo'
-    ? `<rect x="26" y="42" width="48" height="7" fill="#fbf7ec"/><rect x="26" y="51" width="48" height="3.5" fill="#f59e0b"/><rect x="46" y="13" width="8" height="19" fill="#fbf7ec"/><circle cx="50" cy="20" r="1.4" fill="#124e41"/><circle cx="50" cy="27" r="1.4" fill="#124e41"/>`
+    ? `<rect x="30" y="44" width="50" height="7.5" fill="#fbf7ec"/><rect x="30" y="53.5" width="50" height="3.5" fill="#f59e0b"/><path d="M38 11 L55 26 L72 11 L66 23 L55 20 L44 23 Z" fill="#fbf7ec"/><rect x="51" y="20" width="8" height="16" rx="1.5" fill="#fbf7ec"/><circle cx="55" cy="25" r="1.4" fill="#124e41"/><circle cx="55" cy="31" r="1.4" fill="#124e41"/>`
     : p === 'aurora'
-    ? `<path d="M26 36 Q50 26 74 36 L74 44 Q50 34 26 44 Z" fill="#a5f3fc" opacity=".85"/><path d="M26 45 Q50 55 74 45 L74 53 Q50 63 26 53 Z" fill="#c4b5fd" opacity=".85"/><path d="M26 55 Q50 45 74 55 L74 63 Q50 53 26 63 Z" fill="#fbcfe8" opacity=".85"/><path d="M38 11 L50 23 L62 11" fill="none" stroke="#c9a24e" stroke-width="3.5"/>`
-    : `<path d="M26 52h48v6H26z" fill="${t}"/><path d="M40 9c3 4 6 5 10 5s7-1 10-5" stroke="${t}" stroke-width="3" fill="none"/>`;
-  return `<svg viewBox="0 0 100 120"><path d="${bodyPath}" fill="${j}" stroke="rgba(0,0,0,.22)"/>${art}<path d="${bodyPath}" fill="none" stroke="rgba(0,0,0,.22)"/><path d="M28 82h44l-2 30H54l-4-18-4 18H30z" fill="${s}" stroke="rgba(0,0,0,.22)"/></svg>`;
+    ? `<path d="M30 37 Q55 27 80 37 L80 45 Q55 35 30 45 Z" fill="#a5f3fc" opacity=".88"/><path d="M30 46 Q55 56 80 46 L80 54 Q55 64 30 54 Z" fill="#c4b5fd" opacity=".88"/><path d="M30 56 Q55 46 80 56 L80 64 Q55 54 30 64 Z" fill="#fbcfe8" opacity=".88"/><path d="M40 12 L55 26 L70 12" fill="none" stroke="#c9a24e" stroke-width="3.8"/>`
+    : /* 실제 3D 아바타 단색 유니폼의 가슴 2줄 평행 가로 스트라이프 + 넥라인 립 */
+      `<rect x="30" y="46" width="50" height="4.8" fill="${t}" opacity="${j === t ? '.22' : '1'}"/><rect x="30" y="54.5" width="50" height="4.8" fill="${t}" opacity="${j === t ? '.22' : '1'}"/><path d="M41 11 C45 17 50 19 55 19 C60 19 65 17 69 11" stroke="${t}" stroke-width="3.2" fill="none" opacity="${j === t ? '.35' : '1'}"/>`;
+  const defs = p === 'sakura'
+    ? `<linearGradient id="${uid}-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7fb"/><stop offset=".55" stop-color="#fbcfe8"/><stop offset="1" stop-color="#f472b6"/></linearGradient>`
+    : p === 'aqua'
+    ? `<linearGradient id="${uid}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0284c7"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>`
+    : '';
+  return `<svg viewBox="0 0 110 126" aria-hidden="true">
+    <defs>${defs}<linearGradient id="${uid}-sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".14"/><stop offset=".25" stop-color="#fff" stop-opacity=".08"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></linearGradient><clipPath id="${uid}-c"><path d="${bodyPath}"/></clipPath></defs>
+    <!-- 상의 저지 -->
+    <path d="${bodyPath}" fill="${j}"/>
+    <g clip-path="url(#${uid}-c)">${art}<path d="${bodyPath}" fill="url(#${uid}-sh)"/></g>
+    <path d="${bodyPath}" fill="none" stroke="rgba(0,0,0,.24)" stroke-width="1.3"/>
+    <!-- 하의 경기 반바지 + 사이드 포인트 -->
+    <path d="M32 85 H78 L80 118 H60 L55 101 L50 118 H30 Z" fill="${s}" stroke="rgba(0,0,0,.26)" stroke-width="1.3"/>
+    <path d="M33 88 H77" stroke="rgba(255,255,255,.22)" stroke-width="2"/>
+    <path d="M33 93 L31 116 M77 93 L79 116" stroke="${t}" stroke-width="2" opacity=".75"/>
+  </svg>`;
 };
 const svgCostume = id => ({
   cap: '<path d="M18 58c0-22 14-34 31-34s31 12 31 34z" fill="#1d448a" stroke="#132f66" stroke-width="2"/><path d="M49 24v34M33 28c-4 10-6 20-6 30M65 28c4 10 6 20 6 30" stroke="rgba(219,234,254,.45)" stroke-width="1.3" stroke-dasharray="3 2" fill="none"/><circle cx="49" cy="23" r="3.2" fill="#f59e0b"/><path d="M46 57h46c1 7-6 10-16 10H46z" fill="#16356e" stroke="#f59e0b" stroke-width="1.8"/><rect x="38" y="38" width="22" height="13" rx="2" fill="#102854" stroke="#f59e0b" stroke-width="1.5"/><text x="49" y="48" text-anchor="middle" font-size="9" font-weight="900" font-style="italic" fill="#fff">SP</text>',
@@ -899,16 +1023,29 @@ const svgString = (_col, id = 'basic') => {
   </svg>`;
 };
 // 상점 (12-04 2차, 12-14 라켓 줄·줄 색·스텐실 스튜디오): 왼쪽은 내 캐릭터 3D, 오른쪽은 라켓·옷·신발·기타 칸.
-let shopTab = 'racket', shopSub = 'racket', avatar = null, fitting = {}, pendingBuy = null, pendingString = null, buying = false;
+let shopTab = 'racket', shopSub = 'racket', shopFilter = 'all', racketWeightFilter = 'all', avatar = null, fitting = {}, pendingBuy = null, pendingString = null, buying = false;
 let stencilDraft = null, stencilInk = STENCIL_COLORS[0], stencilTool = 'pen', stencilWidth = 2, stencilSaving = false;
 const STENCIL_TOOLS = [['pen', '자유선'], ['line', '직선'], ['circle', '원'], ['rect', '사각형'], ['tri', '삼각형']];
-const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['string', '라켓 줄'], ['stringColor', '줄 색'], ['stencil', '스텐실'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '모자 · 안경']]], ['shoes', '신발', [['shoes', '신발']]],
+const SHOP_TABS = [['racket', '라켓', [['racket', '라켓'], ['string', '라켓 줄'], ['stringColor', '줄 색'], ['stencil', '스텐실'], ['grip', '그립 색'], ['smash', '스매시 연출']]], ['wear', '옷', [['uniform', '유니폼'], ['costume', '악세사리']]], ['shoes', '신발', [['shoes', '신발']]],
   ['etc', '기타', [['banner', '배너 꾸미기'], ['rename', '닉네임 변경권'], ['card', '프로필 꾸미기'], ['dash', '대쉬 효과']]]];
+const FITTING_SLOTS = ['racket', 'grip', 'stringColor', 'uniform', 'head', 'face', 'shoes', 'banner', 'card', 'smash', 'dash'];
+function hasPreviewChanges() {
+  return FITTING_SLOTS.some(k => (fitting[k] ?? null) !== (me.equip[k] ?? null)) || Boolean(pendingString && pendingString !== (me.stringState?.id ?? 'basic'));
+}
+function resetShopPreview() {
+  fitting = {...me.equip, stencil: me.equip.stencil ? structuredClone(me.equip.stencil) : null};
+  pendingBuy = null; pendingString = null;
+  avatar?.update(fitting);
+  renderShop();
+  toast('현재 장착 상태로 초기화했습니다', 1400);
+}
+$('shop-reset-fit')?.addEventListener('click', resetShopPreview);
 const lookClass = (prefix, id) => id && id !== 'basic' ? prefix + id : '';
 function setLook(el, prefix, id) { for (const c of [...el.classList]) if (c.startsWith(prefix)) el.classList.remove(c); if (lookClass(prefix, id)) el.classList.add(lookClass(prefix, id)); }
 async function openShop(initialTab = null, initialSub = null) {
   if (initialTab) shopTab = initialTab;
   if (initialSub) shopSub = initialSub;
+  shopFilter = 'all'; racketWeightFilter = 'all';
   fitting={...me.equip, stencil: me.equip.stencil ? structuredClone(me.equip.stencil) : null};
   stencilDraft = fitting.stencil ? structuredClone(fitting.stencil) : {color: STENCIL_COLORS[0], strokes: []};
   stencilInk = stencilDraft.color || STENCIL_COLORS[0];
@@ -938,7 +1075,14 @@ function updateShopStagePreview() {
     stage.classList.remove('preview-mode');
     box.hidden = true;
     box.innerHTML = '';
-    avatar?.setMode?.(isRacketOnly ? (shopSub === 'stencil' ? 'stencil' : 'racket') : 'character');
+    const camMode = isRacketOnly ? (shopSub === 'stencil' ? 'stencil' : 'racket')
+      : shopSub === 'costume' ? 'head'
+      : shopSub === 'uniform' ? 'upper'
+      : shopSub === 'shoes' ? 'shoes'
+      : 'character';
+    avatar?.setMode?.(camMode);
+    const resetBtn = $('shop-reset-fit');
+    if (resetBtn) resetBtn.hidden = !hasPreviewChanges();
     const capB = stage.querySelector('.stage-cap b'), capSpan = stage.querySelector('.stage-cap span');
     const rSpec = RACKETS.find(r => r.id === (fitting.racket || me.equip.racket)) ?? RACKETS[0];
     if (capB) capB.textContent = isRacketOnly ? rSpec.name : me.name;
@@ -947,11 +1091,16 @@ function updateShopStagePreview() {
         ? '실시간 스텐실 · 드래그로 회전'
         : isRacketOnly && rSpec.spec
           ? `${rSpec.spec.weight} · ${rSpec.spec.balance} · ${rSpec.spec.material}`
+          : shopSub === 'costume' ? '얼굴 클로즈업 · 드래그해서 회전'
+          : shopSub === 'uniform' ? '상반신 클로즈업 · 드래그해서 회전'
+          : shopSub === 'shoes' ? '신발 클로즈업 · 드래그해서 회전'
           : '드래그해서 돌려 보기';
     }
     if (wasPreview && !$('shop-ui').hidden) { avatar?.start(); requestAnimationFrame(() => avatar?.resize()); }
     return;
   }
+  const resetBtn = $('shop-reset-fit');
+  if (resetBtn) resetBtn.hidden = !hasPreviewChanges();
   stage.classList.add('preview-mode');
   box.hidden = false;
   avatar?.stop();
@@ -1051,11 +1200,21 @@ shopPanel.addEventListener('click', event => {
 function renderShop() {
   const panel = $('shop-panel'), tab = SHOP_TABS.find(t => t[0] === shopTab);
   if (!tab[2].some(x => x[0] === shopSub)) shopSub = tab[2][0][0];
-  const statBars = (stats, defs) => `<div class="stats">${defs.map(([k, n]) => `<span class="stat">${n}<i style="--v:${stats[k]}%"></i></span>`).join('')}</div>`;
+  const statBars = (stats, defs, baseStats = null) => `<div class="stats">${defs.map(([k, n]) => {
+    const d = baseStats ? Math.round((stats[k] ?? 0) - (baseStats[k] ?? 0)) : 0;
+    const delta = d > 0 ? `<em class="st-d up">+${d}</em>` : d < 0 ? `<em class="st-d dn">${d}</em>` : '';
+    return `<span class="stat">${n}<i style="--v:${stats[k]}%"></i>${delta}</span>`;
+  }).join('')}</div>`;
   // 금화 (12-09): owned items (user.owned from the server, free starters, tier-benefit unlocks, everything for a master)
   // show 보유 or 혜택; the rest show their price, or the tier they need.
   const peakTier = Math.max(me.tier, me.best ?? 0, user?.ranking?.peak ?? 0);
   const owns = key => ownsItem(user?.owned, key, !!user?.master, peakTier);
+  const filterByOwn = (list, keyOf) => {
+    if (shopFilter === 'owned') return list.filter(it => owns(keyOf(it)));
+    if (shopFilter === 'unowned') return list.filter(it => !owns(keyOf(it)));
+    return list;
+  };
+  const emptyFilterHtml = () => `<div class="shop-empty"><span>조건에 맞는 상품이 없습니다.</span><button type="button" data-reset-filter>필터 초기화</button></div>`;
   const price = (it, key) => {
     if (!key) return `<span class="price">${user?.master ? '<em>보유</em>' : '🪙 ' + it.price.toLocaleString()}<span>${it.type ?? ''}</span></span>`;
     if (owns(key)) {
@@ -1067,23 +1226,38 @@ function renderShop() {
     const sub = it.unlockTier ? tierName(it.unlockTier) + ' 무료 혜택' : (it.type ?? '');
     return `<span class="price">🪙 ${it.price.toLocaleString()}<span>${sub}</span></span>`;
   };
+  const FLEX_POS = {xstiff: 0, stiff: 24, medium: 52, flexible: 100};
   const svgShaftFlex = key => {
-    const f = SHAFT_FLEX[key] ?? SHAFT_FLEX.medium;
-    const cy = (14 - f.bend).toFixed(1), ey = (14 - f.bend * 1.12).toFixed(1), rot = (-f.bend * 2.2).toFixed(1);
-    return `<div class="rk-flex" title="샤프트 강도: ${f.label}">
-      <span>샤프트</span>
-      <svg class="flex-svg" viewBox="0 0 66 18" aria-hidden="true">
-        <line x1="11" y1="14" x2="58" y2="14" stroke="#b9a37b" stroke-width="1" stroke-dasharray="2 2"/>
-        <rect x="2" y="12.2" width="9" height="3.6" rx="1.4" fill="#4a3723"/>
-        <path d="M11 14 Q36 ${cy} 56 ${ey}" fill="none" stroke="${f.color}" stroke-width="2.2" stroke-linecap="round"/>
-        <ellipse cx="60" cy="${ey}" rx="3.4" ry="2.2" transform="rotate(${rot} 60 ${ey})" fill="none" stroke="${f.color}" stroke-width="1.5"/>
-      </svg>
-      <b style="color:${f.color}">${f.label}</b>
+    const k = key in FLEX_POS ? key : 'medium';
+    const f = SHAFT_FLEX[k] ?? SHAFT_FLEX.medium;
+    const dots = Object.entries(FLEX_POS).map(([fk, pct]) =>
+      `<i class="rk-dot${fk === k ? ' on' : ''}" style="left:${pct}%"></i>`
+    ).join('');
+    return `<div class="rk-flex-card" title="샤프트 강도: ${f.label}">
+      <div class="rk-flex-hd"><span>샤프트 강도</span><b>${f.label}</b></div>
+      <div class="rk-flex-pill">
+        <em>Stiff</em>
+        <div class="rk-flex-track" aria-hidden="true"><span class="rk-line"></span>${dots}</div>
+        <em>Flexible</em>
+      </div>
     </div>`;
   };
-  const cur = RACKETS.find(r => r.id === me.equip.racket);
+  const cur = RACKETS.find(r => r.id === me.equip.racket) ?? RACKETS[0];
+  const curShoe = SHOES.find(x => x.id === me.equip.shoes) ?? SHOES[0];
+  const curStrSpec = stringById(me.stringState?.id ?? 'basic');
+  const FILTERABLE_SUBS = ['racket', 'smash', 'uniform', 'costume', 'shoes', 'banner', 'card', 'dash'];
+  const showFilters = FILTERABLE_SUBS.includes(shopSub);
+  const filterBar = showFilters ? `<div class="shop-filters">
+    <div class="sf-group" role="group" aria-label="보유 필터">${[['all', '전체'], ['owned', '보유'], ['unowned', '미보유']].map(([k, n]) => `<button type="button" data-sf="${k}" aria-pressed="${shopFilter === k}">${n}</button>`).join('')}</div>
+    ${shopSub === 'racket' ? `<div class="sf-group" role="group" aria-label="무게 필터">${[['all', '무게 전체'], ['3U', '3U'], ['4U', '4U'], ['5U', '5U']].map(([k, n]) => `<button type="button" data-rwf="${k}" aria-pressed="${racketWeightFilter === k}">${n}</button>`).join('')}</div>` : ''}
+    ${hasPreviewChanges() ? '<button type="button" class="sf-reset-fit" data-reset-fit-inline>↺ 초기화</button>' : ''}
+  </div>` : '';
   let body = '';
-  if (shopSub === 'racket') body = `<div class="items">${RACKETS.map(r => `<button class="item rk-item${me.equip.racket === r.id ? ' equipped' : ''}" data-eq="racket:${r.id}"><span class="pic rk">${svgRacket(r.frame, r.accent, fitting.grip)}</span><strong>${r.name}</strong>${r.note ? `<small class="rk-note">${esc(r.note)}</small>` : ''}${r.spec ? `<div class="rk-meta"><span>${r.spec.weight}</span><span>${r.spec.balance}</span></div><div class="rk-mat">${esc(r.spec.material)}</div>${svgShaftFlex(r.spec.flex)}` : ''}${statBars(r.stats, RACKET_STATS)}${price(r, 'racket:' + r.id)}</button>`).join('')}</div>`;
+  if (shopSub === 'racket') {
+    let list = filterByOwn(RACKETS, r => 'racket:' + r.id);
+    if (racketWeightFilter !== 'all') list = list.filter(r => r.spec?.weight?.includes(racketWeightFilter));
+    body = list.length ? `<div class="items">${list.map(r => `<button class="item rk-item${me.equip.racket === r.id ? ' equipped' : ''}" data-eq="racket:${r.id}"><span class="pic rk">${svgRacket(r)}</span><strong>${r.name}</strong>${r.note ? `<small class="rk-note">${esc(r.note)}</small>` : ''}${r.spec ? `<div class="rk-meta"><span>${r.spec.weight}</span><span>${r.spec.balance}</span></div><div class="rk-mat">${esc(r.spec.material)}</div>${svgShaftFlex(r.spec.flex)}` : ''}${statBars(r.stats, RACKET_STATS, me.equip.racket === r.id ? null : cur.stats)}${price(r, 'racket:' + r.id)}</button>`).join('')}</div>` : emptyFilterHtml();
+  }
   if (shopSub === 'string') {
     const ss = me.stringState ?? {id: 'basic', durability: 100, brokenCount: 0};
     const activeSpec = stringById(ss.id);
@@ -1099,7 +1273,7 @@ function renderShop() {
         const isEq = ss.id === s.id;
         const isSel = pendingString === s.id;
         const pLabel = s.price === 0 ? '<em>무료 · 무제한</em>' : (user?.master ? '<em>마스터 무료</em>' : `🪙 ${s.price.toLocaleString()}`);
-        return `<button class="item${isEq ? ' equipped' : ''}${isSel && !isEq ? ' previewing' : ''}" data-str="${s.id}"><span class="pic reel-pic">${svgString(fitting.stringColor || cur.accent, s.id)}</span><strong>${s.name}</strong><small>${s.note}</small>${statBars(s.stats, STRING_STATS)}<span class="price">${pLabel}<span>${s.type}</span></span></button>`;
+        return `<button class="item${isEq ? ' equipped' : ''}${isSel && !isEq ? ' previewing' : ''}" data-str="${s.id}"><span class="pic reel-pic">${svgString(fitting.stringColor || cur.accent, s.id)}</span><strong>${s.name}</strong><small>${s.note}</small>${statBars(s.stats, STRING_STATS, isEq ? null : curStrSpec.stats)}<span class="price">${pLabel}<span>${s.type}</span></span></button>`;
       }).join('')}</div>
       <p class="shop-note">대회·싱글 정규전에서 <b>EARLY / LATE / 빗맞음</b>이 누적되면 내구도가 닳고 경기 종료 시 줄이 끊어집니다. 줄이 끊어져도 내 커스텀 스텐실 도안은 그대로 보존됩니다.</p>`;
   }
@@ -1135,21 +1309,46 @@ function renderShop() {
     </div>`;
   }
   if (shopSub === 'grip') body = `<div class="swatches">${GRIP_COLORS.map(c => `<button style="background:${c}" aria-label="그립 ${c}" aria-pressed="${me.equip.grip === c}" data-grip="${c}"></button>`).join('')}</div><p class="shop-note">${cur.name}에 감는 그립 색입니다. 디자인만 바뀝니다. 첫 색은 무료, 다른 색은 🪙 ${catalogItem('grip:' + GRIP_COLORS[1]).price}입니다.</p>`;
-  if (shopSub === 'dash') body = `<div class="items">${DASH_EFFECTS.map(fx => `<button class="item" data-eq="dash:${fx.id}"><span class="pic dash-icon" style="--fx:${fx.accent}" aria-hidden="true">${fx.mark}</span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'dash:' + fx.id)}</button>`).join('')}</div>`;
-  if (shopSub === 'smash') body = `<div class="items">${SMASH_EFFECTS.map(fx => `<button class="item${me.equip.smash === fx.id ? ' equipped' : ''}" data-eq="smash:${fx.id}"><span class="pic smash-pic" style="--fx:${fx.accent}"><svg viewBox="0 0 100 90">${svgSmashFx(fx.id, fx.accent)}</svg></span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'smash:' + fx.id)}</button>`).join('')}</div><p class="shop-note">경기에서 <b>PERFECT 스매시</b>를 때릴 때 발동합니다. 아케이드 펀치는 기본 무료이며, 상점 5종(등급 1~3)은 금화로 구매하고 4종은 A조·자강조·실업·국가대표 달성 전용 혜택으로 자동 해금됩니다.</p>`;
-  if (shopSub === 'shoes') body = `<div class="items">${SHOES.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic shoe-pic" data-shoe-thumb="${x.id}">${shoePic(x)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>`;
-  if (shopSub === 'uniform') body = `<div class="items">${UNIFORMS.map(u => `<button class="item${me.equip.uniform === u.id ? ' equipped' : ''}" data-eq="uniform:${u.id}"><span class="pic">${svgShirt(u)}</span><strong>${u.name}</strong><small>${u.note || '디자인만 바뀝니다'}</small>${price(u, 'uniform:' + u.id)}</button>`).join('')}</div>`;
-  if (shopSub === 'banner') body = `<div class="items">${BANNER_LOOKS.map(b => `<button class="item${me.equip.banner === b.id ? ' equipped' : ''}" data-eq="banner:${b.id}"><span class="pic"><span class="mini-banner ${lookClass('bdeco-', b.id)}"><b>${esc(me.name)}</b><i>/</i><span class="tier-fx" data-tier="${me.tier}">${myTierName()}</span></span></span><strong>${b.name}</strong><small>${b.note}</small>${price(b, 'banner:' + b.id)}</button>`).join('')}</div><p class="shop-note">경기 시작 때 보이는 내 배너에 적용됩니다.</p>`;
-  if (shopSub === 'card') body = `<div class="items">${PROFILE_LOOKS.map(c => `<button class="item${me.equip.card === c.id ? ' equipped' : ''}" data-eq="card:${c.id}"><span class="pic"><span class="mini-card ${lookClass('pdeco-', c.id)}"><img src="/lobby/park/pass.webp" alt="" decoding="async"><i></i></span></span><strong>${c.name}</strong><small>${c.note}</small>${price(c, 'card:' + c.id)}</button>`).join('')}</div><p class="shop-note">프로필(선수 카드)에 적용됩니다.</p>`;
+  if (shopSub === 'dash') {
+    const list = filterByOwn(DASH_EFFECTS, fx => 'dash:' + fx.id);
+    body = list.length ? `<div class="items">${list.map(fx => `<button class="item" data-eq="dash:${fx.id}"><span class="pic dash-icon" style="--fx:${fx.accent}" aria-hidden="true">${fx.mark}</span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'dash:' + fx.id)}</button>`).join('')}</div>` : emptyFilterHtml();
+  }
+  if (shopSub === 'smash') {
+    const list = filterByOwn(SMASH_EFFECTS, fx => 'smash:' + fx.id);
+    body = (list.length ? `<div class="items">${list.map(fx => `<button class="item${me.equip.smash === fx.id ? ' equipped' : ''}" data-eq="smash:${fx.id}"><span class="pic smash-pic" style="--fx:${fx.accent}"><svg viewBox="0 0 100 90">${svgSmashFx(fx.id, fx.accent)}</svg></span><strong>${fx.name}</strong><small>${fx.note}</small>${price(fx, 'smash:' + fx.id)}</button>`).join('')}</div>` : emptyFilterHtml()) + `<p class="shop-note">경기에서 <b>PERFECT 스매시</b>를 때릴 때 발동합니다. 아케이드 펀치는 기본 무료이며, 상점 5종(등급 1~3)은 금화로 구매하고 4종은 A조·자강조·실업·국가대표 달성 전용 혜택으로 자동 해금됩니다.</p>`;
+  }
+  if (shopSub === 'shoes') {
+    const list = filterByOwn(SHOES, x => 'shoes:' + x.id);
+    body = list.length ? `<div class="items">${list.map(x => `<button class="item${me.equip.shoes === x.id ? ' equipped' : ''}" data-eq="shoes:${x.id}"><span class="pic shoe-pic" data-shoe-thumb="${x.id}">${shoePic(x)}</span><strong>${x.name}</strong><small>${x.type}</small>${statBars(x.stats, SHOE_STATS, me.equip.shoes === x.id ? null : curShoe.stats)}${price(x, 'shoes:' + x.id)}</button>`).join('')}</div>` : emptyFilterHtml();
+  }
+  if (shopSub === 'uniform') {
+    const list = filterByOwn(UNIFORMS, u => 'uniform:' + u.id);
+    body = list.length ? `<div class="items">${list.map(u => `<button class="item${me.equip.uniform === u.id ? ' equipped' : ''}" data-eq="uniform:${u.id}"><span class="pic">${svgShirt(u)}</span><strong>${u.name}</strong><small>${u.note || '디자인만 바뀝니다'}</small>${price(u, 'uniform:' + u.id)}</button>`).join('')}</div>` : emptyFilterHtml();
+  }
+  if (shopSub === 'banner') {
+    const list = filterByOwn(BANNER_LOOKS, b => 'banner:' + b.id);
+    body = (list.length ? `<div class="items">${list.map(b => `<button class="item${me.equip.banner === b.id ? ' equipped' : ''}" data-eq="banner:${b.id}"><span class="pic"><span class="mini-banner ${lookClass('bdeco-', b.id)}"><b>${esc(me.name)}</b><i>/</i><span class="tier-fx" data-tier="${me.tier}">${myTierName()}</span></span></span><strong>${b.name}</strong><small>${b.note}</small>${price(b, 'banner:' + b.id)}</button>`).join('')}</div>` : emptyFilterHtml()) + `<p class="shop-note">경기 시작 때 보이는 내 배너에 적용됩니다.</p>`;
+  }
+  if (shopSub === 'card') {
+    const list = filterByOwn(PROFILE_LOOKS, c => 'card:' + c.id);
+    body = (list.length ? `<div class="items">${list.map(c => `<button class="item${me.equip.card === c.id ? ' equipped' : ''}" data-eq="card:${c.id}"><span class="pic"><span class="mini-card ${lookClass('pdeco-', c.id)}"><img src="/lobby/park/pass.webp" alt="" decoding="async"><i></i></span></span><strong>${c.name}</strong><small>${c.note}</small>${price(c, 'card:' + c.id)}</button>`).join('')}</div>` : emptyFilterHtml()) + `<p class="shop-note">프로필(선수 카드)에 적용됩니다.</p>`;
+  }
   if (shopSub === 'rename') body = `<div class="items one"><button class="item" data-rename><span class="pic"><svg viewBox="0 0 120 80"><rect x="6" y="14" width="108" height="52" rx="10" fill="#ffe3a5" stroke="#b8871b" stroke-width="3"/><path d="M34 14v52" stroke="#b8871b" stroke-width="3" stroke-dasharray="5 4"/><text x="76" y="47" text-anchor="middle" font-size="18" font-weight="900" fill="#3a2508">NAME</text></svg></span><strong>${RENAME_TICKET.name}</strong><small>지금 닉네임: ${esc(me.name)}</small>${price(RENAME_TICKET)}</button></div>
     <form class="rename" id="rename-form" hidden><label>새 닉네임<input name="nickname" maxlength="12" autocomplete="off" placeholder="한글·영문·숫자·밑줄 2~12자"></label><button type="button" data-check>중복 확인</button><p class="rename-note" role="status"></p><button type="submit" disabled>닉네임 바꾸기</button></form>`;
-  if (shopSub === 'costume') body = `<div class="items">${COSTUMES.map(c => `<button class="item${me.equip[c.slot] === c.id ? ' equipped' : ''}" data-eq="${c.slot}:${c.id}"><span class="pic"><svg viewBox="0 0 100 90">${svgCostume(c.id)}</svg></span><strong>${c.name}</strong><small>${c.slot === 'head' ? '머리 · 다시 누르면 벗기' : '얼굴 · 다시 누르면 벗기'}</small>${price(c, c.slot + ':' + c.id)}</button>`).join('')}</div>`;
+  if (shopSub === 'costume') {
+    const list = filterByOwn(COSTUMES, c => c.slot + ':' + c.id);
+    body = list.length ? `<div class="items">${list.map(c => `<button class="item${me.equip[c.slot] === c.id ? ' equipped' : ''}" data-eq="${c.slot}:${c.id}"><span class="pic"><svg viewBox="0 0 100 90">${svgCostume(c.id)}</svg></span><strong>${c.name}</strong><small>${c.slot === 'head' ? '머리 · 다시 누르면 벗기' : '얼굴 · 다시 누르면 벗기'}</small>${price(c, c.slot + ':' + c.id)}</button>`).join('')}</div>` : emptyFilterHtml();
+  }
   const expanded = $('shop-ui').classList.contains('catalog-expanded');
   panel.innerHTML = `<button type="button" class="catalog-grip" aria-label="${expanded ? '상품 목록 접기' : '상품 목록 펼치기'}" aria-expanded="${expanded}"></button>
     <header><div><small>RACKET SHOP</small><h2>라켓 상점</h2></div><span class="coins">🪙 ${(user?.coins ?? 0).toLocaleString()}</span></header>
     <div class="shop-tabs" role="tablist">${SHOP_TABS.map(([k, n]) => `<button role="tab" aria-selected="${k === shopTab}" data-tab="${k}">${n}</button>`).join('')}</div>
-    ${tab[2].length > 1 ? `<div class="shop-sub">${tab[2].map(([k, n]) => `<button aria-pressed="${k === shopSub}" data-sub="${k}">${n}</button>`).join('')}</div>` : ''}${body}${buyBar()}`;
-  for (const t of panel.querySelectorAll('[data-tab]')) t.onclick = () => { shopTab = t.dataset.tab; shopSub = ''; renderShop(); };
+    ${tab[2].length > 1 ? `<div class="shop-sub">${tab[2].map(([k, n]) => `<button aria-pressed="${k === shopSub}" data-sub="${k}">${n}</button>`).join('')}</div>` : ''}${filterBar}${body}${buyBar()}`;
+  for (const t of panel.querySelectorAll('[data-tab]')) t.onclick = () => { shopTab = t.dataset.tab; shopSub = ''; shopFilter = 'all'; racketWeightFilter = 'all'; renderShop(); };
+  for (const b of panel.querySelectorAll('[data-sf]')) b.onclick = () => { shopFilter = b.dataset.sf; renderShop(); };
+  for (const b of panel.querySelectorAll('[data-rwf]')) b.onclick = () => { racketWeightFilter = b.dataset.rwf; renderShop(); };
+  panel.querySelector('[data-reset-filter]')?.addEventListener('click', () => { shopFilter = 'all'; racketWeightFilter = 'all'; renderShop(); });
+  panel.querySelector('[data-reset-fit-inline]')?.addEventListener('click', resetShopPreview);
   panel.querySelector('[data-buy]')?.addEventListener('click', () => user ? buyItem() : accountPanel('login'));
   panel.querySelector('[data-buy-string]')?.addEventListener('click', () => user ? buyStringItem() : accountPanel('login'));
   for (const t of panel.querySelectorAll('[data-sub]')) t.onclick = () => { shopSub = t.dataset.sub; pendingBuy = null; pendingString = null; renderShop(); };
@@ -1449,6 +1648,7 @@ function renameForm(form){
 /* ───────── 프로필 카드 · VS ───────── */
 function closeOverlays() {
   let closed = false;
+  if ($('promo-stage') && !$('promo-stage').hidden) { closePromoSpotlight(); closed = true; }
   if (badgeWrap?.classList.contains('open')) { setBadgeDrawer(false); closed = true; }
   stopRankingPoll();
   if(scene==='match' && !$('settings').hidden && courtFrame){
@@ -1996,16 +2196,31 @@ function renderSettings() {
   if (reset) reset.onclick = () => { writeSettings({keys: {}}); rebinding = null; keyNote = '기본 키로 되돌렸습니다.'; renderSettings(); };
 }
 function editTouchLayout(){
+  const st0=readSettings();
+  const saved=structuredClone(st0.touchLayout||{});
+  let scale=Number.isFinite(saved.scale)?Math.min(1.2,Math.max(.8,saved.scale)):1;
+  let opacity=Number.isFinite(st0.touchOpacity)?Math.min(1,Math.max(.4,st0.touchOpacity)):.92;
+  let haptic=st0.touchHaptic!==false;
   const dialog=document.createElement('dialog');dialog.className='touch-editor';
-  dialog.innerHTML='<div class="touch-actions"><b>터치 버튼 배치</b><small>원하는 위치로 버튼을 끌어 놓으세요</small><div><button data-reset>기본 배치</button><button data-cancel>취소</button><button data-save>저장</button></div></div>';
+  dialog.innerHTML=`<div class="touch-actions">
+    <b>터치 버튼 편집</b>
+    <small>버튼을 끌어 위치를 바꾸고 크기·투명도·진동을 조절하세요</small>
+    <div class="touch-sliders">
+      <label><span>크기</span><input type="range" min="0.8" max="1.2" step="0.05" value="${scale}" data-tscale><output>${Math.round(scale*100)}%</output></label>
+      <label><span>투명도</span><input type="range" min="0.4" max="1" step="0.05" value="${opacity}" data-topacity><output>${Math.round(opacity*100)}%</output></label>
+      <label class="th-check"><input type="checkbox" ${haptic?'checked':''} data-thaptic><span>타구 진동</span></label>
+    </div>
+    <div><button data-reset>기본 배치</button><button data-cancel>취소</button><button data-save>저장</button></div>
+  </div>`;
   document.body.append(dialog);dialog.showModal();
-  const saved=structuredClone(readSettings().touchLayout||{}),buttons={};
+  const buttons={};
   let geometry;
   function paint(){
     const w=dialog.clientWidth,h=dialog.clientHeight;
+    saved.scale=scale;
     geometry=touchPositions(w,h,saved);
     for(const [id,p] of Object.entries(geometry)){
-      Object.assign(buttons[id].style,{left:p.x+'px',top:p.y+'px',width:p.size+'px',height:p.size+'px'});
+      Object.assign(buttons[id].style,{left:p.x+'px',top:p.y+'px',width:p.size+'px',height:p.size+'px',opacity:String(opacity)});
     }
   }
   for(const [id,label] of Object.entries(touchLabels)){
@@ -2019,15 +2234,20 @@ function editTouchLayout(){
     };
     b.onlostpointercapture=()=>{grab=null;};
   }
+  const sIn=dialog.querySelector('[data-tscale]'),oIn=dialog.querySelector('[data-topacity]'),hIn=dialog.querySelector('[data-thaptic]');
+  sIn.oninput=()=>{scale=Number(sIn.value);sIn.nextElementSibling.textContent=Math.round(scale*100)+'%';paint();};
+  oIn.oninput=()=>{opacity=Number(oIn.value);oIn.nextElementSibling.textContent=Math.round(opacity*100)+'%';paint();};
+  hIn.onchange=()=>{haptic=hIn.checked;if(haptic){try{navigator.vibrate?.(16);}catch{}}};
   const observer=new ResizeObserver(paint);observer.observe(dialog);paint();
-  dialog.querySelector('[data-reset]').onclick=()=>{delete saved[orientationKey(dialog.clientWidth,dialog.clientHeight)];paint();};
+  dialog.querySelector('[data-reset]').onclick=()=>{delete saved[orientationKey(dialog.clientWidth,dialog.clientHeight)];scale=1;opacity=.92;haptic=true;sIn.value='1';sIn.nextElementSibling.textContent='100%';oIn.value='0.92';oIn.nextElementSibling.textContent='92%';hIn.checked=true;paint();};
   dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
   dialog.querySelector('[data-save]').onclick=()=>{
     const points=Object.values(geometry);
     if(points.some((a,i)=>points.slice(i+1).some(b=>Math.hypot(a.x-b.x,a.y-b.y)<(a.size+b.size)*.48))){
       dialog.querySelector('small').textContent='겹친 버튼을 조금 떨어뜨려 주세요';return;
     }
-    writeSettings({touchLayout:saved});dialog.close();
+    saved.scale=scale;
+    writeSettings({touchLayout:saved,touchOpacity:opacity,touchHaptic:haptic});dialog.close();
   };
   dialog.onclose=()=>{observer.disconnect();dialog.remove();};
 }
@@ -2282,7 +2502,10 @@ function showResult(m){
     const totalAt=180+rows.length*STEP;
     setTimeout(()=>{if(!live())return;gain.parentElement.classList.add('in');rollNumber(gain,change,'P');},totalAt);
     if(promoted||demoted)setTimeout(()=>{if(!live())return;
-      if(promoted)uiSfx.rankUp(lobbyVol());
+      if(promoted){
+        uiSfx.rankUp(lobbyVol());
+        showPromoSpotlight({fromRank:m.before.rank,toRank:m.after.rank,ranking:!!m.ranking});
+      }
       const badge=document.createElement('div');badge.className='promo';badge.textContent=(m.ranking?'랭킹 ':'')+tierName(m.after.rank)+(promoted?' 승급!':' 강등');r.querySelector('.res-points').append(badge);},totalAt+1500);
     const bar=$('res-bar'),ghost=$('res-ghost'),end=promoted?100:demoted?0:m.after.points;
     bar.style.transition=ghost.style.transition='none';bar.style.width=m.before.points+'%';ghost.style.left=m.before.points+'%';ghost.style.width='0%';
@@ -2290,6 +2513,7 @@ function showResult(m){
     setTimeout(()=>{if(live())ghost.style.width=Math.max(0,end-m.before.points)+'%';},totalAt+150);
     setTimeout(()=>{if(live()){bar.style.width=end+'%';ghost.style.left=end+'%';ghost.style.width='0%';}},totalAt+1100);
   }
+  showResultStats(m.stats, m.lesson);
   showGold(m.gold,m.ranking&&m.guest);
   showStringReport(m.stringReport);
   renderResultStencils();
@@ -2298,12 +2522,122 @@ function showResult(m){
   else if(ranked){if(user)user.standing=m.after;me.single={rank:m.after.rank,points:m.after.points};refreshStanding().catch(()=>{});}
   else if(user)setTimeout(()=>refreshStanding().catch(()=>{}),m.lesson?600:0);
 }
+// 3.2 승급 축하 연출 — 시안 D (스타디움 스포트라이트)
+const PROMO_TIER_BG = [
+  'linear-gradient(135deg,#64748b,#334155)',
+  'linear-gradient(135deg,#2dd4bf,#0f766e)',
+  'linear-gradient(135deg,#38bdf8,#1d4ed8)',
+  'linear-gradient(135deg,#4ade80,#15803d)',
+  'linear-gradient(135deg,#fb923c,#c2410c)',
+  'linear-gradient(135deg,#facc15,#b45309)',
+  'linear-gradient(135deg,#a78bfa,#5b21b6)',
+  'linear-gradient(135deg,#f43f5e,#1d4ed8)'
+];
+let promoRaf = 0;
+function closePromoSpotlight() {
+  cancelAnimationFrame(promoRaf); promoRaf = 0;
+  const st = $('promo-stage');
+  if (st) { st.hidden = true; st.classList.remove('play'); }
+}
+$('promo-ok')?.addEventListener('click', closePromoSpotlight);
+$('promo-stage')?.addEventListener('click', e => { if (e.target === e.currentTarget) closePromoSpotlight(); });
+
+function showPromoSpotlight({fromRank, toRank, ranking = false}) {
+  const st = $('promo-stage'), cv = $('promo-canvas');
+  if (!st || !cv) return;
+  cancelAnimationFrame(promoRaf);
+  const fromName = tierName(fromRank), toName = tierName(toRank);
+  const emb = $('promo-emblem'), tierEl = $('promo-tier'), titleEl = $('promo-title'), subEl = $('promo-sub'), unlockEl = $('promo-unlock');
+  emb.style.background = PROMO_TIER_BG[toRank] || PROMO_TIER_BG[4];
+  tierEl.textContent = toName;
+  titleEl.textContent = `${toName} 승급 축하합니다!`;
+  subEl.textContent = `${ranking ? '랭킹 ' : '싱글 '}${fromName} → ${toName}`;
+  const unlockedSmash = SMASH_EFFECTS.find(fx => fx.unlockTier === toRank);
+  if (unlockedSmash) {
+    unlockEl.hidden = false;
+    unlockEl.textContent = `🎁 ${toName} 혜택 · ${unlockedSmash.name} 스매시 연출 무료 해금!`;
+  } else {
+    unlockEl.hidden = false;
+    unlockEl.textContent = `✨ ${toName} 달성! 새로운 도전을 이어가세요`;
+  }
+  st.hidden = false;
+  st.classList.remove('play');
+  void st.offsetWidth;
+  st.classList.add('play');
+  $('promo-ok')?.focus();
+
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const W = st.clientWidth || innerWidth, H = st.clientHeight || innerHeight;
+  cv.width = Math.max(1, Math.round(W * dpr));
+  cv.height = Math.max(1, Math.round(H * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const count = isLitePerf() ? 24 : 72;
+  const cols = ['#fde047', '#fb923c', '#7ce3ca', '#ffffff'];
+  const sparks = Array.from({length: count}, (_, i) => ({
+    x: W / 2 + (Math.random() - .5) * Math.min(W * .78, 560),
+    y: H + 12 + Math.random() * 90,
+    vx: (Math.random() - .5) * 1.4,
+    vy: -3.2 - Math.random() * 4.8,
+    size: 2 + Math.random() * 3.5,
+    c: cols[i % cols.length],
+    life: 1,
+    decay: .006 + Math.random() * .006
+  }));
+  const ring = {x: W / 2, y: H / 2 - 22, r: 22, max: Math.min(W, H) * .36, a: .9};
+  const step = () => {
+    if (st.hidden) return;
+    ctx.clearRect(0, 0, W, H);
+    ring.r += (ring.max - ring.r) * .1; ring.a *= .93;
+    if (ring.a > .02) {
+      ctx.save(); ctx.strokeStyle = '#ffe3a5'; ctx.globalAlpha = ring.a; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+    }
+    let alive = ring.a > .02;
+    for (const p of sparks) {
+      if (p.life <= 0) continue;
+      alive = true;
+      p.x += p.vx; p.y += p.vy; p.vy -= .02; p.life -= p.decay;
+      ctx.save(); ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.c;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    if (alive) promoRaf = requestAnimationFrame(step);
+  };
+  promoRaf = requestAnimationFrame(step);
+}
+
+function showResultStats(st, isLesson = false) {
+  const box = $('res-stats'); if (!box) return;
+  if (isLesson || !st || !(st.total > 0)) { box.hidden = true; box.innerHTML = ''; return; }
+  const perfPct = Math.round((st.perfect / st.total) * 100);
+  const earlyN = st.early || 0, lateN = (st.late || 0) + (st.bad || 0);
+  const habit = perfPct >= 55 ? '타이밍 정확' : earlyN > lateN + 2 ? '약간 빠른 편' : lateN > earlyN + 2 ? '약간 느린 편' : '안정적';
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="rs-chip"><span>정타율</span><b>${perfPct}%</b></div>
+    <div class="rs-chip"><span>스매시</span><b>${st.smash || 0}회</b></div>
+    <div class="rs-chip"><span>최장 랠리</span><b>${st.maxRally || 0}회</b></div>
+    <div class="rs-chip"><span>타이밍</span><b>${habit}</b></div>`;
+}
 // 금화 (12-09): single play comes with the result; a tournament game's arrives a moment later as its own 'gold' event.
 function showGold(g,ranking=false){
   const box=$('res-gold');box.hidden=!g;if(!g)return;
   box.classList.toggle('guest',!!g.guest);
-  $('res-coin').textContent=g.guest?'로그인하면 '+g.total.toLocaleString()+'금화':'+'+g.total.toLocaleString();
+  $('res-coin').textContent=g.guest?'로그인하면 +'+g.total.toLocaleString()+'금화':'+'+g.total.toLocaleString();
   $('res-coin-parts').textContent=g.guest?(ranking?'로그인하면 금화와 랭킹 급수가 기록됩니다.':'로그인한 계정만 금화를 받습니다.'):g.parts.map(([label,v])=>label+' '+(v<0?'−':'+')+Math.abs(v).toLocaleString()).join(' · ');
+  box.querySelector('.rg-login')?.remove();
+  if (g.guest) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'rg-login';
+    btn.textContent = '로그인하고 받기 →';
+    btn.onclick = e => { e.stopPropagation(); accountPanel('login'); };
+    box.append(btn);
+    box.onclick = () => accountPanel('login');
+  } else {
+    box.onclick = null;
+  }
 }
 // 라켓 줄 내구도·파손 안내 (12-14): 경기 종료 후 마모·파손을 알리고 끊어졌으면 바로 재장착 또는 상점 이동 제공.
 function showStringReport(rep){

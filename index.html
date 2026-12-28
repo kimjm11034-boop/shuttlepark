@@ -90,6 +90,7 @@ if (document.documentElement.dataset.device === 'touch') {
           <button type="button" class="drawer-act ranking-act pc-only" id="ranking-open"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg><span>랭킹</span><em class="drawer-dot rank-dot" id="ranking-change-tag" hidden>!</em></button>
           <button type="button" class="drawer-act friends-act" id="friends-open"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>친구</span><em class="drawer-dot" id="friends-ready-tag" hidden>0</em></button>
           <span class="badge-coins" id="live-coins" hidden>🪙 <b data-bind="coins">0</b></span>
+          <button type="button" class="str-warn-pill" id="str-warn-pill" hidden title="라켓 줄 내구도가 낮습니다 · 눌러서 교체"></button>
           <span class="badge-live"><span class="live-dot"></span><span><b id="live-q">—</b>명 대회 대기</span><span><b id="live-courts">—</b>코트 경기 중</span><span id="live-park"><b>—</b>명 공원 접속</span></span>
         </div>
       </div>
@@ -110,7 +111,7 @@ if (document.documentElement.dataset.device === 'touch') {
   <div class="dest-title" id="dest-title"></div>
   <div class="board-wrap" id="board-wrap"></div>
   <div class="shop-ui" id="shop-ui" hidden>
-    <div class="stage3d" id="shop-stage"><canvas id="avatar"></canvas><div class="stage-cap"><b data-bind="name">게스트</b><span>드래그해서 돌려 보기</span></div><div class="shop-live-preview" id="shop-preview" hidden></div></div>
+    <div class="stage3d" id="shop-stage"><canvas id="avatar"></canvas><button type="button" class="shop-reset-fit" id="shop-reset-fit" hidden>↺ 미리보기 초기화</button><div class="stage-cap"><b data-bind="name">게스트</b><span>드래그해서 돌려 보기</span></div><div class="shop-live-preview" id="shop-preview" hidden></div></div>
     <div class="shop-panel" id="shop-panel"></div>
   </div>
 </section>
@@ -156,10 +157,24 @@ if (document.documentElement.dataset.device === 'touch') {
 </div>
 
 <div class="overlay result" id="result" hidden>
+  <div class="promo-stage" id="promo-stage" hidden role="dialog" aria-modal="true" aria-label="승급 축하">
+    <canvas class="promo-canvas" id="promo-canvas"></canvas>
+    <div class="promo-spot l" aria-hidden="true"></div>
+    <div class="promo-spot r" aria-hidden="true"></div>
+    <div class="promo-center">
+      <div class="promo-kicker">RANK PROMOTION</div>
+      <div class="promo-emblem" id="promo-emblem"><span id="promo-tier">A조</span><i class="promo-shine" aria-hidden="true"></i></div>
+      <h2 class="promo-title" id="promo-title">승급 축하합니다!</h2>
+      <p class="promo-sub" id="promo-sub"></p>
+      <div class="promo-unlock" id="promo-unlock" hidden></div>
+      <button type="button" class="promo-ok" id="promo-ok">확인</button>
+    </div>
+  </div>
   <div class="result-card">
     <small id="res-kind">단식 · 15점 · 싱글 플레이</small>
     <h2 id="res-title">승리</h2>
     <div class="res-score"><small hidden>성공 리턴</small><b id="res-a">15</b><span>:</span><small hidden>PERFECT</small><b id="res-b">9</b></div>
+    <div class="res-stats" id="res-stats" hidden></div>
     <div class="res-points">
       <table class="rp-table" aria-label="이번 경기 승급 포인트"><tbody id="res-rows"></tbody>
         <tfoot><tr><th scope="row">합계</th><td id="res-gain">0P</td></tr></tfoot></table>

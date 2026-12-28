@@ -350,6 +350,13 @@ export class Room {
     }
     else if (m.t === 'jump') this.game.jump(seat);
     else if (m.t === 'aim') this.game.aimShot(seat, Math.round(num(m.lane, -1, 1)));
+    else if (m.t === 'emote') {
+      const VALID_EMOTES = ['nice', 'fire', 'oops', 'bow'];
+      if (VALID_EMOTES.includes(m.id) && wall - (p.emoteWall ?? 0) >= 1200) {
+        p.emoteWall = wall;
+        this.broadcast({t: 'emote', seat, id: m.id});
+      }
+    }
     else if (m.t === 'swing') {
       // 12-11: no machine-gun swings (a person cannot press faster than this).
       if (wall - (p.swingWall ?? 0) < SWING_GAP_MS) return;

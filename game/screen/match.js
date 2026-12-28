@@ -110,6 +110,8 @@ const controls=[
 try {
  const saved=JSON.parse(localStorage.getItem(STORE)||'{}');
  settings.touchLayout=saved.touchLayout||{};
+ settings.touchOpacity=Number.isFinite(saved.touchOpacity)?clamp(saved.touchOpacity,.4,1):.92;
+ settings.touchHaptic=saved.touchHaptic!==false;
  const version=saved.v||1;
  if(version<2&&saved.bird===1.35)delete saved.bird;
  if(version<4&&saved.bird===.95)delete saved.bird;
@@ -137,7 +139,10 @@ if(embeddedPark){
    parkSettingsOpen=false;
    try{
     const saved=JSON.parse(localStorage.getItem(STORE)||'{}');
-    settings.touchLayout=saved.touchLayout||{};if(mobile)layoutTouch();
+    settings.touchLayout=saved.touchLayout||{};
+    settings.touchOpacity=Number.isFinite(saved.touchOpacity)?clamp(saved.touchOpacity,.4,1):.92;
+    settings.touchHaptic=saved.touchHaptic!==false;
+    if(mobile)layoutTouch();
     for(const k of ['control','keys','mouseKeys','dashMode'])if(saved[k]!=null)settings[k]=saved[k];
     for(const [k,,lo,hi] of controls)if(Number.isFinite(saved[k])&&['volume','pace','serveWait','sensitivity','swingLook'].includes(k))updateSettings(k,clamp(saved[k],lo,hi));
     if($('control'))$('control').value=settings.control;controlLabels();keyPanel();$('guides').innerHTML=thirdGuide({mobile,keyboard:keyboardMode(),keys:keyLabels()});
@@ -249,7 +254,7 @@ window.addEventListener('keydown',e=>{
 if($('control')){$('control').value=settings.control;$('control').onchange=()=>{settings.control=$('control').value;persist();flick=null;
  if(keyboardMode()&&isLocked())document.exitPointerLock();controlLabels();keyPanel();$('guides').innerHTML=thirdGuide({mobile,keyboard:keyboardMode(),keys:keyLabels()});};}
 keyPanel();
-let progress={rank:0,wins:0},matchId=null,matchToken=null,matchStats={smash:0,perfect:0,early:0,late:0,mishit:0},playedRank=0,account=null,saveFailed=false,lastStringReport=null;
+let progress={rank:0,wins:0},matchId=null,matchToken=null,matchStats={total:0,smash:0,perfect:0,good:0,early:0,bad:0,late:0,mishit:0,maxRally:0},playedRank=0,account=null,saveFailed=false,lastStringReport=null;
 try{progress=career(localStorage);}catch{}
 // Signed-in players keep their tier on the account; guests keep it in this browser.
 async function accountCall(action,body,full=false){
@@ -410,6 +415,10 @@ if(online){
    const sign=net.seat>=2?-1:1;
    court?.dashEffect(m.seat^net.seat,m.effect,m.x*sign,m.y*sign,m.dx*sign,m.dy*sign);
   },
+  emote(m){
+   if(!net||m.seat===net.seat)return;
+   showEmoteBubble(m.seat^net.seat,m.id);
+  },
   gears(m){if(m?.gears){onlineGears=m.gears;applyOnlineGears();}},
   start(){onlineStarted=true;status('');saveResume();syncOnlineHumans();applyOnlineGears();if(court)begin(embeddedPark);},
   // Back after a reload: the game is already on, so skip the room and go straight onto the court.
@@ -489,8 +498,8 @@ function onlineOver(m){
   if(after)account.ranking={...account.ranking,...after};
   // 금화 (12-09): a signed-in player's comes from the room as {t:'gold'} (handlers.gold); a guest sees the would-be amount.
   const gold=account||m.forfeit&&!m.won?null:{...tourGold({won:m.won,mine:m.score[0],theirs:m.score[1],tier:0,forfeit:m.forfeit}),guest:true};
-  notifyPark('result',{won:m.won,score:m.score,forfeit:m.forfeit,before,after,gold,ranking:true,guest:!account});
- }else notifyPark('result',{won:m.won,score:m.score,forfeit:m.forfeit});
+  notifyPark('result',{won:m.won,score:m.score,forfeit:m.forfeit,before,after,gold,ranking:true,guest:!account,stats:{...matchStats}});
+ }else notifyPark('result',{won:m.won,score:m.score,forfeit:m.forfeit,stats:{...matchStats}});
  matchId=null;onlineStarted=false;clearInput();if(isLocked())document.exitPointerLock();if(net)net.ended=true;
  $('arena').classList.add('lobby');$('match-hud').hidden=true;$('intro').hidden=false;
  $('intro').querySelector('h1').textContent=m.won?'승리':'패배';
@@ -632,6 +641,9 @@ function layoutTouch(){
  const inset=Object.fromEntries(['left','right','top','bottom'].map(s=>[s,parseFloat(style.getPropertyValue('--safe-'+s))||0]));
  touchGeometry=touchPositions(innerWidth,innerHeight,settings.touchLayout,inset);
  if(!shotPad)return;
+ const op=String(settings.touchOpacity??.92);
+ shotPad.style.opacity=op;
+ stickEl.style.opacity=op;
  for(const b of shotPad.querySelectorAll('button')){
   const p=touchGeometry[b.dataset.shot];
   Object.assign(b.style,{left:(p.x-p.size/2)+'px',top:(p.y-p.size/2)+'px',width:p.size+'px',height:p.size+'px'});
@@ -660,6 +672,7 @@ if(mobile){
   b.addEventListener('pointerdown',e=>{
    e.preventDefault();e.stopPropagation();audio.activate();if(!court||menu.open||paused||!active())return;
    const a=b.dataset.shot;b.classList.add('down');
+   if(settings.touchHaptic!==false){try{navigator.vibrate?.(8);}catch{}}
    if(a==='jump'){jumpNow();return;}
    keyboardShot(a);
   },{passive:false});
@@ -757,10 +770,135 @@ function qualityLabel(error,shot=null){return shot?.grade??gradeFive(error);}
 // arrive - checked on the emulator), so the top window comes first. Browsers have no Capacitor and skip it.
 const nativeApp=(()=>{try{for(const w of [window.top,window])if(w.Capacitor?.isNativePlatform?.())return w.Capacitor;}catch{}return null;})();
 function buzz(shot){
- if(!nativeApp||shot?.id!==0)return;
+ if(shot?.id!==0||settings.touchHaptic===false)return;
  // serves carry no timing grade worth feeling (they read as PERFECT), so they stay light
  const perfect=!['short','long'].includes(shot.type)&&qualityLabel(shot.error,shot)==='PERFECT';
- nativeApp.nativePromise('Haptics','impact',{style:perfect?'HEAVY':'LIGHT'}).catch(()=>{});
+ if(nativeApp){
+  nativeApp.nativePromise('Haptics','impact',{style:perfect?'HEAVY':'LIGHT'}).catch(()=>{});
+ }else if(mobile){
+  try{navigator.vibrate?.(perfect?22:10);}catch{}
+ }
+}
+// ── 1.1 스코어보드 생동감 · 1.3 온라인 핑 & 대쉬 쿨타임 · 1.4 퀵 이모트 4종 ──
+const scorePlate=document.querySelector('.score');
+const scoreStateEl=document.createElement('div');
+scoreStateEl.className='score-state';scoreStateEl.id='score-state';scoreStateEl.hidden=true;
+if(scorePlate){
+ for(const ln of scorePlate.querySelectorAll('.line')){
+  const dot=document.createElement('i');dot.className='srv-shuttle';dot.setAttribute('aria-hidden','true');
+  ln.append(dot);
+ }
+ scorePlate.append(scoreStateEl);
+}
+let shownOurs=0,shownTheirs=0;
+function popScoreEl(el){
+ if(!el)return;
+ el.classList.remove('score-pop');void el.offsetWidth;el.classList.add('score-pop');
+}
+const netPingEl=document.createElement('div');
+netPingEl.id='net-ping';netPingEl.hidden=true;netPingEl.setAttribute('aria-label','네트워크 지연');
+netPingEl.innerHTML='<i></i><b>--ms</b>';
+$('arena').append(netPingEl);
+
+const dashCdEl=document.createElement('div');
+dashCdEl.id='dash-cd';dashCdEl.hidden=true;dashCdEl.setAttribute('aria-hidden','true');
+dashCdEl.innerHTML='<svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="14"/><circle class="fg" cx="18" cy="18" r="14"/></svg><span>대쉬</span>';
+$('arena').append(dashCdEl);
+const dashCdFg=dashCdEl.querySelector('.fg'),dashCdSpan=dashCdEl.querySelector('span');
+let dashReadyFlashUntil=-1;
+
+const EMOTES=[
+ {id:'nice',icon:'👏',label:'나이스!',key:'1'},
+ {id:'fire',icon:'🔥',label:'굿샷!',key:'2'},
+ {id:'oops',icon:'😅',label:'아깝다',key:'3'},
+ {id:'bow',icon:'🙇',label:'수고!',key:'4'}
+];
+const emoteMap=Object.fromEntries(EMOTES.map(e=>[e.id,e]));
+const emoteLayer=document.createElement('div');emoteLayer.id='emote-layer';emoteLayer.setAttribute('aria-hidden','true');$('arena').append(emoteLayer);
+const emoteWrap=document.createElement('div');emoteWrap.id='emote-bar';emoteWrap.hidden=true;
+if(mobile){
+ emoteWrap.classList.add('is-mobile');
+ emoteWrap.innerHTML=`<button type="button" class="emote-toggle" id="emote-toggle" aria-label="이모트 열기" aria-expanded="false">😊</button><div class="emote-tray" id="emote-tray" hidden>${EMOTES.map(e=>`<button type="button" data-emote="${e.id}" aria-label="${e.label}"><span>${e.icon}</span><small>${e.label}</small></button>`).join('')}</div>`;
+}else{
+ emoteWrap.innerHTML=EMOTES.map(e=>`<button type="button" data-emote="${e.id}" title="${e.label} (${e.key})"><span>${e.icon}</span><kbd>${e.key}</kbd></button>`).join('');
+}
+$('arena').append(emoteWrap);
+const activeEmotes=[];
+let lastEmoteSent=-1e9;
+function showEmoteBubble(playerIdx,id){
+ const spec=emoteMap[id];if(!spec)return;
+ for(let i=activeEmotes.length-1;i>=0;i--){
+  if(activeEmotes[i].idx===playerIdx){activeEmotes[i].el.remove();activeEmotes.splice(i,1);}
+ }
+ const el=document.createElement('div');
+ el.className='emote-bubble'+(playerIdx===0?' mine':'');
+ el.innerHTML=`<span>${spec.icon}</span><b>${spec.label}</b>`;
+ emoteLayer.append(el);
+ activeEmotes.push({idx:playerIdx,el,at:performance.now()});
+}
+function triggerEmote(id){
+ if(!emoteMap[id]||!active()||paused||menu.open||tutorial)return;
+ const now=performance.now();
+ if(now-lastEmoteSent<1600)return;
+ lastEmoteSent=now;
+ showEmoteBubble(0,id);
+ uiSfx.click(settings.volume*.65);
+ if(online)net?.send({t:'emote',id});
+ if(mobile){
+  const tray=$('emote-tray'),tog=$('emote-toggle');
+  if(tray)tray.hidden=true;if(tog)tog.setAttribute('aria-expanded','false');
+ }
+ emoteWrap.classList.add('cooling');
+ setTimeout(()=>emoteWrap.classList.remove('cooling'),1600);
+}
+if(mobile){
+ const tog=$('emote-toggle'),tray=$('emote-tray');
+ tog?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();const open=tray.hidden;tray.hidden=!open;tog.setAttribute('aria-expanded',String(open));},{passive:false});
+}
+for(const b of emoteWrap.querySelectorAll('[data-emote]')){
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();triggerEmote(b.dataset.emote);},{passive:false});
+}
+function updateMatchOverlays(pose){
+ const on=active()&&!paused&&!menu.open&&$('intro').hidden&&!tutorial;
+ emoteWrap.hidden=!on;
+ if(mobile&&!on){const tray=$('emote-tray');if(tray)tray.hidden=true;}
+ // 1.3 온라인 핑
+ if(online&&on&&Number.isFinite(net?.rtt)){
+  const ms=Math.round(net.rtt);
+  netPingEl.hidden=false;
+  netPingEl.dataset.tier=ms<60?'good':ms<130?'warn':'bad';
+  netPingEl.querySelector('b').textContent=ms+'ms';
+ }else netPingEl.hidden=true;
+ // 1.3 대쉬 쿨타임 시각화
+ if(on&&['serve','rally'].includes(s.phase)){
+  const rem=dash.ready-s.time;
+  if(rem>0){
+   const prog=clamp(1-rem/.55,0,1);
+   dashCdEl.hidden=false;dashCdEl.classList.remove('ready');
+   dashCdFg.style.strokeDashoffset=String(88*(1-prog));
+   dashCdSpan.textContent=rem.toFixed(1);
+   dashReadyFlashUntil=performance.now()+420;
+  }else if(performance.now()<dashReadyFlashUntil){
+   dashCdEl.hidden=false;dashCdEl.classList.add('ready');
+   dashCdFg.style.strokeDashoffset='0';
+   dashCdSpan.textContent='OK';
+  }else dashCdEl.hidden=true;
+ }else dashCdEl.hidden=true;
+ // 1.4 이모트 말풍선 3D 투영
+ const now=performance.now();
+ for(let i=activeEmotes.length-1;i>=0;i--){
+  const item=activeEmotes[i],age=now-item.at;
+  if(age>2100||!on){item.el.remove();activeEmotes.splice(i,1);continue;}
+  const p=pose.players?.[item.idx];
+  if(!p||!court){item.el.hidden=true;continue;}
+  const q=court.project({x:p.x,y:p.y,z:1.78+(p.jump||0)});
+  if(!q?.visible){item.el.hidden=true;continue;}
+  item.el.hidden=false;
+  const lift=Math.min(26,age*.014);
+  item.el.style.left=clamp((1+q.x)*innerWidth/2,58,innerWidth-58)+'px';
+  item.el.style.top=clamp((1-q.y)*innerHeight/2-18-lift,48,innerHeight-48)+'px';
+  item.el.style.opacity=age>1650?String(Math.max(0,1-(age-1650)/450)):'1';
+ }
 }
 // Lessons (user 12-04, replaces the sensitivity tutorial): pick a shot and the coach - who never misses - keeps
 // feeding it. 12-06 (user): only smash, clear and drop are a rally (the coach goes and plays the player's shot back);
@@ -905,7 +1043,7 @@ function begin(fromPark = false){
  if(menu.open)menu.close();menuOrigin=null;
  if(online&&!onlineStarted){audio.activate();if(net){net.send({t:'ready'});startLabel('상대 준비를 기다리는 중…',false);}return;}
  playedRank=chosen;matchId=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
- matchStats={smash:0,perfect:0,early:0,late:0,mishit:0};lastStringReport=null;
+ matchStats={total:0,smash:0,perfect:0,good:0,early:0,bad:0,late:0,mishit:0,maxRally:0};lastStringReport=null;shownOurs=0;shownTheirs=0;dashReadyFlashUntil=-1;
  matchToken=!online&&!practice&&!tutorial?accountReady.then(()=>account?accountCall('start',{match:matchId},true).then(d=>d.token).catch(()=>null):null):null;
  if(!online)game.start(playedRank,practice&&!settings.singles?chosenMate:playedRank);court.resetView();
  Object.assign(dash,{until:-1,ready:-1,start:NaN});jumpAt=-10;keptShot=null;
@@ -944,6 +1082,10 @@ window.addEventListener('keydown',e=>{
  if(menu.open||e.ctrlKey||e.altKey||e.metaKey)return;
  if(e.code==='Escape'){if(active()){e.preventDefault();e.stopPropagation();panel('pause');}return;}
  if(paused)return;
+ if(!mobile&&['Digit1','Digit2','Digit3','Digit4'].includes(e.code)&&active()&&!tutorial){
+  const idx=Number(e.code.slice(5))-1;
+  if(EMOTES[idx]){e.preventDefault();if(!e.repeat)triggerEmote(EMOTES[idx].id);return;}
+ }
  if(s.phase==='point'){
   // Keep held directions across the dead ball, even when the OS sends no repeat before the next serve.
   if(Object.values(moveKeys()).some(codes=>codes.includes(e.code))){e.preventDefault();keys.add(e.code);}
@@ -1179,7 +1321,24 @@ function reportCourt(){
 }
 function hud(){
  powerHud();reportCourt();
- $('ours').textContent=s.score[0];$('theirs').textContent=s.score[1];$('rally').textContent=s.rally?'랠리 '+s.rally:'';
+ const a=s.score[0],b=s.score[1];
+ if(a!==shownOurs){$('ours').textContent=a;if(a>shownOurs)popScoreEl($('ours'));shownOurs=a;}
+ else $('ours').textContent=a;
+ if(b!==shownTheirs){$('theirs').textContent=b;if(b>shownTheirs)popScoreEl($('theirs'));shownTheirs=b;}
+ else $('theirs').textContent=b;
+ if(scorePlate&&!tutorial){
+  const homeLine=scorePlate.querySelector('.line.home'),awayLine=scorePlate.querySelector('.line.away');
+  const inPlay=s.phase!=='over'&&active();
+  homeLine?.classList.toggle('serving',inPlay&&s.server<2);
+  awayLine?.classList.toggle('serving',inPlay&&s.server>=2);
+  const tgt=online?(settings.target??15):(settings.parkTarget??(practice?(settings.target??21):21));
+  if(inPlay&&(a>=tgt-1||b>=tgt-1)){
+   if(a===b){scoreStateEl.hidden=false;scoreStateEl.dataset.kind='deuce';scoreStateEl.textContent='DEUCE';}
+   else{scoreStateEl.hidden=false;scoreStateEl.dataset.kind=a>b?'mp-us':'mp-them';scoreStateEl.textContent=a>b?'MATCH POINT':'위기 · MATCH PT';}
+  }else scoreStateEl.hidden=true;
+ }
+ if(s.rally>matchStats.maxRally)matchStats.maxRally=s.rally;
+ $('rally').textContent=s.rally?'랠리 '+s.rally:'';
  // Third person: the player's own contact is called EARLY / GOOD / PERFECT / BAD / LATE for a moment (+ 삑샷).
  const tip=!paused&&(keyboardMode()?keyHint():s.phase==='serve'&&s.server===0?(mobile?'올리기·공격 롱 서브 · 놓기 쇼트 서브':'위로 흔들기 롱 서브 · 짧게 흔들기 쇼트 서브'):null);
  $('detail').textContent=tip||'';
@@ -1218,7 +1377,7 @@ function hud(){
   $('intro').querySelector('p').textContent=summary;
   // AI practice never touches the tier record.
   (practice?Promise.resolve(progress):saveResult(finished,rank,won,Math.abs(s.score[0]-s.score[1]),s.score)).then(next=>{
-   notifyPark('result',{score:[...s.score],won,before,after:practice||saveFailed||rank!==previousRank?null:next,gold:practice?null:earned,stringReport:practice?null:lastStringReport});
+   notifyPark('result',{score:[...s.score],won,before,after:practice||saveFailed||rank!==previousRank?null:next,gold:practice?null:earned,stringReport:practice?null:lastStringReport,stats:{...matchStats}});
    progress=next;const promoted=progress.rank>previousRank,demoted=progress.rank<previousRank;
    // 12-04: points moved by the score margin (+ win / - loss), promotion at 100, demotion below 0.
    const moved=Number.isFinite(progress.last)&&rank===previousRank?(progress.last>0?' · +':' · ')+Math.round(progress.last)+'P':'';
@@ -1237,11 +1396,16 @@ function hud(){
  const shotKey=s.lastShot?(s.lastShot.seq??s.lastShot.id+'@'+s.lastShot.at):null;
  if(shotKey!==null&&previousShot!==shotKey){
   previousShot=shotKey;
-  if(!online&&!practice&&!tutorial&&s.lastShot.id===0){
+  if(!tutorial&&s.lastShot.id===0){
+   const serveShot=['short','long'].includes(s.lastShot.type);
+   const gLabel=serveShot?null:qualityLabel(s.lastShot.error,s.lastShot);
+   if(!serveShot)matchStats.total++;
    if(s.lastShot.type==='smash')matchStats.smash++;
-   if(s.lastShot.grade==='PERFECT')matchStats.perfect++;
-   if(s.lastShot.grade==='EARLY')matchStats.early++;
-   if(s.lastShot.grade==='LATE')matchStats.late++;
+   if(gLabel==='PERFECT')matchStats.perfect++;
+   else if(gLabel==='GOOD')matchStats.good++;
+   else if(gLabel==='EARLY')matchStats.early++;
+   else if(gLabel==='BAD')matchStats.bad++;
+   else if(gLabel==='LATE')matchStats.late++;
    if(s.lastShot.mishit)matchStats.mishit++;
   }
   const shotForAudio=perfectSmash(s.lastShot)?{...s.lastShot,smashFx:equippedSmash}:s.lastShot;
@@ -1536,7 +1700,7 @@ function frame(time){
  releaseKept();
  {const now=performance.now();tracker.update(dt,now/1000);flickCheck(now);}
  // A swing gesture under way = backswing (court.js).
- tutTick();const pose=renderedState();court.render(pose,null,tracker.offset,Boolean(flick||drag||forceWind));placeParkLabels(pose);gauge();powerGauge();shotTag();if(mobile)showStick();if(time-lastHud>45){hud();lastHud=time;}requestAnimationFrame(frame);
+ tutTick();const pose=renderedState();court.render(pose,null,tracker.offset,Boolean(flick||drag||forceWind));placeParkLabels(pose);gauge();powerGauge();shotTag();updateMatchOverlays(pose);if(mobile)showStick();if(time-lastHud>45){hud();lastHud=time;}requestAnimationFrame(frame);
 }
 // A submitted park entry carries the same choices as the stand-alone match menu.
 async function startParkEntry(){

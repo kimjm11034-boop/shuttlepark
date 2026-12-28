@@ -17,9 +17,9 @@ const MPX = .675 / 364, PXY = y => .455 - (y - 85.5) * MPX;
 const BED = .455, BUTT = PXY(381.5), HANDLE_TOP = PXY(294), CONE_TOP = PXY(266), JUNCTION = PXY(156.5), BRIDGE_Y = PXY(150.5), HEAD_TOP = PXY(17.5);
 const HW = [10,14.5,17.5,20,22,24.5,25.5,27.5,28.5,29,30,31,32,33,34,36.5,37,37,38,38.5,39,40,40,41,41.5,42.5,42.5,43.5,44.5,44,44.5,45,45.5,46,46.5,46.5,47,47.5,48,48,48,49,49,49.5,49.5,50.5,50.5,50.5,50.5,51,51,51.5,52,51.5,52,53,52.5,52.5,52.5,53,53.5,53.5,53.5,54,53.5,53.5,54,54,54,54,54,54,54,54,54,53.5,54,54,54,54,54,53.5,53,53.5,53.5,53,53,52.5,52.5,52.5,52,51.5,51,51,51,50.5,50,50,49.5,49.5,49,48.5,47.5,47.5,47.5,46.5,46,45.5,45,44.5,44,43,42.5,41.5,40.5,40.5,39.5,38,37.5,36.5,35.5,34.5,33.5,31.5,30.5,29.5,27.5,26.5,25,22.5,21,17.5,16.5,15.5,9,7,4.5,2.5,2];
 const PROF = {w: .0058, dIn: .0098, dOut: .0078, m: 4.5, g: .0032, gd: .001};
-// User 12-16: the whole racket a little smaller (90 %), shrunk about the string-bed centre so the contact point the game
-// plays with does not move; the hand still holds the lower handle.
-export const REAL_RACKET_SIZE = .9;
+// User 12-16 (90%) -> 12-28 (80%): the whole racket a little smaller, shrunk about the string-bed centre so the contact
+// point the game plays with does not move; the hand still holds the lower handle.
+export const REAL_RACKET_SIZE = .8;
 const W_THROAT = .008, SHAFT_R = .0031, SHAFT_BOT = CONE_TOP - .003, SHAFT_TOP = JUNCTION - .006, HANDLE_APO = .0118;
 
 function profFn(P, wAt = null) {

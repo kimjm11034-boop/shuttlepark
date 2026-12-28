@@ -1,14 +1,14 @@
-// 상점 왼쪽의 내 캐릭터 3D 미리보기 (12-04 실험실). 게임과 같은 장난감 선수(figure.js)와 라켓 모델(racket-model.js)을 쓰고,
-// 장비를 바꾸면 게임과 같은 함수(paintFigure·dressHead)로 바로 칠한다. 드래그로 돌리고, 손을 떼면 천천히 돈다.
+// 상점 왼쪽의 내 캐릭터 3D 미리보기: 실제 인게임 경기장 캐릭터(reach-figure.js)와 동일한 모델·비율·장비를 그대로 사용.
+// 드래그로 돌리고, 손을 떼면 천천히 돈다.
 import * as THREE from 'three';
-import {createFigure, poseLimbs, paintFigure, dressHead, wearShoes, PELVIS} from '/game/render/figure.js';
+import {dressHead} from '/game/render/figure.js';
+import {createReachFigure, paintReach, poseReachFigure, wearReachShoes} from '/game/render/reach-figure.js';
+import {LR, SHX, SHY, HIPX, Y0} from '/game/render/reach-swings.js';
 import {MATCH_RACKET_SCALE} from '/game/render/racket-model.js';
 import {createRealRacketModel} from '/game/render/racket-real.js';
 import {racketById, shoeById, uniformById, smashEffectById} from '/game/rules/gear.js';
 
-import {GLTFLoader} from '/vendor/jsm/loaders/GLTFLoader.js';
-
-const clubAsset = await new GLTFLoader().loadAsync('/game/assets/club-player.glb');
+const SHOP_FIG_SCALE = .88; // court.js 데스크톱 FIGURE 스케일과 동일
 
 export function createAvatar(canvas) {
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true});
@@ -18,7 +18,7 @@ export function createAvatar(canvas) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, .1, 40);
-  camera.position.set(0, 1.0, -5.0); camera.lookAt(0, .68, 0);
+  camera.position.set(0, .98, -4.65); camera.lookAt(0, .72, 0);
 
   // 상점 조명처럼 따뜻한 키 라이트 + 차가운 림 라이트
   scene.add(new THREE.HemisphereLight('#fff1d6', '#3a2412', 1.1));
@@ -38,25 +38,45 @@ export function createAvatar(canvas) {
   const glow = new THREE.Mesh(new THREE.RingGeometry(.86, 1.18, 96), new THREE.MeshBasicMaterial({color: '#ffcf73', transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false}));
   glow.rotation.x = -Math.PI / 2; glow.position.y = -.135; podium.add(glow);
 
-  // 선수 + 라켓 단독 전시 홀더 (상점 라켓 탭에서는 캐릭터를 숨기고 라켓만 크게 중앙 전시)
+  // 인게임 경기장과 동일한 캐릭터(reach-figure.js) + 라켓 단독 전시 홀더
   const turn = new THREE.Group(); scene.add(turn);
-  const fig = createFigure(clubAsset.scene); turn.add(fig.root);
+  const fig = createReachFigure();
+  fig.root.scale.setScalar(SHOP_FIG_SCALE);
   fig.root.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
-  fig.hand.position.set(.414, .98, -.13);
+  turn.add(fig.root);
+
+  // 인게임 기본 서 있는 포즈 객체(매 프레임 재사용)
+  const pose = {
+    pelvis: new THREE.Vector3(0, Y0, 0),
+    q: new THREE.Quaternion(),
+    E: new THREE.Quaternion(),
+    shR: new THREE.Vector3(SHX, Y0 + SHY, 0),
+    shL: new THREE.Vector3(-SHX, Y0 + SHY, 0),
+    hand: new THREE.Vector3(.38, Y0 + .06, -.34),
+    lh: new THREE.Vector3(-.36, Y0 - .02, -.24),
+    feet: [new THREE.Vector3(-HIPX * 1.18, 0, .01), new THREE.Vector3(HIPX * 1.18, 0, -.01)],
+    twist: 0,
+    ow: 0,
+  };
+  const lookAhead = new THREE.Vector3(0, 1.45, -5);
+  poseReachFigure(fig, pose, lookAhead);
+
   const soloGroup = new THREE.Group(); turn.add(soloGroup);
   let racket = null, equip = {}, lastStencilKey = '', viewMode = 'character', hasRendered = false;
-  const camPosTarget = new THREE.Vector3(0, 1.0, -5.0);
-  const camLookCur = new THREE.Vector3(0, .68, 0);
-  const camLookTarget = new THREE.Vector3(0, .68, 0);
+  const camPosTarget = new THREE.Vector3(0, .98, -4.65);
+  const camLookCur = new THREE.Vector3(0, .72, 0);
+  const camLookTarget = new THREE.Vector3(0, .72, 0);
+  const isRacketView = m => m === 'racket' || m === 'stencil';
+
   function mountRacket() {
     if (!racket) return;
     racket.parent?.remove(racket);
-    if (viewMode === 'character') {
+    if (!isRacketView(viewMode)) {
       fig.root.visible = true;
-      racket.scale.setScalar(MATCH_RACKET_SCALE);
-      racket.position.set(0, 0, 0);
-      racket.rotation.set(-.12, 0, -.32);
-      fig.hand.add(racket);
+      // reach-figure.js의 손 메시는 scale(LR.hand, ...)을 가지므로 그 자식이 아닌 별도 홀더 또는 보정 스케일 대신
+      // fig.root 기준 손 위치에 바로 맞춰서 인게임과 동일한 크기로 들려 준다.
+      racket.scale.setScalar(MATCH_RACKET_SCALE / SHOP_FIG_SCALE);
+      fig.root.add(racket);
     } else {
       fig.root.visible = false;
       racket.scale.setScalar(2.15);
@@ -67,7 +87,8 @@ export function createAvatar(canvas) {
     }
   }
   function setMode(nextMode = 'character') {
-    const m = nextMode === 'racket' || nextMode === 'stencil' ? nextMode : 'character';
+    const valid = ['character', 'head', 'upper', 'shoes', 'racket', 'stencil'];
+    const m = valid.includes(nextMode) ? nextMode : 'character';
     const changed = viewMode !== m;
     viewMode = m;
     if (m === 'stencil') {
@@ -78,9 +99,21 @@ export function createAvatar(canvas) {
       camPosTarget.set(0, .96, -3.55);
       camLookTarget.set(0, .93, 0);
       if (changed) { yaw = 0; vel = .24; }
+    } else if (m === 'head') {
+      camPosTarget.set(0, 1.32, -2.30);
+      camLookTarget.set(0, 1.28, 0);
+      if (changed) { yaw = 0; vel = .18; }
+    } else if (m === 'upper') {
+      camPosTarget.set(0, .96, -2.75);
+      camLookTarget.set(0, .88, 0);
+      if (changed) { yaw = 0; vel = .20; }
+    } else if (m === 'shoes') {
+      camPosTarget.set(0, .30, -2.10);
+      camLookTarget.set(0, .16, 0);
+      if (changed) { yaw = .55; vel = .22; }
     } else {
-      camPosTarget.set(0, 1.0, -5.0);
-      camLookTarget.set(0, .68, 0);
+      camPosTarget.set(0, .98, -4.65);
+      camLookTarget.set(0, .72, 0);
       if (changed) { vel = .22; }
     }
     if (!hasRendered) {
@@ -110,10 +143,14 @@ export function createAvatar(canvas) {
     const newRacket = !racket || equip.racket !== next.racket || equip.grip !== next.grip || equip.stringColor !== next.stringColor || lastStencilKey !== sKey;
     equip = {...next}; lastStencilKey = sKey;
     const u = uniformById(equip.uniform), s = shoeById(equip.shoes);
-    paintFigure(fig.root, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent, pattern: u.pattern});
-    wearShoes(fig, s.id);
-    dressHead(fig.head, [equip.head, equip.face].filter(Boolean));
-    fig.head.getObjectByName('costume')?.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    paintReach(fig, {jersey: u.jersey, trim: u.trim, shorts: u.shorts, shoe: s.color, shoeAccent: s.accent, pattern: u.pattern});
+    // 12-28 (afd2c89): 인게임과 동일한 실사 3D 배드민턴화(shoe-real.js) 착용
+    wearReachShoes(fig, s.id);
+    if (fig.shoes) for (const g of [fig.shoes.right, fig.shoes.left]) g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    // court.js와 동일: 악세사리는 0.3 반지름 기준이므로 reach-figure 머리 반지름(LR.head)에 맞춰 스케일
+    const cos = dressHead(fig.head, [equip.head, equip.face].filter(Boolean));
+    cos.scale.setScalar(LR.head / .3);
+    cos.traverse(o => { if (o.isMesh) o.castShadow = true; });
     if (newRacket) setRacket();
   }
 
@@ -173,11 +210,20 @@ export function createAvatar(canvas) {
     camera.lookAt(camLookCur);
     const t = now / 1000;
     const swingBump = fxTime >= 0 && fxTime < .32 ? Math.sin(fxTime / .32 * Math.PI) : 0;
-    if (viewMode === 'character') {
-      fig.body.position.y = PELVIS + Math.sin(t * 2.2) * .012 + swingBump * .08;
-      fig.hand.position.y = .98 + Math.sin(t * 2.2 + .6) * .015 + swingBump * .22;
-      if (racket) racket.rotation.set(-.12 + swingBump * .65, 0, -.32 - swingBump * .25);
-      poseLimbs(fig);
+    if (!isRacketView(viewMode)) {
+      const breath = Math.sin(t * 2.2) * .012;
+      const py = Y0 + breath + swingBump * .07;
+      pose.pelvis.y = py;
+      pose.shR.set(SHX, py + SHY, 0);
+      pose.shL.set(-SHX, py + SHY, 0);
+      pose.hand.set(.38, py + .08 + Math.sin(t * 2.2 + .6) * .016 + swingBump * .24, -.34 - swingBump * .08);
+      pose.lh.set(-.36, py - .02 + Math.sin(t * 2.2 + .9) * .012 + swingBump * .08, -.22);
+      pose.ow = swingBump;
+      poseReachFigure(fig, pose, lookAhead);
+      if (racket) {
+        racket.position.copy(pose.hand);
+        racket.rotation.set(.18 + swingBump * .65, .28, -.32 - swingBump * .25);
+      }
     } else if (racket) {
       racket.position.y = .44 + Math.sin(t * 2.0) * (viewMode === 'stencil' ? .008 : .022);
       racket.rotation.set(0, Math.PI, viewMode === 'stencil' ? 0 : -.1);
@@ -185,7 +231,7 @@ export function createAvatar(canvas) {
     if (fxTime >= 0 && fxTime < .55) {
       fxTime += dt;
       const u = Math.min(1, fxTime / .55);
-      const cx = .46, cy = 1.65, cz = -.22;
+      const cx = .46, cy = 1.55, cz = -.22;
       fxRing.visible = true; fxRing.position.set(cx, cy, cz); fxRing.scale.setScalar(.12 + Math.pow(u, .5) * .68);
       fxRing.material.color.set(fxColor); fxRing.material.opacity = (1 - u) * .95;
       fxRing2.visible = true; fxRing2.position.set(cx, cy, cz - .04); fxRing2.rotation.z = fxTime * 4;
