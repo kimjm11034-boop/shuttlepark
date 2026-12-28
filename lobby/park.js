@@ -411,7 +411,7 @@ function toPark() {
 let courtPrefetched=false;
 function prefetchCourt(){
   if(courtPrefetched||navigator.connection?.saveData)return;courtPrefetched=true;
-  for(const f of ['player.meshopt.glb','shuttle.glb','shuttle-lite.glb','racket.glb','clip-contacts.json','audio/touch.wav','audio/drive.wav','audio/power.wav','audio/smash-perfect.wav','audio/smash-good.wav','audio/drive-perfect.wav','audio/drop.wav','audio/hairpin.wav','audio/push.wav'])
+  for(const f of ['audio/touch.wav','audio/drive.wav','audio/power.wav','audio/smash-perfect.wav','audio/smash-good.wav','audio/drive-perfect.wav','audio/drop.wav','audio/hairpin.wav','audio/push.wav'])
     fetch('/game/assets/'+f,{priority:'low'}).catch(()=>{});
 }
 function showDest(k, ticket) {

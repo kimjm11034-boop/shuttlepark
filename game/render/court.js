@@ -1,7 +1,5 @@
 import * as T from 'three';
 import {buildStands,arenaScoreboard} from './arena.js';
-import {GLTFLoader} from '/vendor/jsm/loaders/GLTFLoader.js';
-import {MeshoptDecoder} from '/vendor/jsm/libs/meshopt_decoder.module.js';
 import {dressHead} from './figure.js';
 // User 12-15: all four players are the long-reach body A (arm 2/3) and swing by the motion study's distance rules
 // (docs/racket-head/long-reach-swing-45.html), racket path included.
@@ -10,6 +8,7 @@ import {createReachMotion} from './reach-motion.js';
 import {LR,racketLength} from './reach-swings.js';
 import {MATCH_RACKET_SCALE,STRING_BED_HEIGHT} from './racket-model.js';
 import {createRealRacketModel} from './racket-real.js';
+import {createRealShuttle} from './shuttle-real.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
 import {integrate} from '../rules/physics.js';
 import {createCrowd} from './crowd.js';
@@ -74,13 +73,9 @@ export async function createCourt(canvas,settings){
   const ring=new T.Mesh(ringGeometry,new T.MeshBasicMaterial({color,transparent:true,opacity:.86,depthWrite:false,toneMapped:false}));
   ring.rotation.x=-Math.PI/2;scene.add(ring);return ring;
  });
- // Body A (12-15, 12-24) builds all four figures and real rackets procedurally, so the court only loads the shuttles.
- const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
- const [shuttleAsset,liteShuttleAsset]=await Promise.all([
-  loader.loadAsync('/game/assets/shuttle.glb'),
-  loader.loadAsync('/game/assets/shuttle-lite.glb'),
- ]);
- const shuttle=shuttleAsset.scene;scene.add(shuttle);
+ // Body A (12-15, 12-24) and the BWF 16-feather shuttle (12-28) are built procedurally, so the court needs no GLB fetches.
+ const shuttle=createRealShuttle();scene.add(shuttle);
+ const liteShuttle=createRealShuttle({lite:true});
  const stringBedHeight=STRING_BED_HEIGHT;
  // 12-04, 12-14: the player's racket is drawn from the equipped racket, grip colour, string colour and custom stencil.
  const kit=settings.equipment??{},myRacket=racketById(kit.racket);
@@ -374,13 +369,13 @@ export async function createCourt(canvas,settings){
  }
  // Shuttles on the floor (12-04, user): a shuttle that comes down keeps sliding a little, further the faster it
  // came in, then lies there until the next serve (in a lesson: the coach's next feed). 12-07 (user): lessons no longer
- // keep every shuttle on the floor. Drawn instanced from a simplified copy of the model (shuttle-lite.glb).
+ // keep every shuttle on the floor. Drawn instanced from the lightweight copy of the BWF goose shuttle.
  const grounded=[],SLIDE_DECEL=7,MAX_GROUND=8;const lastAirBuf={x:0,y:0,z:0,vx:0,vy:0};let hasLastAir=false,groundClock=performance.now(),groundDirty=false;
  // 12-24 user: a shuttle caught by the net falls from the tape to the floor on the hitter's side (it used to vanish at
  // the net and appear lying at its foot). Drawn only - the point is already decided.
  let netFall=null;
- const groundParts=[];liteShuttleAsset.scene.updateMatrixWorld(true);
- liteShuttleAsset.scene.traverse(o=>{if(!o.isMesh)return;const im=new T.InstancedMesh(o.geometry,o.material,MAX_GROUND);im.count=0;im.castShadow=false;im.frustumCulled=false;
+ const groundParts=[];liteShuttle.updateMatrixWorld(true);
+ liteShuttle.traverse(o=>{if(!o.isMesh)return;const im=new T.InstancedMesh(o.geometry,o.material,MAX_GROUND);im.count=0;im.castShadow=false;im.frustumCulled=false;
   im.instanceMatrix.setUsage(T.DynamicDrawUsage);im.userData.local=o.matrixWorld.clone();scene.add(im);groundParts.push(im);});
  const groundM=new T.Matrix4(),groundP=new T.Matrix4();
  function drawGrounded(){
