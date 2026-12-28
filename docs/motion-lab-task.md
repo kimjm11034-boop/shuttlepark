@@ -3780,4 +3780,4 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
   - Playwright 전 모드 실측(`verify_mode_parity.mjs`, 오류 0건):
     - PC(1280×800): 싱글 랭킹·AI 연습·헌볼 레슨(스매시)·헌볼 레슨(드라이브) 모두 `pace=0.72`, `calib=null`, 파워 게이지 표시, 대각선 대쉬(`vx/vy 6.06~6.57`), 점프(`0.206~0.308`), 코치/상대 텔레포트 `0`건 확인.
     - 모바일(360×748, `ShuttleParkApp/1`): 싱글 랭킹·AI 연습·헌볼 레슨(스매시) 모두 `pace=0.72`, `calib=null`, 파워 게이지 표시, 점프(`0.206~0.258`), 조이스틱 대각선 대쉬(`vx=-5.61, vy=5.61`) 확인.
-- 상태: 로컬 미커밋·미배포(사용자 확인 대기). 담당 writer: Antigravity.
+- 상태: 운영 배포 완료(코드 커밋 `6d8a224`, Worker `mwg-server` Version `636d15a5-ba49-4fde-99b9-d7acc5aefce8`, `/api/health` 정상, `shuttlepark.vercel.app` 반영 확인). 담당 writer: Antigravity.
