@@ -1,4 +1,5 @@
 import {touchPositions} from './touch-layout.js';
+import {SHOT_STILL_MS,TAP_DASH_MS,heldDirection,tapDashDirection,steerDashVector,updateStickDash} from './input-helpers.js';
 import {createImpactAudio} from '../audio/impact-audio.js';
 import {createUiSfx,bindUiClickSfx} from '../audio/ui-sfx.js';
 import {recordShot} from '../../lobby/progress.js';
@@ -31,18 +32,17 @@ let shotStill=0;   // end of the shot-direction window
 // Course keys around the shot press (12-04): an arrow pressed with the shot, just before it (even if already let go)
 // or up to 0.16 s after it still sets the course.
 let lastArrow={lane:0,t:-1e9},shotPressedAt=-1e9;
-// Aim arrows (12-07, users: "방향키로 코스를 노리면 캐릭터가 움직인다", worst online). An arrow pressed in the moment around a
-// shot key - up to AIM_MS before it (and still held) or after it - is an aim: it sets the course and does NOT move the
-// player until it is let go. Right before my contact a fresh arrow also waits AIM_WAIT before it starts moving, so an
-// aim pressed a hair before the shot key does not step the player off the shuttle.
-const AIM_MS=160,AIM_WAIT=100,aimKeys=new Set(),arrowDown=new Map();
+// Aim arrows (12-07 / 12-28): an arrow pressed right around a shot key sets the course (AIM_MS), and movement pauses
+// only through the brief impact window (SHOT_STILL_MS) - held arrows are NEVER locked until keyup, so keeping a
+// direction held through a shot immediately continues moving / dashing in that direction right after contact.
+const AIM_MS=160,AIM_WAIT=100,arrowDown=new Map(),lastTapByCode=new Map(),recentActionAt=new Map();
 // Online keyboard shot (12-07): the swing is held on this side for up to NET_AIM_HOLD so an arrow pressed just after the
 // shot key travels with it (the room struck the shuttle before a separate 'aim' message arrived). The server judges
 // the timing from the press time (at), so holding the message does not change the grade.
 const NET_AIM_HOLD=110;let netSwing=null;
-const stick={id:null,x:0,y:0,cx:0,cy:0,armed:true,push:null};let drag=null; // touch joystick and swing drag (mobile)
-// Dash (user 2026-12-01): double-tap a direction for a short, fast footwork burst (0.2 s, 2.2x speed, 0.5 s cooldown).
-const dash={until:-1,ready:-1,x:0,y:0};let lastTap={code:null,t:0};
+const stick={id:null,x:0,y:0,cx:0,cy:0,armed:true,push:null};let drag=null; // touch joystick (mobile)
+// Dash (user 2026-12-01, diagonal support 12-28): 0.3 s eased burst in all 8 / 360-deg directions, 0.55 s cooldown.
+const dash={until:-1,ready:-1,x:0,y:0};
 // Keyboard controls (user 2026-12-02): arrows move (double-tap = dash), Space jumps, and the left hand's twelve
 // keys each play one shot - top row overhead, middle row mid-court, bottom row net and serves. Hold the key to wind
 // up (backswing + power), release to swing; the arrow held at release sets the course.
@@ -83,10 +83,11 @@ function controlLabels(){
  const move=`<kbd>${escHtml(L.up+L.left+L.down+L.right)}</kbd> 이동 <kbd>${escHtml(L.dash)}</kbd> 대쉬 <kbd>${escHtml(L.jump)}</kbd> 점프 `;
  foot.innerHTML=move+(keyboardMode()?[['attack','공격'],['lift','올리기'],['place','놓기']].map(([a,n])=>`<kbd>${escHtml(L[a])}</kbd> ${n}`).join(' '):'<kbd>마우스 흔들기</kbd> 스윙')+' <kbd>ESC</kbd> 메뉴';
 }
-// Dash key (12-03): a dash in the direction being held, straight ahead when no direction is held.
-function dashNow(){if(aimingStill())return;const mk=moveKeys(),on=k=>mk[k].some(c=>keys.has(c)),x=Number(on('right'))-Number(on('left')),y=Number(on('up'))-Number(on('down')),n=Math.hypot(x,y);startDash(n?{x:x/n,y:y/n}:{x:0,y:1});}
+// Dash key (12-03 / 12-28): 8-way (including diagonal) dash in the held direction; cancels post-shot stillness so
+// recovery dashes right after a stroke fire immediately.
+function dashNow(){shotStill=0;const d=heldDirection(keys,moveKeys());startDash(d?{x:d.x,y:d.y}:{x:0,y:1});}
 function startDash(d){
- const canWalk=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0);
+ const canWalk=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0)||(tutorial&&s.phase==='feed');
  if(!canWalk||s.time<dash.ready)return;
  Object.assign(dash,{x:d.x,y:d.y,start:s.time,until:s.time+DASH_TIME,ready:s.time+.55});
  if(court){
@@ -230,7 +231,7 @@ function keyPanel(){
  box.hidden=mobile;if(box.hidden){rebinding=null;return;}
  const k=keymap();
  box.innerHTML='<h3>키 설정 <small>칸을 누른 뒤 바꿀 키를 누르세요</small></h3><div class="kb-grid">'+KEY_ACTIONS.map(([a,n])=>`<span>${n}</span><button type="button" data-action="${a}" class="${rebinding===a?'listening':''}">${rebinding===a?'키를 누르세요…':escHtml(keyLabel(k[a]))}</button>`).join('')+'</div><label class="kb-dash">대쉬 방식 <select data-dash-mode><option value="key">대쉬 키</option><option value="tap">방향키 2번</option></select></label><button type="button" class="kb-reset">기본 키로 되돌리기</button>';
- const dm=box.querySelector('[data-dash-mode]');dm.value=dashByTap()?'tap':'key';dm.onchange=()=>{settings.dashMode=dm.value;lastTap.t=-Infinity;afterKeys();};
+ const dm=box.querySelector('[data-dash-mode]');dm.value=dashByTap()?'tap':'key';dm.onchange=()=>{settings.dashMode=dm.value;lastTapByCode.clear();recentActionAt.clear();afterKeys();};
  for(const b of box.querySelectorAll('[data-action]'))b.onclick=()=>{rebinding=rebinding===b.dataset.action?null:b.dataset.action;keyPanel();box.querySelector('.listening')?.focus();};
  box.querySelector('.kb-reset').onclick=()=>{settings[keyStore()]={};rebinding=null;afterKeys();};
 }
@@ -327,8 +328,8 @@ function resolveSmashEffect(){
  equippedSmash=ownsItem(account?.owned,'smash:'+want,!!account?.master,peak)?want:'arcade';
 }
 resolveSmashEffect();
-// The learned profile shapes real games only (the tutorial measures the raw swing).
-settings.calib=tutorial?null:calib;
+// Unified timing across every mode (single, AI practice, lesson, online): ignore legacy pre-12-04 mouse calibration.
+settings.calib=null;
 const game=createMatch(settings,Math.random,practice||tutorial),s=game.s;game.start();s.phase='ready';
 const formatName=()=>settings.singles?'단식':'복식';
 function setFormat(singles){
@@ -355,6 +356,12 @@ let onlineGears={},onlinePlayers=[];
 function readHiddenStencils(){try{return new Set(JSON.parse(localStorage.getItem(HIDDEN_STENCILS_KEY)||'[]'));}catch{return new Set();}}
 function addHiddenStencil(key){const set=readHiddenStencils();set.add(String(key));try{localStorage.setItem(HIDDEN_STENCILS_KEY,JSON.stringify([...set].slice(-100)));}catch{}}
 function stencilKeyOf(g){return g?.account?'a:'+g.account:'n:'+(g?.name||'');}
+function syncOnlineHumans(){
+ if(!online||net?.seat==null)return;
+ const seats={0:true};
+ for(const q of onlinePlayers)if(Number.isInteger(q?.seat))seats[q.seat^net.seat]=true;
+ s.humanSeats=seats;
+}
 function applyOnlineGears(){
  if(!online||net?.seat==null)return;
  const hidden=readHiddenStencils(),mine=net.seat,opponents=[];
@@ -391,7 +398,7 @@ if(online){
   },
   lobby(m){
    onlinePlayers=m.players??[];
-   roster.clear();for(const q of onlinePlayers)roster.set(q.seat,q.name);scoreNames();
+   roster.clear();for(const q of onlinePlayers)roster.set(q.seat,q.name);scoreNames();syncOnlineHumans();
    if(m.gears){onlineGears=m.gears;applyOnlineGears();}
    notifyPark('room',{seat:net.seat,code:net.code,players:m.players,doubles:m.doubles,target:m.target,host:m.host,startNow:m.startNow,capacity:m.capacity,started:m.started});
    const mine=net.seat>>1,others=m.players.filter(q=>q.seat!==net.seat);
@@ -404,12 +411,12 @@ if(online){
    court?.dashEffect(m.seat^net.seat,m.effect,m.x*sign,m.y*sign,m.dx*sign,m.dy*sign);
   },
   gears(m){if(m?.gears){onlineGears=m.gears;applyOnlineGears();}},
-  start(){onlineStarted=true;status('');saveResume();applyOnlineGears();if(court)begin(embeddedPark);},
+  start(){onlineStarted=true;status('');saveResume();syncOnlineHumans();applyOnlineGears();if(court)begin(embeddedPark);},
   // Back after a reload: the game is already on, so skip the room and go straight onto the court.
   resumed(m){
    onlineHello=true;onlineStarted=true;resumedGame=true;setFormat(!m.doubles);settings.width=defaults.width;settings.length=defaults.length;settings.target=m.target;
    onlinePlayers=m.players??[];
-   roster.clear();for(const q of onlinePlayers)roster.set(q.seat,q.name);scoreNames();
+   roster.clear();for(const q of onlinePlayers)roster.set(q.seat,q.name);scoreNames();syncOnlineHumans();
    if(m.gears){onlineGears=m.gears;applyOnlineGears();}
    notifyPark('room',{seat:net.seat,code:net.code,players:m.players??[],doubles:m.doubles,target:m.target});
    status('');saveResume();if(court){notifyPark('ready');if(!embeddedPark&&!matchId)begin(true);}
@@ -432,15 +439,17 @@ if(online){
   left(m){
    // 12-06 (user): in doubles the one who left is replaced by the AI at the room's average tier; the game goes on.
    if(Number.isInteger(m.seat)){if(Number.isInteger(m.ai))roster.set(m.seat,'AI '+(tiers[m.ai]?.name??''));else roster.delete(m.seat);scoreNames();}
+   if(m.players){onlinePlayers=m.players;syncOnlineHumans();}
+   else if(s.humanSeats&&net?.seat!=null&&Number.isInteger(m.seat))delete s.humanSeats[m.seat^net.seat];
    if(onlineStarted&&Number.isInteger(m.ai)){const mate=(m.seat>>1)===(net.seat>>1);callout(mate?'파트너 이탈':'상대 이탈',`AI ${tiers[m.ai]?.name??''}이(가) 대신합니다`,(mate?'파트너가':'상대 한 명이')+' 나가서 모두의 평균 급수 AI가 그 자리를 맡습니다. 경기는 이어집니다.');}
    if(!onlineStarted){notifyPark('room',{seat:net.seat,code:net.code,players:m.players,doubles:m.doubles,target:m.target,host:m.host,startNow:m.startNow,capacity:m.capacity,started:m.started});}if(!onlineStarted)status('한 명이 나갔습니다. 다른 사람을 기다리는 중…');},
   // Reconnect (12-06, game/online/online.js): my connection dropped - the AI holds my seat for up to 60 seconds.
   reconnecting(){if(onlineStarted)callout('연결 끊김','다시 연결하는 중…','60초 안에 연결되면 그대로 이어서 경기합니다. 그동안은 AI가 대신 칩니다.',61000);},
   reconnected(){if(onlineStarted)callout('재접속','다시 연결됐습니다','경기를 이어서 진행합니다.',1600);},
   // Someone else dropped (away) or came back (back).
-  away(m){if(!onlineStarted||m.seat===net.seat)return;const mate=(m.seat>>1)===(net.seat>>1),who=roster.get(m.seat)??(mate?'파트너':'상대');
+  away(m){if(s.humanSeats&&net?.seat!=null&&Number.isInteger(m.seat))delete s.humanSeats[m.seat^net.seat];if(!onlineStarted||m.seat===net.seat)return;const mate=(m.seat>>1)===(net.seat>>1),who=roster.get(m.seat)??(mate?'파트너':'상대');
    callout(mate?'파트너 연결 끊김':'상대 연결 끊김',`${escHtml(who)} 재접속 대기`,`최대 ${Math.round((m.grace??60000)/1000)}초 동안 AI ${tiers[m.ai]?.name??''}이(가) 대신 칩니다.`);},
-  back(m){if(!onlineStarted||m.seat===net.seat)return;callout('재접속',`${escHtml(roster.get(m.seat)??'선수')} 복귀`,'다시 직접 경기합니다.',1800);},
+  back(m){if(s.humanSeats&&net?.seat!=null&&Number.isInteger(m.seat))s.humanSeats[m.seat^net.seat]=true;if(!onlineStarted||m.seat===net.seat)return;callout('재접속',`${escHtml(roster.get(m.seat)??'선수')} 복귀`,'다시 직접 경기합니다.',1800);},
   error(m){notifyPark('status',{text:m.message,failed:true});para.textContent=m.message;if(quick){startLabel('다시 찾기',true);$('start').onclick=()=>location.reload();}},
   closed(e){
    // The same seat was picked up in another tab, window or device (room.js resume closes the old socket with 4003).
@@ -674,10 +683,9 @@ function padLabels(){
 function stickAt(e){
  const reach=touchGeometry.stick.size*.44;let x=(e.clientX-stick.cx)/reach,y=(e.clientY-stick.cy)/reach;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}
  if(l<.14){x=0;y=0;}stick.x=x;stick.y=y;showStick();
- // Mobile dash: push the stick the same way twice quickly (back near the centre in between).
- const m=Math.hypot(x,y);if(m<.3)stick.armed=true;
- if(m>.75&&stick.armed){stick.armed=false;const now=performance.now(),d={x:x/m,y:-y/m};
-  if(stick.push&&now-stick.push.t<320&&d.x*stick.push.d.x+d.y*stick.push.d.y>.7)startDash(d);stick.push={t:now,d};}
+ // Mobile dash: push the stick the same way twice quickly (supports 360-deg / diagonal double pushes).
+ const d=updateStickDash(stick,x,y,performance.now());
+ if(d)startDash(d);
 }
 function touchDown(e){
  if(!mobile||!court||menu.open||paused||!active())return;
@@ -687,7 +695,7 @@ function touchDown(e){
   if(stick.id!==null)return;
   // Fixed joystick (user 12-04): it never moves - a touch near it steers from its centre.
   // Empty canvas touches outside the joystick and shot buttons are ignored (no legacy drag swing bypassing combos).
-  stick.id=e.pointerId;stick.cx=home.x;stick.cy=home.y;canvas.setPointerCapture(e.pointerId);stickAt(e);
+  stick.id=e.pointerId;stick.cx=home.x;stick.cy=home.y;try{canvas.setPointerCapture(e.pointerId);}catch{}stickAt(e);
  }
 }
 function touchMove(e){
@@ -707,7 +715,7 @@ if(mobile){
 let shownGauge=-1;
 function powerGauge(){
  const pg=$('power-gauge');if(!pg)return;
- pg.hidden=tutorial||!active()||!$('intro').hidden;if(pg.hidden)return;
+ pg.hidden=!active()||!$('intro').hidden;if(pg.hidden)return;
  const g=Math.round(s.gauge??0);if(g===shownGauge)return;shownGauge=g;
  const cells=pg.querySelectorAll('.pg-bar i');cells.forEach((cell,i)=>{const f=clamp(g/100*cells.length-i,0,1);cell.style.setProperty('--f',f);cell.classList.toggle('full',f>=1);});
  const ready=g>=100;pg.classList.toggle('ready',ready);
@@ -868,7 +876,7 @@ function captureMouse(){
  if(mobile||keyboardMode())return;
  if(!isLocked())try{canvas.requestPointerLock?.()?.catch(()=>{});}catch{}
 }
-function clearInput(){aimKeys.clear();arrowDown.clear();keptShot=null;if(netSwing)sendNetSwing();held=null;flick=null;shotStill=0;shotPressedAt=-Infinity;lastArrow.t=-Infinity;lastTap.t=-Infinity;lastPointer=null;stick.id=null;stick.x=stick.y=0;drag=null;lookRecoveryAt=lookPressAt=-Infinity;lookPressMix=0;keys.clear();acc=0;}
+function clearInput(){arrowDown.clear();lastTapByCode.clear();recentActionAt.clear();keptShot=null;if(netSwing)sendNetSwing();held=null;flick=null;shotStill=0;shotPressedAt=-Infinity;lastArrow.t=-Infinity;lastPointer=null;stick.id=null;stick.x=stick.y=0;stick.push=null;stick.armed=true;drag=null;lookRecoveryAt=lookPressAt=-Infinity;lookPressMix=0;keys.clear();acc=0;}
 function panel(which,origin=null,advanced=false){
  if(embeddedPark && which==='settings' && !advanced){
   returnToPause=origin==='pause';parkSettingsOpen=true;clearInput();paused=active();menuOrigin=null;
@@ -948,17 +956,31 @@ window.addEventListener('keydown',e=>{
  if(e.code===dashKey()&&!dashByTap()){e.preventDefault();if(!e.repeat)dashNow();return;}
  if(!moveCodes.includes(e.code)&&e.code!==jumpKey())return;
  e.preventDefault();if(e.code===jumpKey()){if(!e.repeat)jumpNow();}else{
-  // Dash (12-01): the same direction key twice within 0.26 s - only when that is the chosen dash input (12-15).
-  if(!e.repeat&&dashByTap()){const now=performance.now();if(lastTap.code===e.code&&now-lastTap.t<260)startDash({up:{x:0,y:1},down:{x:0,y:-1},left:{x:-1,y:0},right:{x:1,y:0}}[Object.keys(mk).find(a=>mk[a].includes(e.code))]);lastTap={code:e.code,t:now};}
-  keys.add(e.code);if(!e.repeat)arrowDown.set(e.code,performance.now());
-  // Arrow just after the shot key: re-aim the stroke that is about to land (simulation aimShot). That arrow is an aim
-  // only - it does not move the player until it is released.
+  const now=performance.now(),action=Object.keys(mk).find(a=>mk[a].includes(e.code));
+  keys.add(e.code);
+  if(!e.repeat){
+   arrowDown.set(e.code,now);
+   if(action)recentActionAt.set(action,now);
+   // Upgrade an early straight dash to diagonal if an orthogonal direction key arrives right after dash start.
+   steerDashVector(dash,s.time,keys,mk);
+   // Dash (12-01 / 12-28): double-tap a direction key within TAP_DASH_MS (combines held / simultaneous orthogonal keys for diagonal dash).
+   if(dashByTap()&&action){
+    const prev=lastTapByCode.get(e.code)??-1e9;
+    if(now-prev<TAP_DASH_MS){
+     const d=tapDashDirection(action,keys,mk,recentActionAt,now);
+     lastTapByCode.clear();
+     if(d){shotStill=0;startDash(d);}
+    }else lastTapByCode.set(e.code,now);
+   }
+  }
+  // Arrow just after the shot key: re-aim the stroke that is about to land (simulation aimShot). Movement resumes
+  // automatically as soon as SHOT_STILL_MS elapses if the arrow stays held.
   if(keyboardMode()&&!e.repeat){const km=keymap(),lane=e.code===km.left?-1:e.code===km.right?1:e.code===km.up?0:null;
-   if(lane!==null){lastArrow={lane,t:performance.now()};if(performance.now()-shotPressedAt<AIM_MS){aimKeys.add(e.code);s.players[0].aim=lane;
+   if(lane!==null){lastArrow={lane,t:now};if(now-shotPressedAt<AIM_MS){s.players[0].aim=lane;
     if(online){if(netSwing){netSwing.body.force.aim=lane;if(ownHit&&!ownHit.flight)ownHit.aim=lane;sendNetSwing();}else net?.send({t:'aim',lane});}else game.aimShot(0,lane);}}}
  }
 });
-window.addEventListener('keyup',e=>{keys.delete(e.code);aimKeys.delete(e.code);arrowDown.delete(e.code);});
+window.addEventListener('keyup',e=>{keys.delete(e.code);arrowDown.delete(e.code);});
 // Freeze keyboard footwork only for the 160 ms aiming window (on mobile the joystick and shot buttons are separate hands).
 const aimingStill=()=>keyboardMode()&&performance.now()<shotStill;
 // Keyboard shot (user 12-04): the key press IS the swing - a quick backswing and straight through, no holding.
@@ -967,21 +989,22 @@ const aimingStill=()=>keyboardMode()&&performance.now()<shotStill;
 // middle - placed against where the opponents stand (game/rules/simulation.js laneX).
 function keyboardShot(type,keep=null){
  if(paused||menu.open)return;
- if(!['serve','rally'].includes(s.phase)){practiceSwing(type);return;}
- const me=s.players[0],at=s.plan?.human??s.ball,km=keymap();
+ const km=keymap();
  const held=(keys.has(km.right)?1:0)-(keys.has(km.left)?1:0),recent=performance.now()-lastArrow.t<160?lastArrow.lane:0;
+ const lane=keep?keep.lane:mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent);
  // Input combos (user 12-24, docs/racket-head/pro-motion-body-a.html): dash, jump and shot are buttons pressed one
  // after another. A shot key pressed while the dash is still running (0.3 s) or just after the take-off (JUMP_HOLD) is
  // kept and goes the moment that motion allows; it is graded GOOD at best (simulation keptGrade). Any other press
- // swings at once (judging B).
- if(!keep&&s.phase==='rally'){const wait=Math.max(dash.until-s.time,jumpAt+JUMP_HOLD-s.time);
-  if(wait>0){keptShot={type,lane:mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent),at:s.time+wait};return;}}
+ // swings at once (judging B). Same combo rule in rally and lesson feed.
+ if(!keep&&(s.phase==='rally'||(tutorial&&s.phase==='feed'))){const wait=Math.max(dash.until-s.time,jumpAt+JUMP_HOLD-s.time);
+  if(wait>0){keptShot={type,lane,at:s.time+wait};return;}}
+ if(!['serve','rally'].includes(s.phase)){practiceSwing(type,lane);return;}
+ const me=s.players[0],at=s.plan?.human??s.ball;
  shotPressedAt=performance.now();
- const lane=keep?keep.lane:mobile?(stick.x>.35?1:stick.x<-.35?-1:0):held||(keys.has(km.up)?0:recent),hand=at&&at.x-me.x<-.12?'back':'fore';
- // Arrows pressed just before the shot and still held were the aim, not a step.
- for(const [code,t] of arrowDown)if(shotPressedAt-t<AIM_MS&&[km.left,km.right,km.up].includes(code))aimKeys.add(code);
+ const hand=at&&at.x-me.x<-.12?'back':'fore';
  const serve=s.phase==='serve',stroke=serve?(type==='place'?'short':'long'):type;
- shotStill=shotPressedAt+160;
+ // Brief impact hold only: held arrows stay live and resume moving right after contact without needing keyup.
+ shotStill=serve?0:shotPressedAt+SHOT_STILL_MS;
  const force={type:stroke,power:serve?.75:1,aim:lane,lane:true,auto:!serve,...(keep?{kept:true}:{})};
  lastGesture={units:null,peak:null};if(tutorial&&tut.cur)Object.assign(tut.cur,{units:null});
  lastRelease={type:serve?stroke:keyStroke(type,lane),power:force.power,at:performance.now()};
@@ -993,23 +1016,24 @@ function keyboardShot(type,keep=null){
 let keptShot=null,jumpAt=-10;const JUMP_HOLD=.15;
 function releaseKept(){
  if(!keptShot)return;
- if(s.phase!=='rally'||paused){keptShot=null;return;}
+ if((s.phase!=='rally'&&!(tutorial&&s.phase==='feed'))||paused){keptShot=null;return;}
  if(s.time+1e-9<keptShot.at)return;
  const k=keptShot;keptShot=null;keyboardShot(k.type,k);
 }
 function jumpNow(){
- const me=s.players[0],canJump=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0);
+ const me=s.players[0],canJump=s.phase==='rally'||(s.phase==='serve'&&s.server!==0&&s.receiver!==0)||(tutorial&&s.phase==='feed');
  if(canJump&&!(me.jump>0)){jumpAt=s.time;if(online){me.jumpV=JUMP_V;me.jump=1e-4;}}
  if(online)net?.send({t:'jump'});else game.jump();
 }
 // A shot key with no shuttle to play (a lesson between feeds, the dead ball after a point): the racket still swings so
 // the key is seen to work (12-07, user: "레슨 시작하면 키가 안 눌림 근데 어쩌다 보면 눌림" - between feeds the key did
 // nothing at all). In a lesson it also calls the coach's next shuttle sooner.
-function practiceSwing(type){
+function practiceSwing(type,lane=0){
  if(!active()||s.phase==='over')return;
  const p=s.players[0];if(s.time-(p.swing??-10)<.35)return;
- Object.assign(p,{swing:s.time,strikeAt:s.time+.065,hand:'fore',shot:type==='lift'?'clear':type==='place'?'drop':'smash',hit:null,aim:0});
- lastRelease={type:p.shot,power:.6,at:performance.now()};
+ const shot=type==='lift'?'clear':type==='place'?'drop':'smash';
+ Object.assign(p,{swing:s.time,strikeAt:s.time+.065,hand:lane<0?'back':'fore',shot,hit:null,aim:lane});
+ lastRelease={type:shot,power:.6,at:performance.now()};
  if(tutorial&&s.phase==='feed'&&tut.state==='drill'){const now=performance.now();tut.nextAt=Math.min(tut.nextAt,now);if(tut.readyAt!=null)tut.readyAt=Math.min(tut.readyAt,now+250);}
  hud();
 }
@@ -1243,8 +1267,11 @@ function gauge(){
 // Movement input in court coordinates (camera-relative keys / stick, dash), shared by local and online play.
 function moveInput(){
  if(aimingStill())return {x:0,y:0,boost:1};
- const now=performance.now(),h=s.plan?.human,soon=keyboardMode()&&s.phase==='rally'&&s.plan?.actor===0&&h&&h.at-s.time<.3&&h.at-s.time>-.1;
- const moving=c=>keys.has(c)&&!aimKeys.has(c)&&!(soon&&now-(arrowDown.get(c)??-1e9)<AIM_WAIT);
+ const now=performance.now(),h=s.plan?.human;
+ // Wait AIM_WAIT only before an upcoming stroke (never after we just struck the shuttle).
+ const justHit=s.lastShot?.id===0&&s.time-s.lastShot.at<.35;
+ const soon=keyboardMode()&&!justHit&&s.phase==='rally'&&s.plan?.actor===0&&h&&h.at-s.time<.3&&h.at-s.time>-.05;
+ const moving=c=>keys.has(c)&&!(soon&&now-(arrowDown.get(c)??-1e9)<AIM_WAIT);
  const mk=moveKeys(),on=k=>mk[k].some(moving),x=mobile?stick.x:Number(on('right'))-Number(on('left')),y=mobile?-stick.y:Number(on('up'))-Number(on('down'));
  const c=Math.cos(court.yaw),sn=Math.sin(court.yaw),d=dashInput(x,y);
  return {x:d.x*c-d.y*sn,y:d.x*sn+d.y*c,boost:d.boost};

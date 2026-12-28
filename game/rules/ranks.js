@@ -13,10 +13,9 @@ export const tiers = [
   profile('실업 선수', 6.05,.040,.014,.68,.88,'프로 수준의 발과 공격 전개'),
   profile('국가대표', 6.65,.018,.004,.80,.98,'거의 모든 공을 받아내는 최상위 상대'),
 ];
-// AI practice (user 12-03): every opponent plays sharper than the same tier in a ranked game.
+// AI practice (user 2026-12-28): unified with ranked play — same tier uses the exact same AI speed, reaction and stats.
 export function practiceSkill(t) {
-  return {...t, speed:t.speed*1.12, reaction:t.reaction*.75, miss:t.miss*.6,
-    attack:Math.min(.92,t.attack+.08), placement:Math.min(.99,t.placement+.10)};
+  return { ...t };
 }
 // Ranked points (user 12-04, replaces wins and the loss streak). Every ranked result at my tier moves my points by
 // the score margin: a win gives 10 + 1.5 x margin (12..40), a loss takes 5 + 1.2 x margin (6..30). 100 points

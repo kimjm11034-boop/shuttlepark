@@ -89,14 +89,15 @@ test('AI practice at chosen partner / opponent tiers keeps score but never a ran
   assert.equal(game.s.score[0] + game.s.score[1], 1);
 });
 
-test('AI practice opponents play sharper than the same tier in a ranked game', async () => {
+test('AI practice opponents match the exact same tier stats as ranked play (user 12-28)', async () => {
   const { practiceSkill } = await import('../game/rules/ranks.js');
   for (const t of tiers) {
-    const p = practiceSkill(t);
-    assert.ok(p.speed > t.speed && p.reaction < t.reaction && p.miss < t.miss && p.attack >= t.attack && p.placement >= t.placement, t.name);
+    assert.deepEqual(practiceSkill(t), t, t.name);
   }
   const ranked = createMatch({ ...defaults }, () => .5, false), drill = createMatch({ ...defaults }, () => .5, true);
   ranked.start(3); drill.start(3);
-  assert.equal(ranked.s.aiSkill.speed, tiers[3].speed);
-  assert.ok(drill.s.aiSkill.speed > tiers[3].speed && drill.s.aiSkill.miss < tiers[3].miss);
+  assert.deepEqual(drill.s.aiSkill, ranked.s.aiSkill);
+  assert.equal(drill.s.aiSkill.speed, tiers[3].speed);
+  assert.equal(drill.s.aiSkill.reaction, tiers[3].reaction);
+  assert.equal(drill.s.aiSkill.miss, tiers[3].miss);
 });

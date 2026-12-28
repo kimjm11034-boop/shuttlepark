@@ -177,7 +177,7 @@ const local=(p,me)=>{const d=dirOf(),dx=p.x-me.x,dy=p.y-me.y;return {x:dx*d,f:dy
   // edges: dash start, take-off, landing, the opponent's shot
   if(me.dash&&!st.dashOn)st.dashAt=now;st.dashOn=!!me.dash;
   const air=(me.jump||0)>0;if(air&&!st.airOn)st.airAt=now;if(!air&&st.airOn)st.landAt=now;st.airOn=air;
-  const ls=s.lastShot;if(ls&&ls.at!==st.splitSeen){st.splitSeen=ls.at;if(team(ls.id)!==team(me.id)&&now-ls.at<.2)st.splitAt=now;}
+  const ls=s.lastShot,splitKey=ls?(ls.seq??ls.at):null;if(ls&&splitKey!==st.splitSeen){st.splitSeen=splitKey;if(team(ls.id)!==team(me.id)&&now-ls.at<.2)st.splitAt=now;}
   // dash direction in the root frame (-z = facing), from the velocity while the dash runs
   const sp=Math.hypot(me.vx||0,me.vy||0);
   if(me.dash&&sp>.6){const c=Math.cos(heading),sn=Math.sin(heading),vx=me.vx/sp,vz=-me.vy/sp;st.dashDir={x:c*vx-sn*vz,z:sn*vx+c*vz};}

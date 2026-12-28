@@ -3743,3 +3743,41 @@ Orca 브라우저에서 AI 연습 복식을 시작하고, 같은 경기 렌더�
   - `game/screen/match.js`: `netHistory` `20→120`, `netClock` 하드스냅 `0.3→1.0s`, 셔틀 코스트 `0.45→0.70s`, 원격 선수 속도 상한 글라이드(`10.5 m/s`).
 - 검증: `npm run check` **258 / 258 통과**(신규 `delta: 2`·30Hz 적응형·`edgeUrl` 회귀 테스트 포함), `build-playtest.mjs` 통과, `cd server && npx wrangler deploy --dry-run` 통과(286.25 KiB / gzip 76.94 KiB).
 - 상태: `main` 로컬 반영 완료, 미커밋·미배포(사용자 배포 승인 대기; `docs/racket-head/shoe-real-5.html` 미추적 파일 보존). writer: Antigravity.
+
+
+## 2026-12-28 샷 후 방향키 연속 이동 및 8방향·대각선 대쉬 지원 (Antigravity)
+
+- 목표: PC 웹·모바일 앱/웹에서 샷 입력 시 방향키를 계속 누르고 있어도 다음 동작(이동·대쉬)으로 끊김 없이 이어지게 하고, PC(`Shift` 키 / 방향키 2번)와 모바일(조이스틱) 모두에서 대각선 대쉬가 안정적으로 발동되도록 수정.
+- 원인:
+  1. `match.js`의 `aimKeys`가 샷 직전/직후 누른 방향키를 `keyup`까지 영구 잠금해, 방향키를 계속 누르고 있으면 샷·서브 뒤에도 캐릭터가 움직이지 않았음. `dashNow()`도 `aimingStill()` 동안 막혀 있었음.
+  2. PC 방향키 2번(`tap`) 모드는 단일 `lastTap`과 4방향 하드코딩이라 대각선 대쉬 자체가 없었고, `Shift` 대쉬도 키 입력이 20~60ms 어긋나면 직선으로 고정됨. 모바일 조이스틱도 `m < .3` 복귀·`m > .75` 발동·`320ms`/`dot > .7` 기준이 대각선 2번 밀기에 빡빡했음.
+- 변경:
+  - `game/screen/input-helpers.js`(신규): `SHOT_STILL_MS`(110ms), `heldDirection`(8방향), `tapDashDirection`(키별 더블탭 + 동시/인접 직교 키 대각선 합산), `steerDashVector`(대쉬 초반 80ms 직교 키 대각선 업그레이드), `updateStickDash`(모바일 복귀 `0.48`·발동 `0.66`·`360ms`·`dot > 0.62`, 연쇄 오발동 방지).
+  - `game/screen/match.js`: `aimKeys` 영구 잠금 제거(임팩트 110ms 후 눌린 방향키로 즉시 이동, 서브는 0ms 즉시 이동), 샷 직후 대쉬 시 `shotStill` 즉시 해제, `AIM_WAIT`는 타구 전에만 적용, `touchDown` `setPointerCapture` 예외 가드 추가.
+  - `tests/input-combo.test.mjs`: PC 8방향/대각선 대쉬(`heldDirection`, `tapDashDirection`, `steerDashVector`) 및 모바일 조이스틱 대각선 2번 밀기 단위 테스트 2건 추가.
+  - `docs/DEVELOPER_GUIDE.md`, `docs/SYSTEMS.md` 갱신.
+- 검증:
+  - `npm run check`: 260/260 단위 테스트 + 마이그레이션 + `build-playtest.mjs` 통과.
+  - Playwright 실측(PC 1280×800 & 모바일 360×748, 오류 0건):
+    - PC 방향키 유지 서브·샷 연속 이동(`x: 0.71 → 1.99 → 3.23`, `vx: 4.65`), `Shift` 좌상단 대각선 대쉬(`vx: -6.25, vy: 6.25`), 방향키 2번(`tap`) 우하단 대각선 대쉬(`vx: 6.9, vy: -6.9`).
+    - 모바일 조이스틱 우상단 유지+샷 연속 이동(`(0.63,-4.82) → (1.39,-4.06)`), 좌상단 대각선 2번 밀기 대쉬(`vx: -6.06, vy: 6.06`).
+- 상태: 로컬 미커밋·미배포. 담당 writer: Antigravity.
+
+
+## 2026-12-28 전 게임모드(싱글·AI 연습·헌볼 레슨·온라인 멀티) 모션·동작 통일 (Antigravity)
+
+- 목표: 싱글 랭킹·AI 연습·헌볼 레슨·온라인 멀티(PC 웹 + 모바일 웹/앱) 간 모션·입력·체감 불일치를 제거해 모든 모드에서 동일한 캐릭터 모션과 조작감이 나오도록 통일.
+- 원인 확인:
+  1. 헌볼 레슨 `feed` 대기 구간에서 `startDash`·`jumpNow`·`simulation.jump()`가 차단되고 `practiceSwing()`이 `keptShot` 대쉬/점프 콤보와 코스(`aim`)를 무시함.
+  2. 레슨 코치(`id=2`)가 매 급구(`feed`)와 랠리 리턴(`coachReturn`) 시 텔레포트하고 `s.plan.target` 추적·홈 복귀·백핸드 판정이 없어 싱글/AI연습과 모션이 달랐음.
+  3. 레거시 `astra-calibration`이 싱글·AI연습에만 남고 레슨에는 `null`이어서 타이밍 기준이 갈릴 수 있었고, 레슨에서만 파워 게이지가 숨겨져 있었음.
+  4. `setup()`/서브 대기 `p.dash` 미초기화, `court.js` `resetView()` `previousTime` 미초기화, 온라인 `court.js` `human` 플래그(`s.plan?.humans?.[q.id]`) 프레임 깜빡임, `reach-motion.js` 스플릿 스텝 `ls.at` 비교, `lobby/park.js` 설정 `pace` 기본값(`.75` vs `.72`) 불일치.
+- 변경: `game/rules/simulation.js`, `game/rules/ranks.js`, `game/screen/match.js`, `game/render/court.js`, `game/render/reach-motion.js`, `lobby/park.js`, `tests/reach-combo.test.mjs`, `tests/ranks.test.mjs`, `docs/DEVELOPER_GUIDE.md`.
+- 추가 결정 반영(사용자 승인 2026-12-28): AI 연습의 `practiceSkill` 가중치(+12% 속도·-25% 반응 등)를 제거해 싱글 랭킹·AI 연습·온라인 빈자리 AI가 같은 급수에서 완전히 동일한 AI 속도·반응·실수·공격·배치로 동작하도록 통일(`tests/ranks.test.mjs` 기준선 갱신).
+- 검증:
+  - `npm run check`: 16개 마이그레이션 + 5개 JSON + **262/262 단위 테스트** + `build-playtest.mjs` 통과.
+  - `cd server; npx wrangler deploy --dry-run`: 번들 통과(288.93 KiB / gzip 77.64 KiB).
+  - Playwright 전 모드 실측(`verify_mode_parity.mjs`, 오류 0건):
+    - PC(1280×800): 싱글 랭킹·AI 연습·헌볼 레슨(스매시)·헌볼 레슨(드라이브) 모두 `pace=0.72`, `calib=null`, 파워 게이지 표시, 대각선 대쉬(`vx/vy 6.06~6.57`), 점프(`0.206~0.308`), 코치/상대 텔레포트 `0`건 확인.
+    - 모바일(360×748, `ShuttleParkApp/1`): 싱글 랭킹·AI 연습·헌볼 레슨(스매시) 모두 `pace=0.72`, `calib=null`, 파워 게이지 표시, 점프(`0.206~0.258`), 조이스틱 대각선 대쉬(`vx=-5.61, vy=5.61`) 확인.
+- 상태: 로컬 미커밋·미배포(사용자 확인 대기). 담당 writer: Antigravity.

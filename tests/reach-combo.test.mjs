@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createReachMotion } from '../game/render/reach-motion.js';
 import { makePlan } from '../game/render/reach-swings.js';
-import { JUMP_V } from '../game/rules/simulation.js';
+import { JUMP_V, createMatch, defaults } from '../game/rules/simulation.js';
 
 // Input combo motions (user 12-24) on body A: the dash leap lifts the feet and moves the lead foot toward the dash,
 // the jump raises the left hand, the landing sinks the body; every pose stays finite.
@@ -102,4 +102,74 @@ test('mobile scale (0.97) and desktop scale (0.88) keep consistent contact fit w
   const mobNet = makePlan({ g: 'net', x: -.95, f: .8, h: .5, cross: false, sub: 0 }, .97);
   assert.ok(pc.miss < .03 && mob.miss < .03, `underhand contact miss tight (PC ${pc.miss.toFixed(4)}, Mobile ${mob.miss.toFixed(4)})`);
   assert.ok(mobNet.miss < .03, `mobile backhand hairpin miss tight (${mobNet.miss.toFixed(4)})`);
+});
+
+test('lesson feed matches single/practice motion: jump & dash work in feed, coach walks without teleporting', () => {
+  const g = createMatch({ ...defaults, view: 'third', tutorial: true, singles: true }, () => .25, true);
+  g.start(0, 0);
+  g.lesson('smash', true);
+  assert.equal(g.s.phase, 'feed');
+  // Jump and dash work during feed waiting phase just like rally
+  g.jump(0);
+  let maxJump = 0, sawDash = false, coachMoved = 0, maxCoachStep = 0;
+  let prevCx = g.s.players[2].x, prevCy = g.s.players[2].y;
+  for (let i = 0; i < 60; i++) {
+    g.tick(1 / 120, { x: 1, y: 1, boost: i < 15 ? 1.8 : 1 });
+    maxJump = Math.max(maxJump, g.s.players[0].jump);
+    if (g.s.players[0].dash) sawDash = true;
+    const step = Math.hypot(g.s.players[2].x - prevCx, g.s.players[2].y - prevCy);
+    coachMoved += step; maxCoachStep = Math.max(maxCoachStep, step);
+    prevCx = g.s.players[2].x; prevCy = g.s.players[2].y;
+  }
+  assert.ok(maxJump > .3, `player jumps in lesson feed (maxJump=${maxJump.toFixed(3)})`);
+  assert.ok(sawDash, 'player dashes in lesson feed');
+  assert.ok(coachMoved > .05 && maxCoachStep < .08, `coach walks smoothly in feed (moved=${coachMoved.toFixed(3)}, maxStep=${maxCoachStep.toFixed(4)})`);
+
+  // Feed starts from coach's current spot without teleporting
+  const beforeFeed = { x: g.s.players[2].x, y: g.s.players[2].y };
+  g.feed('smash', 0);
+  const feedStep = Math.hypot(g.s.players[2].x - beforeFeed.x, g.s.players[2].y - beforeFeed.y);
+  assert.ok(feedStep < .05, `feed does not teleport coach (step=${feedStep.toFixed(4)})`);
+
+  // Player hits shuttle back to coach -> coach runs smoothly to return without teleporting
+  const s = g.s, p0 = s.players[0];
+  let hitDone = false, maxRallyStep = 0, coachReturned = false;
+  prevCx = s.players[2].x; prevCy = s.players[2].y;
+  for (let i = 0; i < 600; i++) {
+    const plan = s.plan?.human;
+    if (plan && !hitDone) {
+      p0.x += (plan.standX - p0.x) * .35; p0.y += (plan.standY - p0.y) * .35;
+      if (s.time >= plan.at - .065) {
+        g.swing('fore', [{ x: 0, y: 0, t: 0 }], .1, { force: { type: 'lift', power: 1, aim: -1, lane: true, auto: true } });
+        hitDone = true;
+      }
+    }
+    g.tick(1 / 120, {});
+    const step = Math.hypot(s.players[2].x - prevCx, s.players[2].y - prevCy);
+    if (s.phase === 'rally') maxRallyStep = Math.max(maxRallyStep, step);
+    prevCx = s.players[2].x; prevCy = s.players[2].y;
+    if (hitDone && s.lastShot?.id === 2 && s.lastShot.seq > 2) { coachReturned = true; break; }
+  }
+  assert.ok(coachReturned, 'coach returned player shot in rally lesson');
+  assert.ok(maxRallyStep < .12, `coach never teleports during rally return (maxStep=${maxRallyStep.toFixed(4)})`);
+});
+
+test('serve setup clears stale dash state and split step deduplicates by shot seq', () => {
+  const g = createMatch({ ...defaults, view: 'third', singles: true }, () => .5, false);
+  g.start(1, 1);
+  g.s.players[0].dash = true;
+  g.tick(1 / 120, { x: 1, y: 0, boost: 2 });
+  assert.equal(g.s.players[0].dash, false, 'server waiting in serve phase clears dash');
+
+  // Split step triggers once per shot seq even if snapshot `at` is rounded slightly
+  const m = createReachMotion({ scale: .88, netHeading: 0 });
+  const me = { id: 0, x: 0, y: -4.5, vx: 0, vy: 0, jump: 0, dash: false, swing: -10, strikeAt: -10 };
+  const s = { phase: 'rally', plan: null, ball: null, lastShot: { id: 2, seq: 7, at: 1.0, type: 'clear' }, players: [me] };
+  let t = 1.0; const dt = 1 / 120;
+  for (let i = 0; i < 15; i++) { t += dt; m.update({ now: t, dt, me, s, human: true, yaw: 0 }); }
+  // Same seq with rounded `at` must not restart split step
+  s.lastShot = { id: 2, seq: 7, at: 1.0001, type: 'clear' };
+  for (let i = 0; i < 30; i++) { t += dt; m.update({ now: t, dt, me, s, human: true, yaw: 0 }); }
+  const after = m.update({ now: t + dt, dt, me, s, human: true, yaw: 0 });
+  assert.ok(after.pose.feet[0].y < .02, 'split step finished and did not re-trigger on same seq');
 });

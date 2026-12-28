@@ -1947,7 +1947,7 @@ function renderSettings() {
   const serveRow = range('serveWait', '상대 서브 대기', 1, 6, 3.5, 's', .5);
   const perfRow = `<label class="perf-toggle"><span>성능 모드<small>효과를 줄여 느린 기기에서 부드럽게</small></span><input type="checkbox" data-perf-mode ${st.perfMode ? 'checked' : ''}></label>`;
   // 12-15: online matches always run at the server's own speed, so the speed slider says it is for solo play.
-  const gameSec = `<section class="set-sec"><h3>게임</h3>${range('volume', '타구 음량', 0, 1, .8, '%')}${range('pace', '게임 속도 (혼자 하기)', .6, 1, .75, '%')}${serveRow}${perfRow}</section>`;
+  const gameSec = `<section class="set-sec"><h3>게임</h3>${range('volume', '타구 음량', 0, 1, .8, '%')}${range('pace', '게임 속도 (혼자 하기)', .6, 1, .72, '%')}${serveRow}${perfRow}</section>`;
   $('set-body').innerHTML = touchCourt ? `${touchSec}
     ${gameSec}
     <div class="set-foot"><span>로그인하면 계정에도 저장돼요</span></div>` : `

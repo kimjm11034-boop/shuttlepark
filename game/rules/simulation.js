@@ -1,5 +1,5 @@
 import {COURT,clamp,integrate,shotVelocity,gestureMetrics,judgeTiming} from './physics.js';
-import {tiers,practiceSkill} from './ranks.js';
+import {tiers} from './ranks.js';
 
 // The first-person court adds lateral playing room while retaining the existing shot depths.
 // Pace scales the match clock; trajectory, drag and contact are integrated in simulation time.
@@ -257,7 +257,7 @@ export function homeSpot(form,p,mate,ball,half,scale=1,followMate=false,attackX=
  return {x,y:dir*(depth+(level-depth)*.55*pressure)};
 }
 
-function player(id){return {id,x:0,y:0,vx:0,vy:0,jump:0,jumpV:0,swing:-10,hand:'fore',shot:'drive'};}
+function player(id){return {id,x:0,y:0,vx:0,vy:0,jump:0,jumpV:0,dash:false,swing:-10,hand:'fore',shot:'drive'};}
 export function createMatch(settings={...defaults},random=Math.random,practice=false){
  const s={settings,players:Array.from({length:4},(_,i)=>player(i)),phase:'ready',score:[0,0],server:0,receiver:2,
   right:[0,2],time:0,ball:null,rally:0,last:0,serviceFlight:false,plan:null,quality:null,feedback:'',event:0,swings:0,
@@ -272,11 +272,19 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
  const rearLine=()=>4.1*deep()/6.7;
  const shortLine=()=>1.98*deep()/6.7,longLine=()=>(settings.singles?6.7:5.94)*deep()/6.7;
  function signal(msg){s.feedback=msg;s.event++;}
- function setup(){
-  // Tutorial (12-01): a lesson - the player waits mid-court, the coach on the far side feeds the next shuttle.
+ function pickFeedSpot(drill){
+  const f=FEEDS[drill]??FEEDS.clear;
+  return {x:(random()-.5)*half()*.9,y:f.coachY!==undefined?deep()*f.coachY+.6:deep()*(.4+.2*random())};
+ }
+ function setup(resetCoach=false){
+  // Tutorial (12-01 / 12-28): a lesson - the player waits mid-court, the coach walks smoothly to the next feed spot.
   if(settings.tutorial){
-   const me=s.players[0],coach=s.players[2];Object.assign(me,{x:0,y:-deep()*.55,vx:0,vy:0,jump:0,jumpV:0,swing:-10,strikeAt:-10,hit:null});
-   Object.assign(coach,{x:0,y:deep()*.5,vx:0,vy:0});for(const q of [s.players[1],s.players[3]]){q.x=0;q.y=side(q.id)*(deep()+6);}
+   const me=s.players[0],coach=s.players[2];
+   Object.assign(me,{x:0,y:-deep()*.55,vx:0,vy:0,jump:0,jumpV:0,dash:false,swing:-10,strikeAt:-10,hit:null});
+   if(resetCoach||!s.tutorialStarted){Object.assign(coach,{x:0,y:deep()*.5});s.tutorialStarted=true;}
+   Object.assign(coach,{vx:0,vy:0,jump:0,jumpV:0,dash:false,swing:-10,strikeAt:-10,hit:null});
+   for(const q of [s.players[1],s.players[3]]){q.x=0;q.y=side(q.id)*(deep()+6);q.dash=false;}
+   s.feedSpot=pickFeedSpot(s.lesson?.drill);
    s.phase='feed';s.ball=null;s.plan=null;s.pending=null;s.landing=null;s.serviceFlight=false;signal('다음 공 준비');return;
   }
   const serving=team(s.server),rightCourt=s.score[serving]%2===0;
@@ -286,7 +294,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
    // Singles: server and receiver stand in the right court on an even server score, the left on odd.
    const serviceSide=(rightCourt?1:-1)*-side(p.id);
    p.x=servingOrReceiving?serviceSide*half()*.22:0;
-   p.y=side(p.id)*deep()*(singles()?.72:servingOrReceiving?.375:.78);p.vx=p.vy=p.jump=p.jumpV=0;p.swing=p.strikeAt=-10;p.hit=null;p.jumpStroke=false;p.lag=null;
+   p.y=side(p.id)*deep()*(singles()?.72:servingOrReceiving?.375:.78);p.vx=p.vy=p.jump=p.jumpV=0;p.dash=false;p.swing=p.strikeAt=-10;p.hit=null;p.jumpStroke=false;p.lag=null;
    if(!active(p)){p.x=0;p.y=side(p.id)*(deep()+6);}
   }
   s.form=[{mode:'defence',front:null},{mode:'defence',front:null}];s.roleClock=0;s.lanes=[null,null];s.landing=null;
@@ -303,7 +311,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
  function release(id,rank){if(!HUMANS.delete(id))return;seatTier[id]=tiers[rank]??aiTier;const p=s.players[id];if(p)p.dash=false;}
  // Reconnect (12-06): a player who dropped and came back within the grace time takes their seat back from the AI.
  function claim(id){if(HUMANS.has(id))return;HUMANS.add(id);const p=s.players[id];if(p)p.dash=false;}
- function start(rank=null,mateRank=rank){aiTier=tiers[rank]??null;if(practice&&aiTier)aiTier=practiceSkill(aiTier);s.aiSkill=aiTier;mateTier=tiers[mateRank]??aiTier;s.rank=aiTier&&!practice?rank:null;s.score=[0,0];s.gauge=0;s.gauges={};s.server=0;s.right=[0,2];s.lastShot=null;s.pointEnd=null;setup();}
+ function start(rank=null,mateRank=rank){aiTier=tiers[rank]??null;s.aiSkill=aiTier;mateTier=tiers[mateRank]??aiTier;s.rank=aiTier&&!practice?rank:null;s.score=[0,0];s.gauge=0;s.gauges={};s.server=0;s.right=[0,2];s.lastShot=null;s.pointEnd=null;s.tutorialStarted=false;setup(true);}
  function point(winner,why){
   s.landing=null;
   const endKind=why==='네트'?'net':why==='아웃'?'out':why==='코트 안 착지'?'in':null;
@@ -572,37 +580,54 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
  // wherever the shuttle is: lifts for the overhead drills, smashes for defence, drives for drive, hairpins for
  // hairpin, drops for underarm. rally=false: hand-fed, one shot at a time (the first five drives, cuts, hairpins).
  const LESSON_RETURN={smash:'lift',clear:'lift',drop:'lift',cut:'lift',drive:'drive',hairpin:'net',under:'drop',defence:'smash'};
- function lesson(drill,rally){s.lesson=drill?{drill,rally:Boolean(rally)}:null;}
+ function lesson(drill,rally){s.lesson=drill?{drill,rally:Boolean(rally)}:null;s.feedSpot=drill&&settings.tutorial?pickFeedSpot(drill):null;}
  function coachTarget(f){
   const lane=[-1,0,1][Math.floor(random()*3)],tx=clamp(lane*half()*.62+(random()-.5)*.4,-half()+.35,half()-.35);
   return {lane,x:tx,depth:clamp(f.y*(.82+.36*random()),.08,.98)};
  }
- // While the player's shot flies in a rally lesson, the coach runs to where it is going (6 m/s), so the course the
- // player chose is plain to see; the return then meets it there.
+ // While the player's shot flies in a rally lesson, the coach runs to the planned contact (same footwork as AI
+ // opponents, no teleport), and recovers toward mid-court after returning so motion matches every other mode.
  function coachChase(dt){
   const L=s.lesson,b=s.ball,coach=s.players[2];
-  if(!L?.rally||!b||team(s.last)!==0||b.y<0)return;
-  const to=s.landing??b;
-  move(coach,clamp(to.x,-half()-.2,half()+.2),clamp(to.y+.45,.6,deep()+.3),6,dt);
+  if(!L||!b)return;
+  const f=FEEDS[L.drill]??FEEDS.clear;
+  if(L.rally&&team(s.last)===0&&b.y>=0){
+   const plan=s.plan?.actor===2?s.plan.target:null;
+   const tx=plan?plan.standX:clamp((s.landing??b).x,-half()-.2,half()+.2);
+   const ty=plan?plan.standY:clamp((s.landing??b).y+.45,.6,deep()+.3);
+   move(coach,tx,ty,8.5,dt);
+   return;
+  }
+  const homeY=f.coachY!==undefined?deep()*f.coachY+.6:deep()*.5;
+  move(coach,clamp(b.x*.22,-half()*.4,half()*.4),homeY,4.6,dt);
  }
  function coachReturn(){
   const L=s.lesson,b=s.ball,coach=s.players[2];
   if(!L?.rally||!b||s.pending||team(s.last)!==0||b.y<.05)return;
-  // Meet it once it is well into the coach's court (or low by the net), coming down.
+  // Meet it once it is well into the coach's court (or low by the net), coming down - without teleporting the coach.
   let type=LESSON_RETURN[L.drill]??'lift';
-  // Drives are met mid-court like a real drive exchange; the rest once past the service line, or low by the net.
   const deepEnough=type==='drive'?b.y>deep()*.45:b.y>1.6;
-  if(!(b.vz<0&&((b.z<2.4&&deepEnough)||b.z<.9)))return;
+  const plan=s.plan?.actor===2?s.plan.target:null;
+  const onPlan=Boolean(plan&&s.time>=plan.at-.045&&reachable(coach,b));
+  const fallback=b.vz<0&&((b.z<2.4&&deepEnough)||b.z<.9)&&(reachable(coach,b)||b.z<.55);
+  if(!onPlan&&!fallback)return;
   if(type==='smash'&&b.z<2)type='drive';
   const f=FEEDS[L.drill]??FEEDS.clear,t=coachTarget(f);
-  coach.x=b.x;coach.y=b.y+.35;s.feedCourse=t;
-  launch(2,type,{x:t.x,y:-deep()*t.depth},'fore',0,false,clamp(f.power+.1,0,1));
+  const hand=(b.x-coach.x)*-side(2)<0?'back':'fore';
+  s.feedCourse=t;
+  launch(2,type,{x:t.x,y:-deep()*t.depth},hand,0,false,clamp(f.power+.1,0,1));
  }
  function feed(drill,pace=0){
-  const f=FEEDS[drill]??FEEDS.clear,coach=s.players[2],me=s.players[0];
-  // 12-02: every feed goes to a random course - left, centre or right - at a slightly random depth, from a random
-  // spot on the coach's side, so each drill is practised from different places.
-  coach.x=(random()-.5)*half()*.9;coach.y=f.coachY!==undefined?deep()*f.coachY+.6:deep()*(.4+.2*random());
+  const f=FEEDS[drill]??FEEDS.clear,coach=s.players[2];
+  // 12-02 / 12-28: in lessons the coach has already walked to s.feedSpot during the feed gap (no teleport);
+  // direct non-tutorial calls (unit tests) keep positioning the coach directly.
+  if(settings.tutorial){
+   coach.x=clamp(coach.x,-half()+.2,half()-.2);
+   coach.y=clamp(coach.y,.6,deep()-.2);
+   coach.vx=0;coach.vy=0;s.feedSpot=null;
+  }else{
+   coach.x=(random()-.5)*half()*.9;coach.y=f.coachY!==undefined?deep()*f.coachY+.6:deep()*(.4+.2*random());
+  }
   s.ball={x:coach.x+.2,y:coach.y-.4,z:f.z,vx:0,vy:0,vz:0};s.phase='rally';s.serviceFlight=false;s.pending=null;
   const lane=[-1,0,1][Math.floor(random()*3)],tx=clamp(lane*half()*.62+(random()-.5)*.4,-half()+.35,half()-.35);
   const ty=clamp(f.y*(.82+.36*random()),.08,.98);
@@ -790,7 +815,7 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const dx=x-p.x,dy=y-p.y,n=Math.hypot(dx,dy),step=Math.min(n,speed*dt);
   p.vx=n>1e-5?dx/n*step/dt:0;p.vy=n>1e-5?dy/n*step/dt:0;p.x+=p.vx*dt;p.y+=p.vy*dt;
  }
- function jump(id=0){const p=s.players[id];if(['serve','rally'].includes(s.phase)&&p.jump<=0)p.jumpV=JUMP_V;}
+ function jump(id=0){const p=s.players[id];if((['serve','rally'].includes(s.phase)||(settings.tutorial&&s.phase==='feed'))&&p.jump<=0)p.jumpV=JUMP_V;}
  function tick(dt,input={},others={}){
   if(!Number.isFinite(dt)||dt<=0)return;
   if(s.phase==='ready'||s.phase==='over')return;s.time+=dt;
@@ -800,14 +825,21 @@ export function createMatch(settings={...defaults},random=Math.random,practice=f
   const p=s.players[0];
   for(const id of HUMANS){
    const q=s.players[id];
-   if(s.phase==='serve'&&(id===s.server||id===s.receiver)){q.vx=q.vy=q.jump=q.jumpV=0;continue;}
+   if(s.phase==='serve'&&(id===s.server||id===s.receiver)){q.vx=q.vy=q.jump=q.jumpV=0;q.dash=false;continue;}
    const inp=id===0?(input??{}):(others?.[id]??{}),dx=Number.isFinite(inp.x)?inp.x:0,dy=Number.isFinite(inp.y)?inp.y:0,n=Math.max(1,Math.hypot(dx,dy)),boost=Number.isFinite(inp.boost)?clamp(inp.boost,1,2.5):1,sd=side(id);
    const shoes=gearOf(id);   // shoes: side-to-side and front-back pace
    let x=clamp(q.x+dx/n*4.65*boost*shoes.lateral*dt,-half()-.36,half()+.36),y=q.y+dy/n*4.65*boost*shoes.forward*dt;
    y=sd<0?clamp(y,-deep()-.43,-.35):clamp(y,.35,deep()+.43);
    move(q,x,y,5*boost,dt);q.dash=boost>1;q.jumpV-=9.81*dt;q.jump=Math.max(0,q.jump+q.jumpV*dt);if(!q.jump)q.jumpV=0;
   }
-  if(s.phase==='feed')return;
+  if(s.phase==='feed'){
+   if(settings.tutorial){
+    const coach=s.players[2];
+    if(!s.feedSpot)s.feedSpot=pickFeedSpot(s.lesson?.drill);
+    move(coach,clamp(s.feedSpot.x,-half()+.2,half()-.2),clamp(s.feedSpot.y,.6,deep()-.2),4.2,dt);
+   }
+   return;
+  }
   if(s.phase==='serve'){followServer();if(!isHuman(s.server)&&s.time>s.deadline)serve(s.server,'back',random()<.28);return;}
   const b=s.ball,old={...b};integrate(b,dt);remember(b);
   const trail=s.lastShot?.trail;

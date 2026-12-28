@@ -234,7 +234,7 @@ export async function createCourt(canvas,settings){
    const q=s.players[i+1],out=Boolean(s.settings.singles)&&q.id%2===1;
    figures[i+1].root.visible=!out;if(actor.bigRacket)actor.bigRacket.visible=!out;
    if(out)continue;
-   {const f=figures[i+1],o=f.motion.update({now:s.time,dt,me:q,s,human:Boolean(s.plan?.humans?.[q.id]),length:s.settings.length});
+   {const f=figures[i+1],o=f.motion.update({now:s.time,dt,me:q,s,human:Boolean(s.humanSeats?s.humanSeats[q.id]:s.plan?.humans?.[q.id]),length:s.settings.length});
     placeReach(f,o,b);f.lastO=o;
     if(actor.bigRacket){racketWorld(f,o,actor.bigRacket.position,actor.bigRacket.quaternion);keepOffFloor(actor.bigRacket,aiRing);}
     // A partner behind us can come right up to the camera: hide it there instead of filling the screen.
@@ -583,7 +583,7 @@ export async function createCourt(canvas,settings){
    smashVfx.trigger({effectId,contact:c,vel:v,landing,seq,now:performance.now()/1000});
   },
   smashVfxState(){return {active:smashVfx.active,effectId:smashVfx.effectId};},
-  resetView(){playerFx.reset();camReady=false;zoom=0;lift=0;holdUntil=-Infinity;for(const f of figures)f.motion.reset();smashVfx.reset();twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
+  resetView(){playerFx.reset();camReady=false;zoom=0;lift=0;holdUntil=-Infinity;previousTime=0;for(const f of figures)f.motion.reset();smashVfx.reset();twist=0;targetYaw=targetPitch=yaw=lookPitch=0;turnToShuttle=false;serviceOffset.set(0,0,0);previousPhase=null;},
   faceShuttle(p){
    const v=world(p).sub(eye.position);turnToShuttle=true;
    targetYaw=Math.atan2(-v.x,-v.z);
