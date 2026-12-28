@@ -11,6 +11,13 @@ import {placeRoom} from './placement.js';
 const NEED = {singles: 2, doubles: 4}, DOUBLES_WAIT_MS = 20000;
 const BASE_MMR_TOL = 120, MMR_EXPAND_STEP = 40, MMR_EXPAND_MS = 3000, MMR_UNLIMITED_MS = 30000;
 export const COURT_TTL_MS = 300000;
+// Arena gym (user 12-29): 8 courts. Every started online match gets one that no other live match is using (random
+// among the free ones); when all 8 are taken it gets a random one. The reply also lists the courts the others use,
+// so the hall can show "경기중" on those and "준비중" on the empty ones.
+export const ARENA_COURTS = 8;
+// Kept in Durable Object storage, not memory: an idle queue object is evicted within seconds (between two
+// heartbeats), which emptied an in-memory map. A match that stops reporting frees its court after ARENA_TTL_MS.
+export const ARENA_TTL_MS = 60000;
 // Clients ping the queue every 20 s (game/online/online.js); evict ghosts silent for > 65 s so they never trap real players.
 export const QUEUE_SILENT_MS = 65000;
 
@@ -107,9 +114,42 @@ export function pickMatchGroup(list, mode, now = Date.now()) {
   return null;
 }
 
+// a match's board line as reported by its room: team names (1-2 each, 16 chars), score, serving team, points to win
+function arenaInfo(x) {
+  if (!x || typeof x !== 'object') return null;
+  const names = Array.isArray(x.n) && x.n.length === 2 ? x.n.map(t => (Array.isArray(t) ? t : []).slice(0, 2).map(n => String(n ?? '').slice(0, 16))) : null;
+  const score = Array.isArray(x.s) && x.s.length === 2 && x.s.every(n => Number.isInteger(n) && n >= 0 && n < 100) ? x.s : null;
+  if (!names || !score) return null;
+  return {n: names, s: score, v: x.v === 1 ? 1 : 0, t: Number.isInteger(x.t) && x.t > 0 && x.t < 100 ? x.t : 21};
+}
+
 export class Queue {
-  constructor(ctx, env) { this.ctx = ctx; this.env = env; this.waiting = {singles: [], doubles: []}; this.timer = null; this.courts = new Map(); this.busy = {}; }
-  pruneCourts(now = Date.now()) { for (const [room, last] of this.courts) if (now - last > COURT_TTL_MS) this.courts.delete(room); }
+  constructor(ctx, env) { this.ctx = ctx; this.env = env; this.waiting = {singles: [], doubles: []}; this.timer = null; this.courts = new Map(); this.arena = null; this.busy = {}; }
+  pruneCourts(now = Date.now()) { for (const [room, last] of this.courts) if (now - last > COURT_TTL_MS) this.courts.delete(room);}
+  // court: the court this room already holds (sent back on every report, so a lost entry is restored, not moved);
+  // info: its names / score / serving team, kept in memory only and handed to the other matches for their LED board.
+  async arenaReport(room, active, now = Date.now(), rnd = Math.random, court = null, info = null) {
+    if (!this.arena) { const saved = await this.ctx?.storage?.get?.('arena'); this.arena = new Map(Array.isArray(saved) ? saved.map(([r, c, last]) => [r, {court: c, last}]) : []); }
+    const arena = this.arena, live = this.arenaLive ??= new Map(), size = arena.size;
+    for (const [r, v] of arena) if (now - v.last > ARENA_TTL_MS) { arena.delete(r); live.delete(r); }
+    let v = null, changed = arena.size !== size;
+    if (active) {
+      v = arena.get(room);
+      if (!v) {
+        const used = new Set([...arena.values()].map(e => e.court)), free = [...Array(ARENA_COURTS).keys()].filter(c => !used.has(c));
+        v = {court: Number.isInteger(court) && court >= 0 && court < ARENA_COURTS ? court : free.length ? free[Math.floor(rnd() * free.length)] : Math.floor(rnd() * ARENA_COURTS)};
+        arena.set(room, v); changed = true;
+      }
+      v.last = now;
+      if (info) live.set(room, info);
+    } else { changed = arena.delete(room) || changed; live.delete(room); }
+    // storage only when the set of courts changes (or every 20 s to keep the timestamps) - scores change every rally
+    if (changed || now - (this.arenaSaved ?? 0) > 20000) { this.arenaSaved = now; await this.ctx?.storage?.put?.('arena', [...arena].map(([r, e]) => [r, e.court, e.last])); }
+    if (!v) return null;
+    const others = [...arena].filter(([r, e]) => r !== room && e.court !== v.court);
+    return {court: v.court, busy: [...new Set(others.map(([, e]) => e.court))].sort((a, b) => a - b),
+      live: others.filter(([r]) => live.has(r)).map(([r, e]) => ({c: e.court, ...live.get(r)}))};
+  }
   pruneSilent(mode, now = Date.now()) {
     const list = this.waiting[mode];
     if (!list.length) return false;
@@ -138,7 +178,8 @@ export class Queue {
         const room = typeof body?.room === 'string' && body.room.length <= 128 ? body.room : '';
         if (room) { if (body.active) this.courts.set(room, Date.now()); else this.courts.delete(room); }
         this.pruneCourts();
-        return new Response(null, {status: 204});
+        const arena = room ? await this.arenaReport(room, !!body.active, Date.now(), Math.random, body.court, arenaInfo(body.live)) : null;
+        return arena ? Response.json(arena) : new Response(null, {status: 204});
       }
       if (url.pathname === '/status') {
         const now = Date.now();

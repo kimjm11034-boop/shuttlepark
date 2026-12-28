@@ -41,6 +41,9 @@ export const TICK = 1 / 120, SNAP_MS = 1000 / 60, QUICK_WAIT_MS = 12000, GRACE_M
 export const IDLE_TTL_MS = 10 * 60000, LOBBY_MAX_MS = 30 * 60000, OVER_TTL_MS = 5 * 60000;
 // Court count for GET /api/lobby/status (queue.js): start, end, and a heartbeat this often (was every 20 s).
 export const COURT_BEAT_MS = 120000;
+// arena gym: how often a playing room re-reads which courts the other live matches use (for the neighbour tags)
+export const COURT_LIVE_MS = 5000;
+export const COURT_SCORE_MS = 1500;
 // 12-11 (anti-cheat, proposal E, numbers from game/screen/match.js & simulation.js):
 //   - dash: lasts 0.3 s (sine peak 1 + 1.1 = 2.1), cooldown 0.55 s from dash start. The server caps boost along the
 //     same sine curve (+ 0.2 slack for jitter) and allows the next window only 0.50 s after the previous start.
@@ -136,7 +139,7 @@ export class Room {
     this.seats = new Map(); this.game = null; this.timer = null; this.waitTimer = null; this.settings = null; this.humans = null;
     this.gears = null; this.aiRank = null; this.firstJoin = null; this.checked = 0; this.lastSnap = 0;
     this.over = false; this.recorded = false; this.overMsg = null; this.created = null;
-    this.shotStats = new Map(); this.lastShotSeq = -1; this.lastSlow = null; this.snapSeq = 0; this.startNow = undefined;
+    this.shotStats = new Map(); this.lastShotSeq = -1; this.lastSlow = null; this.snapSeq = 0; this.startNow = undefined; this.court = undefined; this.courtSig = undefined;
     this.cfg = {target: 21, doubles: false, quick: false, need: 2}; this.exists = false;
   }
   setAlarm(ms) {
@@ -163,7 +166,7 @@ export class Room {
     return {exists: this.exists, players: this.order.filter(s => this.seats.has(s)).map(s => ({seat: s, name: this.seats.get(s).name, account: this.seats.get(s).account || null, rank:this.seats.get(s).rank, guest: !this.seats.get(s).account, ready: this.seats.get(s).ready, away: !!this.seats.get(s).away})),
       gears: this.visualGears(),
       started: !!this.game, over: this.over, target: this.cfg.target, doubles: this.cfg.doubles, quick: this.cfg.quick, capacity: this.order.length,
-      host: this.host, startNow: !!this.startNow};
+      host: this.host, startNow: !!this.startNow, court: this.court ?? null};
   }
   async fetch(request) {
     const url = new URL(request.url);
@@ -444,9 +447,25 @@ export class Room {
     p.swingAt = at;
     return at;
   }
+  // 12-29 arena: an active report also returns this match's gym court and the courts other matches use; both go to
+  // the players as {t:'courts'} (the court is fixed for the match, the busy list changes as other matches come and go).
+  // 12-30: the report also carries this match's names / score / serving team, and the reply lists the other matches'
+  // ones, so every hall's LED board shows the real score of each busy court (empty courts read "준비중").
+  courtLine(){
+    const s=this.game?.s;if(!s)return null;const team=t=>(this.cfg?.doubles?[t*2,t*2+1]:[t*2]).map(k=>String(this.seats.get(k)?.name||'AI').slice(0,16));
+    const n=[team(0),team(1)];
+    return {n,s:[s.score[0]|0,s.score[1]|0],v:(s.server??0)<2?0:1,t:this.cfg?.target|0||21};
+  }
   reportCourt(active){
     const lobby=this.env.QUEUE.get(this.env.QUEUE.idFromName('global'),{locationHint:'apac'});
-    this.ctx.waitUntil(lobby.fetch('https://lobby/courts',{method:'POST',body:JSON.stringify({room:this.ctx.id.toString(),active})}).catch(()=>{}));
+    const body={room:this.ctx.id.toString(),active};if(active){if(Number.isInteger(this.court))body.court=this.court;const l=this.courtLine();if(l)body.live=l;}
+    this.ctx.waitUntil(lobby.fetch('https://lobby/courts',{method:'POST',body:JSON.stringify(body)}).then(async r=>{
+      if(!active||!r.ok||r.status===204||this.over)return;
+      const a=await r.json().catch(()=>null);if(!Number.isInteger(a?.court))return;
+      this.court??=a.court;const busy=Array.isArray(a.busy)?a.busy.filter(Number.isInteger):[],live=Array.isArray(a.live)?a.live:[];
+      const sig=this.court+'|'+busy.join()+'|'+JSON.stringify(live);if(sig===this.courtSig)return;this.courtSig=sig;
+      this.broadcast({t:'courts',court:this.court,busy,live});
+    }).catch(()=>{}));
   }
   start() {
     clearInterval(this.waitTimer); this.waitTimer = null;
@@ -491,7 +510,9 @@ export class Room {
     };
     const loop = () => {
       const now = Date.now(), dt = Math.min(.1, (now - last) / 1000); last = now;
-      if (now - reported >= COURT_BEAT_MS) { reported = now; this.reportCourt(true); }
+      // every COURT_LIVE_MS (also refreshes the court's TTL), and soon after our score changes (at most every COURT_SCORE_MS)
+      const scoreSig = this.game?.s ? this.game.s.score.join() : '';
+      if (now - reported >= COURT_LIVE_MS || (scoreSig !== this.courtScore && now - reported >= COURT_SCORE_MS)) { reported = now; this.courtScore = scoreSig; this.reportCourt(true); }
       // Silent sockets count as dropped; with nobody connected the match waits instead of playing AI against AI.
       if (now - (this.checked ?? 0) >= 1000) {
         this.checked = now;

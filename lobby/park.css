@@ -20,6 +20,9 @@ kbd{font:700 .72em/1 var(--font);display:inline-grid;place-items:center;min-widt
 [hidden]{display:none!important}
 .scene{position:fixed;inset:0;visibility:hidden;opacity:0;transition:opacity .5s ease,visibility 0s .5s}
 .scene.is-on{visibility:visible;opacity:1;transition:opacity .5s ease}
+/* entering a match: the destination (door film, last frame) stays fully opaque under the fading-in court, so the
+   cross-fade never lets the dark page show through mid-way (that read as a flicker). 12-29 */
+body:has(#match.is-on) #dest.scene:not(.is-on){transition:opacity .3s ease .55s,visibility 0s .85s}
 
 /* ───────── 공원 로비 ───────── */
 #lobby{display:flex;flex-direction:column;background:radial-gradient(120% 70% at 50% 0%,#2a2350 0%,#17162b 55%,#0d1220 100%)}
@@ -286,8 +289,9 @@ button.dash-card:hover{transform:translateY(-3px);border-color:rgba(255,207,115,
 .item{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;text-align:left;background:linear-gradient(#fff8ea,#f1e3c4);color:#2e2214;
   border:2px solid transparent;box-shadow:0 6px 14px rgba(0,0,0,.25);transition:transform .25s var(--spring),border-color .2s;animation:rise .45s var(--ease-out) both}
 .item:hover{transform:translateY(-3px)}
-.item.equipped{border-color:#2fb67c}
-.item.equipped::after{content:"장착 중";position:absolute;right:8px;top:8px;padding:2px 7px;border-radius:99px;background:#2fb67c;color:#fff;font-size:10px;font-weight:800}
+/* 12-28 (user): the equipped item reads at a glance - green frame + glow ring, light green card, big check badge top-left */
+.item.equipped{border-color:#1f9d63;background:linear-gradient(#f2fbef,#dcefd3);box-shadow:0 0 0 3px rgba(47,182,124,.45),0 0 18px rgba(47,182,124,.45),0 6px 14px rgba(0,0,0,.25)}
+.item.equipped::after{content:"✓ 장착 중";position:absolute;left:8px;top:8px;z-index:2;padding:4px 10px;border-radius:99px;background:#1f9d63;color:#fff;font-size:12.5px;font-weight:900;letter-spacing:-.01em;box-shadow:0 2px 8px rgba(10,60,35,.35);pointer-events:none}
 .item.previewing{border-color:#d89b28}
 .item.previewing::after{content:"미리보기";position:absolute;right:8px;top:8px;padding:2px 7px;border-radius:99px;background:#d89b28;color:#fff;font-size:10px;font-weight:800}
 .item .pic{height:92px;border-radius:10px;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#fff,#ead9b4)}
@@ -875,7 +879,9 @@ body.match-paused #match .view>:not(#court-host){visibility:hidden}
 #power-impact{position:absolute;pointer-events:none;z-index:3;width:0;height:0}
 #power-impact b{position:absolute;width:36px;height:36px;left:-18px;top:-18px;box-sizing:border-box;border:2px solid #ffdb83;border-radius:50%;box-shadow:inset 0 0 6px #8cebd6;opacity:0}
 #power-impact i{position:absolute;left:-5px;top:-2px;width:clamp(32px,4vw,66px);height:4px;opacity:0;transform-origin:left;border-radius:100%;background:linear-gradient(90deg,#fffce3,#ffcd68 32%,#5eeaca 75%,transparent)}
-body:has(#match.is-on) :is(#lobby,#dest){display:none}
+/* 12-29: #dest is no longer display:none here - it must stay painted under the fading-in court (see the #dest rule at
+   the top: it turns invisible 0.85 s later). Removing it at once showed the bare page for ~0.3 s = the entry flicker. */
+body:has(#match.is-on) #lobby{display:none}
 #hud-score{display:none}
 
 .portrait-park{display:none}
@@ -1329,6 +1335,8 @@ html[data-device=touch] .mobile-arrival{position:fixed;inset:0;z-index:150;displ
   html[data-device=touch] .shop-sub{padding:0 12px 7px;flex-wrap:wrap}
   html[data-device=touch] .shop-panel .items{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 12px 12px;overscroll-behavior:contain}
   html[data-device=touch] .shop-panel .item{min-width:0;touch-action:pan-y}
+  html[data-device=touch] .shop-panel .item.equipped{box-shadow:0 0 0 2.5px rgba(47,182,124,.5),0 0 12px rgba(47,182,124,.4),0 4px 10px rgba(0,0,0,.25)}
+  html[data-device=touch] .shop-panel .item.equipped::after{left:6px;top:6px;padding:3px 8px;font-size:11.5px}
   html[data-device=touch] .shop-panel .item:hover{transform:none}
   html[data-device=touch] .shop-panel .item .pic{flex:none;height:76px;overflow:hidden}
   html[data-device=touch] .shop-panel .item .pic svg{width:min(100%,85px);height:68px;transform:none}

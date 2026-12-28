@@ -12,6 +12,7 @@ import {createRealShuttle} from './shuttle-real.js';
 import {racketById,shoeById,uniformById} from '../rules/gear.js';
 import {integrate} from '../rules/physics.js';
 import {createCrowd} from './crowd.js';
+import {buildGymHall,GYM_MAT} from './gym-hall.js';
 import {createPlayerEffects} from './player-effects.js';
 import {createSmashVfx} from './smash-vfx.js';
 
@@ -46,12 +47,18 @@ export async function createCourt(canvas,settings){
  const eye=new T.Object3D();eye.rotation.order='YXZ';scene.add(eye);
  scene.add(new T.HemisphereLight('#fff0cd','#759c95',1.8));const sun=new T.DirectionalLight('#fff3de',2.6);sun.position.set(-4,9,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-10,right:10,top:12,bottom:-12});sun.shadow.normalBias=.016;scene.add(sun);
  const fill=new T.DirectionalLight('#bfe6ff',1.3);fill.position.set(5,5,-5);scene.add(fill);
- const floor=mat('#117c52'),line=mat('#f4f3d6'),hall=mat('#921c2b'),blue=mat('#1a514e');
+ // Arena (user 12-29): the B5 club tournament gym (gym-hall.js) - our court is one of 8, picked at random each match.
+ // Only the arena building's matches (tournament entry, friend match, single play) use it; the academy (12-29 user:
+ // 헌볼 레슨 mode=tutorial, AI 연습 mode=practice) keeps the previous stadium. ?arena=stadium / ?arena=gym force either.
+ const arenaParam=[location.search,(()=>{try{return window.parent.location.search;}catch{return '';}})()].map(q=>new URLSearchParams(q).get('arena')).find(Boolean);
+ const academy=['tutorial','practice'].includes(new URLSearchParams(location.search).get('mode'));
+ const gymMode=arenaParam==='gym'||(arenaParam!=='stadium'&&!academy);
+ const floor=mat(gymMode?GYM_MAT:'#117c52'),line=mat('#f4f3d6'),hall=mat('#921c2b'),blue=mat('#1a514e');
  const weave=document.createElement('canvas');weave.width=weave.height=128;
  const brush=weave.getContext('2d'),pix=brush.createImageData(128,128);let seed=73;
  for(let i=0;i<128*128;i++){seed=(1664525*seed+1013904223)>>>0;const v=215+(seed>>>28)+(i%4===0?7:0);pix.data.set([v,v,v,255],i*4);}
  brush.putImageData(pix,0,0);const grain=new T.CanvasTexture(weave);grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.repeat.set(12,25);grain.colorSpace=T.SRGBColorSpace;floor.map=grain;
- box(scene,48,.16,52,V(0,-.125,0),hall);
+ if(!gymMode)box(scene,48,.16,52,V(0,-.125,0),hall);
  const court=new T.Group();scene.add(court);
  box(court,7.5,.025,15.5,V(0,-.028,0),floor);box(court,6.1,.019,13.4,V(0,-.010,0),floor);
  for(const x of [-3.05,-2.59,2.59,3.05])box(court,.04,.004,13.4,V(x,.002,0),line);
@@ -62,8 +69,33 @@ export async function createCourt(canvas,settings){
  const netTex=new T.CanvasTexture(c);netTex.wrapS=netTex.wrapT=T.RepeatWrapping;netTex.repeat.set(280,34);
  const net=new T.Mesh(new T.PlaneGeometry(6.1,.76),new T.MeshBasicMaterial({map:netTex,transparent:true,side:T.DoubleSide,depthWrite:false,opacity:.43}));net.position.y=1.14;court.add(net);
  pole(court,V(-3.05,1.55,0),V(0,1.524,0),.014,line);pole(court,V(0,1.524,0),V(3.05,1.55,0),.014,line);
- buildStands(scene);const scoreboard=arenaScoreboard(scene,!!settings.singles);
- for(let i=-2;i<=2;i++){
+ // 12-30 (user): single play = 'solo' (board shows our match only, no neighbour tags); online = real courts
+ const gymKind=new URLSearchParams(location.search).get('online')?'online':'solo';
+ let gym=gymMode?buildGymHall(scene,{mobile,width:settings.width,length:settings.length,mode:gymKind}):null;
+ // Arena court (user 12-29): single play keeps a random court (12-30: no neighbour tags, board = our match). Online matches get their
+ // court from the server - a court no other live match is using (random when all 8 are taken) - and the neighbours
+ // show the real occupancy ("경기중" / "준비중"). The court arrives after the match starts (online.js 'arena-courts'),
+ // so the hall is rebuilt around it then; the entry fly-in waits on the overview until it is known.
+ const onlineArena=!!(gym&&gymKind==='online');
+ let arenaBusy=null,arenaLive=null;
+ function arenaCourts({court,busy,live,start}={}){
+  if(!gym)return;
+  if(Number.isInteger(court)&&court>=0&&court<gym.courts&&court!==gym.home){
+   gym.dispose();gym=buildGymHall(scene,{mobile,width:settings.width,length:settings.length,home:court,mode:gymKind});gym.dress(floor,line);
+   if(intro&&!intro.done)gym.setIntro(true);
+  }
+  if(busy){arenaBusy=busy;arenaLive=live;gym.setCourts(busy,live);}else if(arenaBusy&&Number.isInteger(court))gym.setCourts(arenaBusy,arenaLive);
+  if(intro&&!intro.court&&(Number.isInteger(court)||start)){
+   if(Number.isInteger(court))intro.court=true;
+   else setTimeout(()=>{if(intro)intro.court=true;},1500);   // an older server never sends the court: fly to the random one
+  }
+ }
+ // messages that come in before the fly-in below is set up are merged and applied once it is
+ let arenaPending=null;
+ if(onlineArena){addEventListener('arena-courts',e=>{const d=e.detail||{};if(arenaPending){arenaPending={court:Number.isInteger(d.court)?d.court:arenaPending.court,busy:d.busy||arenaPending.busy,live:d.busy?d.live:arenaPending.live,start:d.start||arenaPending.start};}else arenaCourts(d);});arenaPending={};gym.setCourts([]);}
+ gym?.dress(floor,line);   // 12-29 realism: our mat and lines get the same pebble grain and sheen as the neighbour courts
+ const scoreboard=gym?null:(buildStands(scene),arenaScoreboard(scene,!!settings.singles));
+ if(!gym)for(let i=-2;i<=2;i++){
   box(scene,3.35,.68,.12,V(i*3.48,.34,-9.8),mat('#293648'));
   banner(scene,i===0?'Shuttle Park':i%2?(settings.singles?'SINGLES    /    01':'DOUBLES    /    01'):'SHUTTLE PARK',3.26,.42,i*3.48,.35,-9.73,'#1c2d3d','#d2dddb');
  }
@@ -89,7 +121,7 @@ export async function createCourt(canvas,settings){
  landing.add(landDisc,landRing);landing.rotation.x=-Math.PI/2;landing.visible=false;scene.add(landing);
  const JERSEY=['#2f7de1','#27b3a6','#e0663a','#e0663a'];
  // Cheering crowd in the stands (12-01; settings.crowd turns it off). Fewer people on phones.
- const crowd=createCrowd(scene,{density:mobile?.38:.55});
+ const crowd=gym?{get count(){return gym.crowd.count;},set visible(v){gym.crowd.visible=v;},update(...a){gym.crowd.update(...a);}}:createCrowd(scene,{density:mobile?.38:.55});   // follows a rebuilt hall
  let nextCrowdUpdate=0;
  // Team colours on the same club player mesh.
  // 12-03 (user): the figures are smaller overall (88%; phones 97%) so they hide less of the court and the shuttle.
@@ -204,7 +236,7 @@ export async function createCourt(canvas,settings){
   }
   const inReach=Boolean(contactPlan&&s.last>=2&&Math.hypot(p.x-contactPlan.x,p.y-contactPlan.y)<=.55);
   if(inReach!==lastInReach){lastInReach=inReach;playerRings[0].material.color.copy(inReach?COLOR_REACH:COLOR_IDLE);}
-  scoreboard(s.score);
+  if(gym)gym.update(s,dt);else scoreboard(s.score);
   if(settings.width!==lastCourtW||settings.length!==lastCourtL){lastCourtW=settings.width;lastCourtL=settings.length;court.scale.set(settings.width/6.10,1,settings.length/13.40);}
   const walking=Math.min(1,Math.hypot(p.vx,p.vy)/4.65)*(p.jump>0?0:1);
   const eyeY=settings.eye+p.jump+.014*walking*Math.sin(s.time*15);
@@ -223,7 +255,7 @@ export async function createCourt(canvas,settings){
   eye.rotation.set(T.MathUtils.clamp(restPitch+lookPitch,-1.48,1.52),yaw,0,'YXZ');
   own.visible=s.phase!=='over';
   eye.updateMatrixWorld();
-  chase(p,b,dt,s);
+  chase(p,b,dt,s);introCam(dt);
   for(const [i,actor] of actors.entries()){
    // Singles: players 1 and 3 sit out and are not drawn.
    const q=s.players[i+1],out=Boolean(s.settings.singles)&&q.id%2===1;
@@ -309,6 +341,30 @@ export async function createCourt(canvas,settings){
  function spring(key,cur,target,w,dt){
   const h=Math.min(dt,.05),v=camVel[key],a=w*w*(target-cur)-2*w*v;
   camVel[key]=v+a*h;return cur+camVel[key]*h;
+ }
+ // Entry fly-in (user 12-29, arena gym only): the lobby's entry film ends on the hall overview from the right balcony.
+ // Until the lobby shows this frame ('park-start'), the camera holds that exact pose, so the cut is invisible; then it
+ // flies to our (randomly assigned) court and settles on the normal game camera. Not on resume or outside the lobby.
+ const intro=gym&&window.parent!==window&&new URLSearchParams(location.search).get('shell')==='1'&&new URLSearchParams(location.search).get('online')!=='resume'?{t0:null,done:false,court:!onlineArena}:null;
+ if(intro){intro.hid=true;gym.setIntro(true);}   // board title card + hidden tags from the first frame (matches the film)
+ if(arenaPending){const p=arenaPending;arenaPending=null;if(p.court!=null||p.busy||p.start)arenaCourts(p);}
+ // 12-29: the camera holds the overview for INTRO_HOLD s first (the lobby dissolves its last film frame into this same
+ // picture meanwhile), and time advances by frame time capped at 1/30 s, so a load stall can't make it jump ahead.
+ const INTRO_MS=2800,INTRO_HOLD=.6,introQ=new T.Quaternion(),introP=new T.Vector3(),introM=new T.Matrix4();
+ // online: the fly also waits for the court (until then the players wait for the match on the overview)
+ if(intro)addEventListener('message',e=>{if(e.origin===location.origin&&e.data?.type==='park-start')intro.shown=true;});
+ function introCam(dt=1/60){
+  if(!intro||intro.done)return;
+  if(!intro.hid){intro.hid=true;gym.setIntro(true);}
+  if(intro.t0===null&&intro.shown&&intro.court)intro.t0=0;
+  if(intro.t0!==null)intro.t0+=Math.min(dt,1/30);
+  const k=intro.t0===null?0:Math.min(1,Math.max(0,intro.t0-INTRO_HOLD)*1000/INTRO_MS);
+  if(k>=1){intro.done=true;gym.setIntro(false);return;}
+  const o=gym.overview(mobile&&cam.aspect<.95,cam.aspect),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  introM.lookAt(o.pos,o.look,cam.up);introQ.setFromRotationMatrix(introM);
+  introP.copy(o.pos).lerp(cam.position,e);introP.y+=Math.sin(Math.PI*e)*1.2;   // a slight arc over the courts
+  cam.position.copy(introP);cam.quaternion.copy(introQ.slerp(cam.quaternion,e));
+  cam.fov=o.fov+(cam.fov-o.fov)*e;cam.updateProjectionMatrix();cam.updateMatrixWorld();
  }
  function chase(p,b,dt,s){
   const m=mobile?(cam.aspect<.95?portraitCamera:landscapeCamera):desktopCamera;
@@ -523,7 +579,7 @@ export async function createCourt(canvas,settings){
  }catch(e){console.warn('shader warm-up skipped:',e.message);gl.shadowMap.needsUpdate=true;}
  return {
   glStats:()=>({gpu:gpuTimer?.recent,gpuSlow:gpuTimer?.slow,programs:gl.info.programs?.length??0,textures:gl.info.memory.textures,geometries:gl.info.memory.geometries,calls:gl.info.render.calls,triangles:gl.info.render.triangles}),
-  render,actorCount:actors.length,quality:()=>QUALITY[quality.level],
+  render,actorCount:actors.length,get arena(){return gym?{home:gym.home,court:gym.number}:'stadium';},quality:()=>QUALITY[quality.level],
   // A dash just started (match.js): body A dash leap is driven by me.dash in reach-motion.js; keep dashEffect for VFX.
   dashEffect:playerFx.dash,
   dash(){},

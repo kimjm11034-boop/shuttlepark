@@ -165,6 +165,8 @@ export async function connectOnline({mode, code, target, doubles, name, matched,
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'pong') { const rtt = performance.now() - m.c; net.rtt = hasPong ? net.rtt * .7 + rtt * .3 : rtt; hasPong = true; return; }
       if (m.t === 'sping') { net.send({t: 'spong', c: m.c}); return; }
+      // 12-29 arena gym: the match's court and the courts other live matches use, for the hall (gym-hall.js via court.js)
+      if (m.t === 'courts' || m.t === 'start' || (m.t === 'hello' && m.resumed)) { try { dispatchEvent(new CustomEvent('arena-courts', {detail: {court: Number.isInteger(m.court) ? m.court : null, busy: Array.isArray(m.busy) ? m.busy : null, live: Array.isArray(m.live) ? m.live : null, start: m.t === 'start' || !!m.started}})); } catch {} }
       if (m.t === 'hello') {
         net.seat = m.seat; net.doubles = m.doubles; net.key = m.resume ?? net.key;
         if (m.resumed && first) { first = false; lostAt = 0; attempt = 0; clearTimeout(deadline); clearTimeout(retryTimer); net.started = !!m.started; on.resumed?.(m); return; }
